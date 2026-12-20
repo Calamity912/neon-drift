@@ -24296,6 +24296,38 @@ setInterval(() => {
   }, 650);
 })();
 </script>
+<!-- === СТРАХОВКА ОТ БЕСКОНЕЧНОЙ ЗАГРУЗКИ === -->
+<script>
+(function() {
+  // Ловим любую ошибку JS, если она мешает загрузке
+  window.addEventListener('error', function(e) {
+    if (typeof showToast === 'function') {
+      showToast('⚠️ Ошибка скрипта: ' + (e.message || 'сбой') + ' (стр. ' + e.lineno + ')');
+    }
+  });
+
+  // Через 2.5 секунды принудительно завершаем экран загрузки, если он завис
+  setTimeout(function() {
+    const loaders = Array.from(document.querySelectorAll('div')).filter(el =>
+      el.id && /load|splash|boot/i.test(el.id) && getComputedStyle(el).display !== 'none'
+    );
+    loaders.forEach(el => { el.style.display = 'none'; el.classList.add('hidden'); });
+
+    // Также прячем любой экран с текстом "Загрузка игры"
+    document.querySelectorAll('.screen, div').forEach(el => {
+      if (el.children.length < 6 && el.textContent && el.textContent.includes('Загрузка игры...') && el.offsetHeight > 200) {
+        el.style.display = 'none';
+      }
+    });
+
+    const main = document.getElementById('mainMenu');
+    if (main && main.classList.contains('hidden')) {
+      if (typeof showScreen === 'function') showScreen('mainMenu');
+      else main.classList.remove('hidden');
+    }
+  }, 2500);
+})();
+</script>
 
 </body>
 </html>
