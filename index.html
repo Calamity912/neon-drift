@@ -21675,31 +21675,66 @@ window.WinterSeason2App = (function() {
   }, 2000);
 })();
 </script>
-<!-- === ЗАЩИТА ОКНА ТЕХРАБОТ ОТ МИГАНИЯ (В САМЫЙ КОНЕЦ ФАЙЛА) === -->
+<!-- === ЖЕЛЕЗОБЕТОННАЯ ЗАЩИТА ОТ МИГАНИЯ ТЕХРАБОТ === -->
+<style>
+  #lockOverlay[data-force-lock="1"] {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+</style>
 <script>
 (function() {
-  const realRemove = Element.prototype.remove;
+  let missCount = 0;
+
+  // Запрещаем любому старому коду удалять или скрывать #lockOverlay, пока стоит data-force-lock="1"
+  const origRemove = Element.prototype.remove;
   Element.prototype.remove = function() {
-    // Если старый код пытается удалить окно техработ или обновы — запрещаем!
-    if (this && this.id === 'lockOverlay' && (this.dataset.cleanMode === 'maint' || this.dataset.mode === 'maint')) {
-      return;
-    }
-    return realRemove.apply(this, arguments);
+    if (this && this.id === 'lockOverlay' && this.dataset.forceLock === '1') return;
+    return origRemove.apply(this, arguments);
   };
 
-  // Если старый код пытается очистить содержимое #lockOverlay — тоже блокируем
-  const origInnerHTML = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-  if (origInnerHTML && origInnerHTML.set) {
-    Object.defineProperty(Element.prototype, 'innerHTML', {
-      set: function(val) {
-        if (this && this.id === 'lockOverlay' && val === '' && (this.dataset.cleanMode === 'maint' || this.dataset.mode === 'maint')) {
-          return;
+  setInterval(async () => {
+    try {
+      if (typeof onlineGet !== 'function') return;
+      const res = await onlineGet('/playerWarnings/__clean_maint__');
+      const isActive = !!(res && res.active === true);
+
+      const admMenu = document.getElementById('adminMenu');
+      const isAdmOpen = admMenu && !admMenu.classList.contains('hidden');
+
+      if (isActive && !window.isAdminDevice && !isAdmOpen) {
+        missCount = 0;
+        let ov = document.getElementById('lockOverlay');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'lockOverlay';
+          document.body.appendChild(ov);
         }
-        return origInnerHTML.set.call(this, val);
-      },
-      get: origInnerHTML.get
-    });
-  }
+        ov.dataset.forceLock = '1';
+        ov.classList.remove('hidden');
+        if (!ov.querySelector('h2')) {
+          ov.innerHTML = `
+            <div style="font-size:48px;margin-bottom:8px;"><span class="maint-gear">⚙️</span></div>
+            <h2 style="color:#00f0ff;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
+            <div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">Разработчик устанавливает обновление.</div>
+            <div style="font-size:13px;color:#ffd166;margin-bottom:16px;">Игра обновится автоматически, как только работы завершатся!</div>
+          `;
+        }
+      } else {
+        // Выключаем экран ТОЛЬКО после 2 подряд подтверждений от базы, что техработы сняты
+        missCount++;
+        if (missCount >= 2) {
+          const ov = document.getElementById('lockOverlay');
+          if (ov && ov.dataset.forceLock === '1') {
+            ov.dataset.forceLock = '0';
+            origRemove.call(ov);
+          }
+        }
+      }
+    } catch (_) {}
+  }, 2000);
 })();
 </script>
 
