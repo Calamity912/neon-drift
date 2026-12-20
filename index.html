@@ -21675,6 +21675,33 @@ window.WinterSeason2App = (function() {
   }, 2000);
 })();
 </script>
+<!-- === ЗАЩИТА ОКНА ТЕХРАБОТ ОТ МИГАНИЯ (В САМЫЙ КОНЕЦ ФАЙЛА) === -->
+<script>
+(function() {
+  const realRemove = Element.prototype.remove;
+  Element.prototype.remove = function() {
+    // Если старый код пытается удалить окно техработ или обновы — запрещаем!
+    if (this && this.id === 'lockOverlay' && (this.dataset.cleanMode === 'maint' || this.dataset.mode === 'maint')) {
+      return;
+    }
+    return realRemove.apply(this, arguments);
+  };
+
+  // Если старый код пытается очистить содержимое #lockOverlay — тоже блокируем
+  const origInnerHTML = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  if (origInnerHTML && origInnerHTML.set) {
+    Object.defineProperty(Element.prototype, 'innerHTML', {
+      set: function(val) {
+        if (this && this.id === 'lockOverlay' && val === '' && (this.dataset.cleanMode === 'maint' || this.dataset.mode === 'maint')) {
+          return;
+        }
+        return origInnerHTML.set.call(this, val);
+      },
+      get: origInnerHTML.get
+    });
+  }
+})();
+</script>
 
 </body>
 </html>
