@@ -21543,14 +21543,17 @@ window.WinterSeason2App = (function() {
   setTimeout(checkServerStatusLoop, 500);
 })();
 </script>
-<!-- === ЕДИНЫЙ ЧИСТЫЙ КОНТРОЛЛЕР ТЕХРАБОТ И ОБНОВЛЕНИЙ === -->
+<!-- === ИСПРАВЛЕННЫЙ КОНТРОЛЛЕР ТЕХРАБОТ (БЕЗ ЗАВИСАНИЯ ЗАГРУЗКИ) === -->
 <script>
 (function() {
-  // 1. Полностью глушим старые конфликтующие таймеры проверки сервера
-  const maxId = setInterval(() => {}, 999999);
-  for (let i = 1; i <= maxId; i++) {
-    clearInterval(i);
-  }
+  // Гарантированно убираем экран загрузки, чтобы он никогда не зависал на 5%
+  setTimeout(() => {
+    const splash = document.getElementById('neonBootSplash');
+    if (splash) {
+      splash.style.opacity = '0';
+      setTimeout(() => splash.remove(), 400);
+    }
+  }, 1500);
 
   let localMaintState = null;
   let ignoreServerUntil = 0;
@@ -21567,7 +21570,7 @@ window.WinterSeason2App = (function() {
     return !!(res && res.active === true);
   }
 
-  // 2. Реакция ТОЛЬКО на ваше нажатие по галочке в админке
+  // Реакция ТОЛЬКО на ваше нажатие по галочке в админке
   document.addEventListener('change', async (e) => {
     if (e.target && e.target.id === 'admMaintChk') {
       e.stopImmediatePropagation();
@@ -21584,7 +21587,14 @@ window.WinterSeason2App = (function() {
         if (targetState) {
           if (typeof showToast === 'function') showToast('⚙️ ТЕХРАБОТЫ ВКЛЮЧЕНЫ');
         } else {
-          // Сняли техработы -> обновляем версию для авто-перезагрузки у игроков
+          // Сняли техработы -> чистим старые флаги и обновляем версию для авто-перезагрузки
+          try {
+            if (typeof onlineDelete === 'function') {
+              await onlineDelete('/serverState/maintenance');
+              await onlineDelete('/playerWarnings/__sys_maintenance');
+            }
+          } catch (_) {}
+
           const prev = await onlineGet('/playerWarnings/__clean_ver__');
           const nextVer = (prev && Number(prev.ver) ? Number(prev.ver) : 18) + 1;
           localStorage.setItem('nd_clean_ver', String(nextVer));
@@ -21597,12 +21607,11 @@ window.WinterSeason2App = (function() {
     }
   }, true);
 
-  // 3. Единственный спокойный цикл проверки раз в 3 секунды
+  // Спокойный цикл проверки раз в 3 секунды без конфликтов с загрузкой
   async function singleCleanLoop() {
     try {
       if (typeof onlineGet !== 'function') return;
 
-      // Пока идёт пауза после клика — доверяем только руке админа
       const active = (Date.now() < ignoreServerUntil && localMaintState !== null)
         ? localMaintState
         : await loadMaint();
@@ -21637,7 +21646,6 @@ window.WinterSeason2App = (function() {
         return;
       }
 
-      // Если техработы выключены — проверяем, не вышла ли новая версия для авто-перезагрузки
       const verObj = await onlineGet('/playerWarnings/__clean_ver__');
       if (verObj && Number(verObj.ver) > 0) {
         const myVer = Number(localStorage.getItem('nd_clean_ver') || 0);
@@ -21661,8 +21669,10 @@ window.WinterSeason2App = (function() {
     } catch (_) {}
   }
 
-  setInterval(singleCleanLoop, 3000);
-  setTimeout(singleCleanLoop, 600);
+  setTimeout(() => {
+    setInterval(singleCleanLoop, 3000);
+    singleCleanLoop();
+  }, 2000);
 })();
 </script>
 
