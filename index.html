@@ -22095,6 +22095,233 @@ setInterval(() => {
   setTimeout(receiveInstantGift, 700);
 })();
 </script>
+<!-- === ПОЛНЫЙ ФИКС ЗАМОРОЗКИ, ВЫДАЧИ ВАЛЮТЫ, ТИТУЛОВ И ВЁРСТКИ АДМИНКИ === -->
+<style>
+  /* Выравниваем обрезанные кнопки в админке строго по ширине экрана */
+  #admSec_players *, #admEconomyAuditBox * {
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+  }
+  #admSec_players select {
+    min-width: 0 !important;
+    flex: 1 !important;
+  }
+  #admSec_players button {
+    white-space: normal !important;
+    word-break: break-word !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+</style>
+
+<script>
+(function() {
+  // Находим правильный ник игрока из любого заполненного поля в админке
+  function getTargetAdminNick() {
+    const auditBox = document.getElementById('admEconomyAuditBox');
+    const auditInp = auditBox ? auditBox.querySelector('input[type="text"]') : null;
+    if (auditInp && auditInp.value.trim()) return auditInp.value.trim();
+
+    const pNick = document.getElementById('admPNick');
+    if (pNick && pNick.value.trim()) return pNick.value.trim();
+
+    const anyNick = document.querySelector('#admSec_players input[type="text"]');
+    if (anyNick && anyNick.value.trim()) return anyNick.value.trim();
+
+    return '';
+  }
+
+  // Отправка мгновенного пакета действий игроку (валюта, заморозка, откат, титул)
+  async function pushPlayerAction(rawNick, actionData) {
+    const nick = String(rawNick || '').trim();
+    if (!nick) {
+      alert('⚠️ Введите ник игрока в поле выше!');
+      return false;
+    }
+    const key = nick.toLowerCase();
+    if (typeof onlineGet !== 'function' || typeof onlinePut !== 'function') {
+      alert('❌ Онлайн-база не подключена!');
+      return false;
+    }
+
+    try {
+      // 1. Обновляем snap игрока в /accounts/key (если он оффлайн)
+      const rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+      if (!rem || !rem.snap) {
+        alert(`❌ Игрок «${nick}» не найден в базе!`);
+        return false;
+      }
+
+      const s = rem.snap;
+      if (actionData.freeze === 'freeze') {
+        s.ecoFrozen = true;
+        s.frozenCoins = Math.floor(Number(s.coins) || 0);
+        s.frozenRubies = Math.floor(Number(s.rubies) || 0);
+      } else if (actionData.freeze === 'unfreeze') {
+        s.ecoFrozen = false;
+        delete s.frozenCoins;
+        delete s.frozenRubies;
+      } else if (actionData.freeze === 'rollback') {
+        s.coins = 1000;
+        s.rubies = 10;
+        if (s.ecoFrozen) { s.frozenCoins = 1000; s.frozenRubies = 10; }
+      }
+
+      if (actionData.coins) s.coins = Math.max(0, (Number(s.coins) || 0) + actionData.coins);
+      if (actionData.rubies) s.rubies = Math.max(0, (Number(s.rubies) || 0) + actionData.rubies);
+      if (actionData.xp) s.xp = Math.max(0, (Number(s.xp) || 0) + actionData.xp);
+      if (actionData.flakes) {
+        if (!s.winterEvent) s.winterEvent = { flakes: 0, claimed: [] };
+        s.winterEvent.flakes = Math.max(0, (Number(s.winterEvent.flakes) || 0) + actionData.flakes);
+      }
+      if (actionData.title) {
+        s.activeTitle = actionData.title;
+        if (!Array.isArray(s.unlockedTitles)) s.unlockedTitles = [];
+        if (!s.unlockedTitles.includes(actionData.title)) s.unlockedTitles.push(actionData.title);
+      }
+
+      await onlinePut('/accounts/' + encodeURIComponent(key), rem);
+
+      // 2. Отправляем мгновенную команду в очередь игрока (если он сейчас онлайн)
+      const queuePath = '/playerWarnings/__cmd_' + encodeURIComponent(key);
+      const prevQueue = (await onlineGet(queuePath)) || { list: [] };
+      if (!Array.isArray(prevQueue.list)) prevQueue.list = [];
+      prevQueue.list.push({ ...actionData, id: Date.now() + '_' + Math.random() });
+      await onlinePut(queuePath, prevQueue);
+
+      return true;
+    } catch (e) {
+      alert('❌ Ошибка сети: ' + e.message);
+      return false;
+    }
+  }
+
+  // Переопределяем функцию заморозки/отката из Модуля №5, чтобы она брала ник из правильного поля и слала команду в онлайн
+  if (window.EconomyAuditApp) {
+    window.EconomyAuditApp.setFreezeState = async function(rawNick, mode) {
+      const targetNick = getTargetAdminNick() || rawNick;
+      const ok = await pushPlayerAction(targetNick, { freeze: mode });
+      if (ok && typeof showToast === 'function') {
+        if (mode === 'freeze') showToast(`❄️ Игрок ${targetNick} ЗАМОРОЖЕН!`);
+        else if (mode === 'unfreeze') showToast(`☀️ Игрок ${targetNick} РАЗМОРОЖЕН!`);
+        else showToast(`⏪ Баланс ${targetNick} откачен до 1000🪙 и 10💎!`);
+      }
+    };
+  }
+
+  // Перехватываем 4 кнопки выдачи валюты и кнопку выдачи титула
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const sec = btn.closest('#admSec_players');
+    if (!sec) return;
+
+    const targetNick = getTargetAdminNick();
+
+    // 1. Проверяем 4 кнопки выдачи валюты (Монеты, Рубины, XP, Снежинки)
+    const numInputs = Array.from(sec.querySelectorAll('input[type="number"]'));
+    const types = ['coins', 'rubies', 'xp', 'flakes'];
+    for (let i = 0; i < Math.min(4, numInputs.length); i++) {
+      const row = numInputs[i].parentElement;
+      if (row && row.contains(btn)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const val = parseInt(numInputs[i].value) || 0;
+        if (!val) return;
+        const ok = await pushPlayerAction(targetNick, { [types[i]]: val });
+        if (ok && typeof showToast === 'function') {
+          showToast(`✅ Игроку ${targetNick}: ${val > 0 ? '+' : ''}${val} (${types[i]})`);
+        }
+        return;
+      }
+    }
+
+    // 2. Проверяем кнопку выдачи титула (рядом с select титулов)
+    const sel = sec.querySelector('select');
+    if (sel && sel.parentElement && sel.parentElement.contains(btn)) {
+      const chosenTitle = sel.options[sel.selectedIndex]?.text || sel.value;
+      if (chosenTitle && targetNick) {
+        const ok = await pushPlayerAction(targetNick, { title: chosenTitle });
+        if (ok && typeof showToast === 'function') {
+          showToast(`👑 Титул «${chosenTitle}» выдан игроку ${targetNick}!`);
+        }
+      }
+    }
+  }, true);
+
+  // Мгновенный приём команд на устройстве игрока каждые 2 секунды
+  async function processIncomingAdminCommands() {
+    try {
+      if (typeof onlineGet !== 'function' || typeof getAccNick !== 'function') return;
+      const me = getAccNick();
+      if (!me) return;
+
+      const queuePath = '/playerWarnings/__cmd_' + encodeURIComponent(me.toLowerCase());
+      const data = await onlineGet(queuePath);
+      if (!data || !Array.isArray(data.list) || data.list.length === 0) return;
+
+      // Очищаем очередь сразу после чтения
+      if (typeof onlineDelete === 'function') await onlineDelete(queuePath);
+      else await onlinePut(queuePath, { list: [] });
+
+      if (typeof save !== 'object' || !save) return;
+
+      for (const cmd of data.list) {
+        if (cmd.freeze === 'freeze') {
+          save.ecoFrozen = true;
+          save.frozenCoins = Math.floor(Number(save.coins) || 0);
+          save.frozenRubies = Math.floor(Number(save.rubies) || 0);
+          if (typeof showToast === 'function') showToast('❄️ ВАШ АККАУНТ ЗАМОРОЖЕН АДМИНИСТРАЦИЕЙ!');
+        } else if (cmd.freeze === 'unfreeze') {
+          save.ecoFrozen = false;
+          delete save.frozenCoins;
+          delete save.frozenRubies;
+          if (typeof showToast === 'function') showToast('☀️ ВАШ АККАУНТ РАЗМОРОЖЕН!');
+        } else if (cmd.freeze === 'rollback') {
+          save.coins = 1000;
+          save.rubies = 10;
+          if (save.ecoFrozen) { save.frozenCoins = 1000; save.frozenRubies = 10; }
+          if (typeof showToast === 'function') showToast('⏪ БАЛАНС ОТКАЧЕН АДМИНИСТРАЦИЕЙ ДО 1000🪙 / 10💎');
+        }
+
+        if (cmd.coins) save.coins = Math.max(0, (Number(save.coins) || 0) + Number(cmd.coins));
+        if (cmd.rubies) {
+          save.rubies = Math.max(0, (Number(save.rubies) || 0) + Number(cmd.rubies));
+          if (save.stats && cmd.rubies > 0) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + Number(cmd.rubies);
+        }
+        if (cmd.xp) {
+          if (typeof addXp === 'function' && cmd.xp > 0) addXp(Number(cmd.xp));
+          else save.xp = Math.max(0, (Number(save.xp) || 0) + Number(cmd.xp));
+        }
+        if (cmd.flakes) {
+          if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] };
+          save.winterEvent.flakes = Math.max(0, (Number(save.winterEvent.flakes) || 0) + Number(cmd.flakes));
+        }
+        if (cmd.title) {
+          save.activeTitle = cmd.title;
+          if (!Array.isArray(save.unlockedTitles)) save.unlockedTitles = [];
+          if (!save.unlockedTitles.includes(cmd.title)) save.unlockedTitles.push(cmd.title);
+          if (typeof showToast === 'function') showToast(`👑 ВАМ ВЫДАН ТИТУЛ: ${cmd.title}!`);
+        }
+
+        if (cmd.coins || cmd.rubies || cmd.xp || cmd.flakes) {
+          if (typeof sfxFinish === 'function') sfxFinish();
+          if (typeof showToast === 'function') {
+            showToast(`🎁 АДМИН ВЫДАЛ: 🪙${cmd.coins||0} 💎${cmd.rubies||0} ⭐${cmd.xp||0} ❄️${cmd.flakes||0}`);
+          }
+        }
+      }
+
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      if (typeof syncAccount === 'function') syncAccount();
+    } catch (_) {}
+  }
+
+  setInterval(processIncomingAdminCommands, 2000);
+  setTimeout(processIncomingAdminCommands, 800);
+})();
+</script>
 
 </body>
 </html>
