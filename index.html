@@ -21888,6 +21888,33 @@ window.WinterSeason2App = (function() {
   }, 150);
 })();
 </script>
+<!-- === КОРОТКИЙ ФИКС ТЕКСТА И КНОПОК ЭКРАНА ТЕХРАБОТ === -->
+<style>
+  #lockOverlay {
+    position: fixed !important; inset: 0 !important; max-width: 480px !important; margin: 0 auto !important;
+    z-index: 999999 !important; background: radial-gradient(circle, #081c3a 0%, #030917 90%) !important;
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; padding: 20px !important; text-align: center !important;
+  }
+  .new-maint-card {
+    width: 100%; max-width: 340px; background: rgba(11, 27, 56, 0.94); border: 1.5px solid #00f0ff;
+    border-radius: 20px; padding: 24px 16px; box-shadow: 0 0 28px rgba(0, 240, 255, 0.25);
+  }
+  .new-maint-icon {
+    width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 20px; background: rgba(0, 240, 255, 0.1);
+    border: 1.5px solid #5ce1e6; display: flex; align-items: center; justify-content: center; font-size: 40px;
+  }
+</style>
+<script>
+setInterval(() => {
+  const ov = document.getElementById('lockOverlay');
+  if (!ov) return;
+  const txt = ov.textContent || '';
+  if ((txt.includes('ТЕХНИЧЕСКИЕ РАБОТЫ') || ov.querySelector('.new-maint-card')) && !ov.querySelector('h2')) {
+    const isAdm = txt.includes('ЗАКРЫТЬ');
+    ov.innerHTML = `<div class="new-maint-card"><div class="new-maint-icon"><span class="maint-gear">⚙️</span></div><h2 style="color:#00f0ff;margin:0 0 10px;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2><div style="font-size:15px;color:#fff;margin:10px 0;">Разработчик устанавливает обновление.</div><div style="font-size:13px;color:#ffd166;margin-bottom:16px;">Игра обновится автоматически!</div><button class="btn btn-dark" style="margin-bottom:8px;" onclick="location.reload()">🔄 ОБНОВИТЬ</button>${isAdm ? '<button class="btn btn-gold" onclick="document.getElementById(\'lockOverlay\').remove()">✖ ЗАКРЫТЬ ПРЕДПРОСМОТР</button>' : ''}</div>`;
+  }
+}, 200);
+</script>
 
 </body>
 </html>
