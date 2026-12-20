@@ -22010,6 +22010,153 @@ setInterval(() => {
   }, 1500);
 })();
 </script>
+<!-- === РАБОЧАЯ ВЫДАЧА МОНЕТ, РУБИНОВ, XP И СНЕЖИНОК ИГРОКУ ПО НИКУ === -->
+<script>
+(function() {
+  async function sendDirectDeltaToPlayer(rawNick, delta) {
+    const nick = (rawNick || '').trim().toLowerCase();
+    if (!nick) {
+      if (typeof showToast === 'function') showToast('⚠️ Сначала введите ник игрока!');
+      return;
+    }
+    if (typeof onlineGet !== 'function' || typeof onlinePut !== 'function') {
+      alert('❌ Нет подключения к онлайн-базе!');
+      return;
+    }
+
+    try {
+      // 1. Проверяем, существует ли игрок в /accounts
+      const accs = (await onlineGet('/accounts')) || {};
+      const realKey = Object.keys(accs).find(k => k.toLowerCase() === nick);
+      if (!realKey) {
+        if (typeof showToast === 'function') showToast(`❌ Игрок «${rawNick}» не найден в базе!`);
+        return;
+      }
+
+      // 2. Обновляем сохранение в /accounts (если игрок сейчас оффлайн — зачислится при входе)
+      const accObj = accs[realKey];
+      if (accObj && accObj.save) {
+        const s = typeof accObj.save === 'string' ? JSON.parse(accObj.save) : accObj.save;
+        if (delta.coins) s.coins = Math.max(0, (s.coins || 0) + delta.coins);
+        if (delta.rubies) s.rubies = Math.max(0, (s.rubies || 0) + delta.rubies);
+        if (delta.xp) s.xp = Math.max(0, (s.xp || 0) + delta.xp);
+        if (delta.flakes) {
+          if (!s.winterEvent) s.winterEvent = { flakes: 0, claimed: [] };
+          s.winterEvent.flakes = Math.max(0, (s.winterEvent.flakes || 0) + delta.flakes);
+        }
+        accObj.save = typeof accObj.save === 'string' ? JSON.stringify(s) : s;
+        await onlinePut('/accounts/' + encodeURIComponent(realKey), accObj);
+      }
+
+      // 3. Отправляем мгновенный пакет начисления (если игрок сейчас онлайн в игре — зачислится сразу!)
+      const pkgPath = '/playerWarnings/__direct_' + encodeURIComponent(nick);
+      const oldPkg = (await onlineGet(pkgPath)) || { coins: 0, rubies: 0, xp: 0, flakes: 0 };
+      const newPkg = {
+        coins: (Number(oldPkg.coins) || 0) + (delta.coins || 0),
+        rubies: (Number(oldPkg.rubies) || 0) + (delta.rubies || 0),
+        xp: (Number(oldPkg.xp) || 0) + (delta.xp || 0),
+        flakes: (Number(oldPkg.flakes) || 0) + (delta.flakes || 0),
+        time: Date.now()
+      };
+      await onlinePut(pkgPath, newPkg);
+
+      if (typeof sfxBuy === 'function') sfxBuy();
+      if (typeof showToast === 'function') {
+        showToast(`✅ Игроку ${realKey} отправлено!`);
+      }
+    } catch (err) {
+      alert('❌ Ошибка выдачи: ' + err.message);
+    }
+  }
+
+  // Привязываем перехват ко всем 4 кнопкам в секции «Управление по нику»
+  function hookPlayerGiveButtons() {
+    const sec = document.getElementById('admSec_players') || document.body;
+    const nickInp = sec.querySelector('input[placeholder*="Ник игрока"]') || document.querySelector('input[placeholder*="Ник игрока"]');
+    if (!nickInp) return;
+
+    // Ищем 4 числовых поля и 4 кнопки рядом с ними в разделе игроков
+    const container = nickInp.closest('#admSec_players') || nickInp.parentElement;
+    if (!container) return;
+
+    const buttons = Array.from(container.querySelectorAll('button'));
+    buttons.forEach(btn => {
+      if (btn.dataset.directHooked) return;
+      const txt = btn.textContent || '';
+      if (!txt.includes('±')) return;
+
+      btn.dataset.directHooked = '1';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        // Берём число из input внутри той же строки, что и нажатая кнопка
+        const row = btn.closest('.toggle-row') || btn.parentElement;
+        const numInp = row ? row.querySelector('input[type="number"]') : null;
+        const val = parseInt(numInp ? numInp.value : '0') || 0;
+        if (!val) return;
+
+        const delta = {};
+        if (txt.includes('XP')) delta.xp = val;
+        else if (txt.includes('❄')) delta.flakes = val;
+        else if (btn.innerHTML.includes('ruby') || btn.style.background.includes('ff1a') || txt.includes('💎') || row.innerHTML.includes('ff1a')) delta.rubies = val;
+        else delta.coins = val;
+
+        sendDirectDeltaToPlayer(nickInp.value, delta);
+      }, true);
+    });
+  }
+
+  // Получение мгновенного начисления на стороне игрока
+  async function checkDirectPlayerGift() {
+    try {
+      if (typeof onlineGet !== 'function' || typeof getAccNick !== 'function') return;
+      const me = getAccNick();
+      if (!me) return;
+
+      const pkgPath = '/playerWarnings/__direct_' + encodeURIComponent(me.toLowerCase());
+      const pkg = await onlineGet(pkgPath);
+      if (pkg && (pkg.coins || pkg.rubies || pkg.xp || pkg.flakes)) {
+        if (typeof onlineDelete === 'function') await onlineDelete(pkgPath);
+        else await onlinePut(pkgPath, null);
+
+        if (typeof save !== 'undefined') {
+          if (pkg.coins) save.coins = Math.max(0, (save.coins || 0) + Number(pkg.coins));
+          if (pkg.rubies) {
+            save.rubies = Math.max(0, (save.rubies || 0) + Number(pkg.rubies));
+            if (save.stats && pkg.rubies > 0) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + Number(pkg.rubies);
+          }
+          if (pkg.xp) {
+            if (typeof addXp === 'function' && pkg.xp > 0) addXp(Number(pkg.xp));
+            else save.xp = Math.max(0, (save.xp || 0) + Number(pkg.xp));
+          }
+          if (pkg.flakes) {
+            if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] };
+            save.winterEvent.flakes = Math.max(0, (save.winterEvent.flakes || 0) + Number(pkg.flakes));
+          }
+          if (typeof persist === 'function') persist();
+          if (typeof updateMenuUI === 'function') updateMenuUI();
+          if (typeof syncAccountNow === 'function') syncAccountNow();
+        }
+
+        if (typeof sfxFinish === 'function') sfxFinish();
+        const parts = [];
+        if (pkg.coins) parts.push(`🪙 ${pkg.coins > 0 ? '+' : ''}${pkg.coins}`);
+        if (pkg.rubies) parts.push(`💎 ${pkg.rubies > 0 ? '+' : ''}${pkg.rubies}`);
+        if (pkg.xp) parts.push(`⭐ ${pkg.xp > 0 ? '+' : ''}${pkg.xp} XP`);
+        if (pkg.flakes) parts.push(`❄️ ${pkg.flakes > 0 ? '+' : ''}${pkg.flakes}`);
+        if (typeof showToast === 'function' && parts.length) {
+          showToast(`🎁 АДМИН ИЗМЕНИЛ БАЛАНС: ${parts.join(' | ')}`);
+        }
+      }
+    } catch (_) {}
+  }
+
+  setInterval(hookPlayerGiveButtons, 500);
+  setInterval(checkDirectPlayerGift, 2500);
+  setTimeout(checkDirectPlayerGift, 1000);
+})();
+</script>
 
 </body>
 </html>
