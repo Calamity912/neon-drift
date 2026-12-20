@@ -21543,6 +21543,128 @@ window.WinterSeason2App = (function() {
   setTimeout(checkServerStatusLoop, 500);
 })();
 </script>
+<!-- === ЕДИНЫЙ ЧИСТЫЙ КОНТРОЛЛЕР ТЕХРАБОТ И ОБНОВЛЕНИЙ === -->
+<script>
+(function() {
+  // 1. Полностью глушим старые конфликтующие таймеры проверки сервера
+  const maxId = setInterval(() => {}, 999999);
+  for (let i = 1; i <= maxId; i++) {
+    clearInterval(i);
+  }
+
+  let localMaintState = null;
+  let ignoreServerUntil = 0;
+
+  async function saveMaint(state) {
+    const data = { active: !!state, time: Date.now() };
+    await onlinePut('/playerWarnings/__clean_maint__', data);
+    const check = await onlineGet('/playerWarnings/__clean_maint__');
+    return !!(check && check.active === !!state);
+  }
+
+  async function loadMaint() {
+    const res = await onlineGet('/playerWarnings/__clean_maint__');
+    return !!(res && res.active === true);
+  }
+
+  // 2. Реакция ТОЛЬКО на ваше нажатие по галочке в админке
+  document.addEventListener('change', async (e) => {
+    if (e.target && e.target.id === 'admMaintChk') {
+      e.stopImmediatePropagation();
+      const targetState = !!e.target.checked;
+      localMaintState = targetState;
+      ignoreServerUntil = Date.now() + 8000;
+
+      try {
+        const ok = await saveMaint(targetState);
+        if (!ok) {
+          alert('❌ Ошибка сохранения в базу! Проверьте интернет.');
+          return;
+        }
+        if (targetState) {
+          if (typeof showToast === 'function') showToast('⚙️ ТЕХРАБОТЫ ВКЛЮЧЕНЫ');
+        } else {
+          // Сняли техработы -> обновляем версию для авто-перезагрузки у игроков
+          const prev = await onlineGet('/playerWarnings/__clean_ver__');
+          const nextVer = (prev && Number(prev.ver) ? Number(prev.ver) : 18) + 1;
+          localStorage.setItem('nd_clean_ver', String(nextVer));
+          await onlinePut('/playerWarnings/__clean_ver__', { ver: nextVer, time: Date.now() });
+          if (typeof showToast === 'function') showToast(`🚀 ТЕХРАБОТЫ ВЫКЛЮЧЕНЫ • Обнова v${nextVer}`);
+        }
+      } catch (err) {
+        alert('❌ Ошибка сети: ' + err.message);
+      }
+    }
+  }, true);
+
+  // 3. Единственный спокойный цикл проверки раз в 3 секунды
+  async function singleCleanLoop() {
+    try {
+      if (typeof onlineGet !== 'function') return;
+
+      // Пока идёт пауза после клика — доверяем только руке админа
+      const active = (Date.now() < ignoreServerUntil && localMaintState !== null)
+        ? localMaintState
+        : await loadMaint();
+
+      localMaintState = active;
+
+      const chk = document.getElementById('admMaintChk');
+      if (chk && Date.now() >= ignoreServerUntil && document.activeElement !== chk) {
+        chk.checked = active;
+      }
+
+      const admMenu = document.getElementById('adminMenu');
+      const isAdmOpen = admMenu && !admMenu.classList.contains('hidden');
+
+      if (active && !window.isAdminDevice && !isAdmOpen) {
+        if (typeof gameState !== 'undefined') gameState = 'paused';
+        let ov = document.getElementById('lockOverlay');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'lockOverlay';
+          document.body.appendChild(ov);
+        }
+        if (ov.dataset.cleanMode !== 'maint') {
+          ov.dataset.cleanMode = 'maint';
+          ov.innerHTML = `
+            <div style="font-size:48px;margin-bottom:8px;"><span class="maint-gear">⚙️</span></div>
+            <h2 style="color:#00f0ff;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
+            <div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">Разработчик устанавливает обновление.</div>
+            <div style="font-size:13px;color:#ffd166;margin-bottom:16px;">Игра обновится автоматически, как только работы завершатся!</div>
+          `;
+        }
+        return;
+      }
+
+      // Если техработы выключены — проверяем, не вышла ли новая версия для авто-перезагрузки
+      const verObj = await onlineGet('/playerWarnings/__clean_ver__');
+      if (verObj && Number(verObj.ver) > 0) {
+        const myVer = Number(localStorage.getItem('nd_clean_ver') || 0);
+        if (myVer === 0) {
+          localStorage.setItem('nd_clean_ver', String(verObj.ver));
+        } else if (Number(verObj.ver) > myVer && !window.isAdminDevice && !isAdmOpen) {
+          localStorage.setItem('nd_clean_ver', String(verObj.ver));
+          if (typeof showToast === 'function') showToast(`🎉 Загрузка обновы v${verObj.ver}...`);
+          setTimeout(() => {
+            const base = location.href.split('?')[0];
+            location.replace(base + '?v=' + verObj.ver + '&t=' + Date.now());
+          }, 1200);
+          return;
+        }
+      }
+
+      const ov = document.getElementById('lockOverlay');
+      if (ov && ov.dataset.cleanMode === 'maint') {
+        ov.remove();
+      }
+    } catch (_) {}
+  }
+
+  setInterval(singleCleanLoop, 3000);
+  setTimeout(singleCleanLoop, 600);
+})();
+</script>
 
 </body>
 </html>
