@@ -22556,6 +22556,399 @@ setInterval(() => {
   setTimeout(applyIncomingAdminCmds, 700);
 })();
 </script>
+<!-- === АДМИН-ЯДРО v2.0: ЧАСТЬ 1 (ДИЗАЙН + ЯДРО БАЗЫ) === -->
+<style>
+  #admVersionBadgeV2 {
+    width: 100%; max-width: 340px; margin: 0 auto 8px; padding: 7px 10px;
+    border-radius: 10px; background: linear-gradient(90deg, rgba(0,240,255,0.16), rgba(255,0,127,0.16));
+    border: 1px solid #00f0ff; box-shadow: 0 0 14px rgba(0,240,255,0.3);
+    font-size: 11.5px; font-weight: bold; color: #9beeff; text-align: center; letter-spacing: 0.5px;
+  }
+  #admSec_players *, #admEconomyAuditBox *, #admFrameControls *, #admTrophyControls * { box-sizing: border-box !important; max-width: 100% !important; }
+  #admSec_players select { min-width: 0 !important; flex: 1 !important; }
+  #admSec_players button { white-space: normal !important; word-break: break-word !important; padding-left: 8px !important; padding-right: 8px !important; }
+</style>
+<script>
+(function() {
+  // Визуальный индикатор вверху админки, чтобы сразу видеть, что свежий файл загрузился
+  function showAdminUpdatedBadge() {
+    const card = document.querySelector('#adminMenu .rank-card') || document.getElementById('adminPanel');
+    if (!card || document.getElementById('admVersionBadgeV2')) return;
+    const badge = document.createElement('div');
+    badge.id = 'admVersionBadgeV2';
+    badge.innerHTML = '⚡ АДМИН-ЯДРО v2.0 • ВЫДАЧА И ЗАМОРОЗКА АКТИВНЫ';
+    card.insertBefore(badge, card.firstChild);
+  }
+  setInterval(showAdminUpdatedBadge, 500);
+
+  // Защита от мигающих дублей экрана техработ
+  const descHTML = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  if (descHTML && descHTML.set) {
+    Object.defineProperty(Element.prototype, 'innerHTML', {
+      set: function(val) {
+        if (this && this.id === 'lockOverlay' && this.querySelector('.new-maint-card')) {
+          const str = String(val || '');
+          if (!str.includes('new-maint-card') && (str.includes('ТЕХНИЧЕСКИЕ РАБОТЫ') || str.includes('maint-gear') || str === '')) return;
+        }
+        return descHTML.set.call(this, val);
+      },
+      get: descHTML.get
+    });
+  }
+
+  window.resolveAdminNick = function() {
+    const auditInp = document.querySelector('#admEconomyAuditBox input');
+    if (auditInp && auditInp.value.trim()) return auditInp.value.trim();
+    const pNick = document.getElementById('admPNick');
+    if (pNick && pNick.value.trim()) return pNick.value.trim();
+    const secInp = document.querySelector('#admSec_players input[type="text"]');
+    if (secInp && secInp.value.trim()) return secInp.value.trim();
+    return '';
+  };
+
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t) return;
+    if (t.id === 'admPNick' || t.closest('#admEconomyAuditBox') || (t.placeholder && t.placeholder.includes('Ник игрока'))) {
+      const pNick = document.getElementById('admPNick');
+      if (pNick && pNick !== t) pNick.value = t.value;
+      const auditInp = document.querySelector('#admEconomyAuditBox input');
+      if (auditInp && auditInp !== t) auditInp.value = t.value;
+    }
+  });
+
+  window.applyAdminChangesToSave = function(s, cmd) {
+    if (!s || typeof s !== 'object') return;
+    if (cmd.freeze === 'freeze') { s.ecoFrozen = true; s.frozenCoins = Math.floor(Number(s.coins) || 0); s.frozenRubies = Math.floor(Number(s.rubies) || 0); }
+    else if (cmd.freeze === 'unfreeze') { s.ecoFrozen = false; delete s.frozenCoins; delete s.frozenRubies; }
+    else if (cmd.freeze === 'rollback') { s.coins = 1000; s.rubies = 10; if (s.ecoFrozen) { s.frozenCoins = 1000; s.frozenRubies = 10; } }
+
+    if (cmd.coins) { s.coins = Math.max(0, (Number(s.coins) || 0) + Number(cmd.coins)); if (s.ecoFrozen) s.frozenCoins = s.coins; }
+    if (cmd.rubies) { s.rubies = Math.max(0, (Number(s.rubies) || 0) + Number(cmd.rubies)); if (s.ecoFrozen) s.frozenRubies = s.rubies; }
+    if (cmd.xp) s.xp = Math.max(0, (Number(s.xp) || 0) + Number(cmd.xp));
+    if (cmd.flakes) {
+      if (!s.winterEvent) s.winterEvent = { flakes: 0, claimed: [] };
+      s.winterEvent.flakes = Math.max(0, (Number(s.winterEvent.flakes) || 0) + Number(cmd.flakes));
+    }
+    if (cmd.prestige) s.prestige = Math.max(0, (Number(s.prestige) || 0) + Number(cmd.prestige));
+    if (cmd.title) {
+      s.activeTitle = cmd.title;
+      if (!Array.isArray(s.unlockedTitles)) s.unlockedTitles = [];
+      if (!s.unlockedTitles.includes(cmd.title)) s.unlockedTitles.push(cmd.title);
+    }
+    if (cmd.trophy) {
+      const ALL_TR = ['tr_boss', 'tr_cops', 'tr_end', 'tr_camp', 'tr_evo', 'tr_rich', 'tr_frames', 'tr_dist'];
+      if (!Array.isArray(s.unlockedTrophies)) s.unlockedTrophies = [];
+      if (!Array.isArray(s.pinnedTrophies)) s.pinnedTrophies = [];
+      if (!Array.isArray(s.revokedTrophies)) s.revokedTrophies = [];
+      if (cmd.trophyMode === 'give') {
+        if (cmd.trophy === 'ALL') { s.revokedTrophies = []; ALL_TR.forEach(id => { if (!s.unlockedTrophies.includes(id)) s.unlockedTrophies.push(id); }); }
+        else { s.revokedTrophies = s.revokedTrophies.filter(id => id !== cmd.trophy); if (!s.unlockedTrophies.includes(cmd.trophy)) s.unlockedTrophies.push(cmd.trophy); if (s.pinnedTrophies.length < 3 && !s.pinnedTrophies.includes(cmd.trophy)) s.pinnedTrophies.push(cmd.trophy); }
+      } else {
+        if (cmd.trophy === 'ALL') { s.unlockedTrophies = []; s.pinnedTrophies = []; s.revokedTrophies = ALL_TR.slice(); }
+        else { s.unlockedTrophies = s.unlockedTrophies.filter(id => id !== cmd.trophy); s.pinnedTrophies = s.pinnedTrophies.filter(id => id !== cmd.trophy); if (!s.revokedTrophies.includes(cmd.trophy)) s.revokedTrophies.push(cmd.trophy); }
+      }
+    }
+    if (cmd.frame) {
+      const ALL_FR = ['none', 'cyan', 'plasma', 'matrix', 'gold', 'void', 'rgb'];
+      if (!Array.isArray(s.ownedFrames)) s.ownedFrames = ['none', 'cyan'];
+      if (!Array.isArray(s.revokedFrames)) s.revokedFrames = [];
+      if (cmd.frameMode === 'give') {
+        if (cmd.frame === 'ALL') { s.revokedFrames = []; ALL_FR.forEach(id => { if (!s.ownedFrames.includes(id)) s.ownedFrames.push(id); }); }
+        else { s.revokedFrames = s.revokedFrames.filter(id => id !== cmd.frame); if (!s.ownedFrames.includes(cmd.frame)) s.ownedFrames.push(cmd.frame); s.activeFrame = cmd.frame; }
+      } else {
+        if (cmd.frame === 'ALL') { s.ownedFrames = ['none', 'cyan']; s.revokedFrames = ['plasma', 'matrix', 'gold', 'void', 'rgb']; s.activeFrame = 'cyan'; }
+        else { s.ownedFrames = s.ownedFrames.filter(id => id !== cmd.frame); if (!s.ownedFrames.includes('none')) s.ownedFrames.unshift('none'); if (!s.revokedFrames.includes(cmd.frame)) s.revokedFrames.push(cmd.frame); if (s.activeFrame === cmd.frame) s.activeFrame = s.ownedFrames.includes('cyan') ? 'cyan' : 'none'; }
+      }
+    }
+  };
+
+  window.dispatchPlayerUpdate = async function(rawNick, payload) {
+    const nick = String(rawNick || window.resolveAdminNick()).trim();
+    if (!nick) { alert('⚠️ Введи ник игрока!'); return false; }
+    const low = nick.toLowerCase();
+
+    try {
+      // Ищем точный ключ игрока в базе /accounts (учитывая любой регистр букв)
+      const allAccs = (await onlineGet('/accounts')) || {};
+      const exactKey = Object.keys(allAccs).find(k =>
+        k.toLowerCase() === low ||
+        (allAccs[k] && allAccs[k].nick && allAccs[k].nick.toLowerCase() === low)
+      );
+
+      if (!exactKey || !allAccs[exactKey]) {
+        alert(`❌ Игрок «${nick}» не найден в базе /accounts!`);
+        return false;
+      }
+
+      const rem = allAccs[exactKey];
+      if (rem.snap) {
+        window.applyAdminChangesToSave(rem.snap, payload);
+        await onlinePut('/accounts/' + encodeURIComponent(exactKey), rem);
+      }
+
+      // Пишем команду в очередь по точному ключу в нижнем регистре
+      const qPath = '/playerWarnings/__cmd_' + encodeURIComponent(exactKey.toLowerCase());
+      const qData = (await onlineGet(qPath)) || { list: [] };
+      if (!Array.isArray(qData.list)) qData.list = [];
+      qData.list.push({ ...payload, ts: Date.now() });
+      await onlinePut(qPath, qData);
+
+      return true;
+    } catch (e) {
+      alert('❌ Ошибка сети: ' + e.message);
+      return false;
+    }
+  };
+})();
+</script>
+<!-- === АДМИН-ЯДРО v2.0: ЧАСТЬ 2 (КНОПКИ И ПРИЁМ) === -->
+<script>
+(function() {
+  function injectPrestigeByNickUI() {
+    const sec = document.getElementById('admSec_players');
+    if (!sec || document.getElementById('admGivePrestigeNickBtn')) return;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px;margin:8px 0;align-items:center;';
+    row.innerHTML = `<input type="number" id="admPrestigeNickVal" value="1" style="width:85px;margin:0;"><button class="btn btn-gold" id="admGivePrestigeNickBtn" style="flex:1;margin:0;padding:8px;font-size:12px;">✨ ВЫДАТЬ ПРЕСТИЖ ИГРОКУ</button>`;
+    sec.appendChild(row);
+    document.getElementById('admGivePrestigeNickBtn').onclick = async () => {
+      const nick = window.resolveAdminNick();
+      const val = parseInt(document.getElementById('admPrestigeNickVal').value) || 0;
+      if (val && await window.dispatchPlayerUpdate(nick, { prestige: val }) && typeof showToast === 'function') showToast(`✨ Престиж (${val > 0 ? '+' : ''}${val}) выдан ${nick}!`);
+    };
+  }
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || !window.dispatchPlayerUpdate) return;
+    const id = btn.id || '';
+    const nick = window.resolveAdminNick();
+
+    if (id === 'admFreezeBtn' || id === 'admUnfreezeBtn' || id === 'admRollbackEcoBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const mode = id === 'admFreezeBtn' ? 'freeze' : (id === 'admUnfreezeBtn' ? 'unfreeze' : 'rollback');
+      if (await window.dispatchPlayerUpdate(nick, { freeze: mode }) && typeof showToast === 'function') showToast(mode === 'freeze' ? `❄️ ${nick} ЗАМОРОЖЕН!` : (mode === 'unfreeze' ? `☀️ ${nick} РАЗМОРОЖЕН!` : `⏪ Баланс ${nick} откачен!`));
+      return;
+    }
+
+    if (id === 'admGivePlayerTrophyBtn' || id === 'admRevokePlayerTrophyBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const trId = document.getElementById('admTrophySelect')?.value || 'ALL';
+      const mode = id === 'admGivePlayerTrophyBtn' ? 'give' : 'revoke';
+      if (await window.dispatchPlayerUpdate(nick, { trophy: trId, trophyMode: mode }) && typeof showToast === 'function') showToast(mode === 'give' ? `🏆 Кубок выдан ${nick}!` : `🗑 Кубок забран у ${nick}!`);
+      return;
+    }
+
+    if (id === 'admGivePlayerFrameBtn' || id === 'admRevokePlayerFrameBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const fId = document.getElementById('admFrameSelect')?.value || 'cyan';
+      const mode = id === 'admGivePlayerFrameBtn' ? 'give' : 'revoke';
+      if (await window.dispatchPlayerUpdate(nick, { frame: fId, frameMode: mode }) && typeof showToast === 'function') showToast(mode === 'give' ? `🖼 Рамка выдана ${nick}!` : `🗑 Рамка забрана у ${nick}!`);
+      return;
+    }
+
+    const sec = btn.closest('#admSec_players');
+    if (sec) {
+      const numInputs = Array.from(sec.querySelectorAll('input[type="number"]')).filter(inp => inp.id !== 'admPrestigeNickVal');
+      const types = ['coins', 'rubies', 'xp', 'flakes'];
+      for (let i = 0; i < Math.min(4, numInputs.length); i++) {
+        if (numInputs[i].parentElement?.contains(btn)) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          const val = parseInt(numInputs[i].value) || 0;
+          if (val && await window.dispatchPlayerUpdate(nick, { [types[i]]: val }) && typeof showToast === 'function') showToast(`✅ Игроку ${nick}: ${val > 0 ? '+' : ''}${val} (${types[i]})`);
+          return;
+        }
+      }
+      const sel = sec.querySelector('select');
+      if (sel && sel.id !== 'admFrameSelect' && sel.id !== 'admTrophySelect' && sel.parentElement?.contains(btn)) {
+        const titleTxt = sel.options[sel.selectedIndex]?.text || sel.value;
+        if (titleTxt && nick && await window.dispatchPlayerUpdate(nick, { title: titleTxt }) && typeof showToast === 'function') showToast(`👑 Титул «${titleTxt}» выдан ${nick}!`);
+      }
+    }
+  }, true);
+
+  async function applyIncomingAdminCmds() {
+    try {
+      if (typeof onlineGet !== 'function') return;
+      const rawNick = (typeof getAccNick === 'function' ? getAccNick() : '') || (save && save.profile ? save.profile.nick : '');
+      if (!rawNick) return;
+
+      const qPath = '/playerWarnings/__cmd_' + encodeURIComponent(rawNick.trim().toLowerCase());
+      const qData = await onlineGet(qPath);
+      if (!qData || !Array.isArray(qData.list) || !qData.list.length) return;
+
+      if (typeof onlineDelete === 'function') await onlineDelete(qPath);
+      else await onlinePut(qPath, { list: [] });
+
+      if (typeof save !== 'object' || !save) return;
+
+      for (const cmd of qData.list) {
+        if (window.applyAdminChangesToSave) window.applyAdminChangesToSave(save, cmd);
+        if (cmd.freeze === 'freeze' && typeof showToast === 'function') showToast('❄️ ВАШ БАЛАНС ЗАМОРОЖЕН АДМИНИСТРАЦИЕЙ!');
+        if (cmd.freeze === 'unfreeze' && typeof showToast === 'function') showToast('☀️ ВАШ БАЛАНС РАЗМОРОЖЕН!');
+        if (cmd.freeze === 'rollback' && typeof showToast === 'function') showToast('⏪ БАЛАНС ОТКАЧЕН ДО 1000🪙 / 10💎');
+        if (cmd.prestige && typeof showToast === 'function') showToast(`✨ ВЫДАН ПРЕСТИЖ (Теперь: ${save.prestige})!`);
+        if (cmd.title && typeof showToast === 'function') showToast(`👑 ВЫДАН ТИТУЛ: ${cmd.title}!`);
+        if (cmd.trophy && typeof showToast === 'function') showToast(cmd.trophyMode === 'give' ? '🏆 ВЫДАН КУБОК ОТ АДМИНА!' : '🗑 ЗАБРАН КУБОК АДМИНОМ');
+        if (cmd.frame) {
+          if (window.ProfileFramesApp) { window.ProfileFramesApp.applyMyFrameVisual(); window.ProfileFramesApp.syncAllPlayerFrames(); }
+          if (typeof showToast === 'function') showToast(cmd.frameMode === 'give' ? '🖼 ВЫДАНА НОВАЯ РАМКА!' : '🗑 ЗАБРАНА РАМКА ПРОФИЛЯ');
+        }
+        if (cmd.coins || cmd.rubies || cmd.xp || cmd.flakes) {
+          if (typeof sfxFinish === 'function') sfxFinish();
+          if (typeof showToast === 'function') showToast(`🎁 АДМИН ВЫДАЛ: 🪙${cmd.coins||0} 💎${cmd.rubies||0} ⭐${cmd.xp||0} ❄️${cmd.flakes||0}`);
+        }
+      }
+
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      if (typeof syncAccount === 'function') syncAccount();
+    } catch (_) {}
+  }
+
+  setInterval(injectPrestigeByNickUI, 600);
+  setInterval(applyIncomingAdminCmds, 2000);
+  setTimeout(applyIncomingAdminCmds, 700);
+})();
+</script>
+<!-- === АДМИН-ЯДРО v2.1: ПОИСК В ЛОКАЛЬНОЙ И ОНЛАЙН-БАЗЕ + ПРАВДИВАЯ СТАТИСТИКА === -->
+<style>
+  #admVersionBadgeV21 {
+    width: 100%; max-width: 340px; margin: 0 auto 8px; padding: 7px 10px;
+    border-radius: 10px; background: linear-gradient(90deg, rgba(0,255,136,0.18), rgba(0,240,255,0.18));
+    border: 1.5px solid #00ff88; box-shadow: 0 0 14px rgba(0,255,136,0.35);
+    font-size: 11.5px; font-weight: bold; color: #7dffb0; text-align: center;
+  }
+</style>
+<script>
+(function() {
+  setInterval(() => {
+    const card = document.querySelector('#adminMenu .rank-card') || document.getElementById('adminPanel');
+    if (card && !document.getElementById('admVersionBadgeV21')) {
+      const b = document.createElement('div');
+      b.id = 'admVersionBadgeV21';
+      b.textContent = '⚡ АДМИН-ЯДРО v2.1 • ЛОКАЛЬНАЯ + ОНЛАЙН БАЗА';
+      card.insertBefore(b, card.firstChild);
+    }
+  }, 400);
+
+  // Переопределяем отправку так, чтобы она искала игрока И в локальной базе, И в Firebase
+  window.dispatchPlayerUpdate = async function(rawNick, payload) {
+    const nick = String(rawNick || (window.resolveAdminNick ? window.resolveAdminNick() : '')).trim();
+    if (!nick) { alert('⚠️ Введи ник игрока!'); return false; }
+    const low = nick.toLowerCase();
+    let foundAny = false;
+
+    // 1. Проверяем текущего открытого игрока (если выдаём себе)
+    if (typeof save === 'object' && save && save.profile && (save.profile.nick || '').toLowerCase() === low) {
+      if (window.applyAdminChangesToSave) window.applyAdminChangesToSave(save, payload);
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      foundAny = true;
+    }
+
+    // 2. Ищем в локальной базе аккаунтов (loadAccounts)
+    if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+      const localAccs = loadAccounts() || {};
+      const lk = Object.keys(localAccs).find(k =>
+        k.toLowerCase() === low ||
+        (localAccs[k] && localAccs[k].nick && localAccs[k].nick.toLowerCase() === low) ||
+        (localAccs[k] && localAccs[k].snap && localAccs[k].snap.profile && (localAccs[k].snap.profile.nick || '').toLowerCase() === low)
+      );
+      if (lk && localAccs[lk] && localAccs[lk].snap) {
+        if (window.applyAdminChangesToSave) window.applyAdminChangesToSave(localAccs[lk].snap, payload);
+        storeAccounts(localAccs);
+        foundAny = true;
+      }
+    }
+
+    // 3. Ищем в онлайн-базе Firebase (/accounts)
+    if (typeof onlineGet === 'function' && typeof onlinePut === 'function') {
+      try {
+        const allAccs = (await onlineGet('/accounts')) || {};
+        const rk = Object.keys(allAccs).find(k =>
+          k.toLowerCase() === low ||
+          (allAccs[k] && allAccs[k].nick && allAccs[k].nick.toLowerCase() === low) ||
+          (allAccs[k] && allAccs[k].snap && allAccs[k].snap.profile && (allAccs[k].snap.profile.nick || '').toLowerCase() === low)
+        );
+        if (rk && allAccs[rk]) {
+          if (allAccs[rk].snap && window.applyAdminChangesToSave) {
+            window.applyAdminChangesToSave(allAccs[rk].snap, payload);
+            await onlinePut('/accounts/' + encodeURIComponent(rk), allAccs[rk]);
+          }
+          const qPath = '/playerWarnings/__cmd_' + encodeURIComponent(low);
+          const qData = (await onlineGet(qPath)) || { list: [] };
+          if (!Array.isArray(qData.list)) qData.list = [];
+          qData.list.push({ ...payload, ts: Date.now() });
+          await onlinePut(qPath, qData);
+          foundAny = true;
+        }
+      } catch (_) {}
+    }
+
+    if (!foundAny) {
+      alert(`❌ Игрок «${nick}» не найден ни локально, ни в онлайн-базе.`);
+      return false;
+    }
+
+    // Автоматически обновляем карточку игрока на экране админки, если нажата кнопка НАЙТИ
+    const findBtn = document.querySelector('#admSec_players button');
+    if (findBtn && findBtn.textContent.includes('НАЙТИ')) findBtn.click();
+    return true;
+  };
+})();
+</script>
+<!-- === АДМИН-ЯДРО v2.2: БЛОКИРОВКА ОШИБКИ "ИГРОК НЕ НАЙДЕН" И ЧТЕНИЕ ИЗ КАРТОЧКИ === -->
+<script>
+(function() {
+  // 1. Запрещаем старому коду показывать ложную ошибку "Игрок не найден", если ник введён
+  if (typeof showToast === 'function') {
+    const _origToast = showToast;
+    window.showToast = function(msg) {
+      if (String(msg || '').includes('Игрок не найден') && window.resolveAdminNick && window.resolveAdminNick()) {
+        return; // Глушим старый тост, так как игрок найден новым ядром!
+      }
+      return _origToast.apply(this, arguments);
+    };
+  }
+
+  // 2. Усиливаем resolveAdminNick: берём ник из поля ввода ИЛИ прямо из заголовка открытой карточки (👤 God123)
+  const _prevResolve = window.resolveAdminNick;
+  window.resolveAdminNick = function() {
+    const res = _prevResolve ? _prevResolve() : '';
+    if (res) return res;
+
+    // Если поля пустые — читаем ник прямо из открытой карточки игрока в админке
+    const sec = document.getElementById('admSec_players');
+    if (sec) {
+      const cardNickEl = Array.from(sec.querySelectorAll('div, span, b')).find(el =>
+        el.children.length === 0 && (el.textContent || '').trim().startsWith('👤 ') && !(el.textContent || '').includes('ИГРОКИ')
+      );
+      if (cardNickEl) return cardNickEl.textContent.replace('👤', '').trim();
+    }
+    return '';
+  };
+
+  // 3. Обновляем цифры прямо в открытой карточке на экране админа после каждой выдачи
+  const _prevDispatch = window.dispatchPlayerUpdate;
+  window.dispatchPlayerUpdate = async function(rawNick, payload) {
+    const nick = String(rawNick || window.resolveAdminNick()).trim();
+    // Синхронизируем скрытое старое поле #admPNick, чтобы старые модули тоже знали ник
+    const pNick = document.getElementById('admPNick');
+    if (pNick) pNick.value = nick;
+
+    const ok = _prevDispatch ? await _prevDispatch(nick, payload) : false;
+    if (ok) {
+      // Перерисовываем карточку игрока нажатием на «НАЙТИ», чтобы цифры сразу обновились на глазах
+      const sec = document.getElementById('admSec_players');
+      const findBtn = sec ? Array.from(sec.querySelectorAll('button')).find(b => (b.textContent || '').includes('НАЙТИ')) : null;
+      if (findBtn) setTimeout(() => findBtn.click(), 150);
+    }
+    return ok;
+  };
+})();
+</script>
 
 </body>
 </html>
