@@ -6690,8 +6690,8 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       const maint = await onlineGet('/serverState/maintenance');
       const chk = document.getElementById('admMaintChk');
       if (chk) chk.checked = !!maint;
-      if (maint && !window.isAdminDevice) { showLock(true, '⚙️ ТЕХНИЧЕСКИЕ РАБОТЫ', 'Разработчик устанавливает обновление.', 'Попробуй зайти позже!'); return; }
-
+     const cleanM = await onlineGet('/playerWarnings/__clean_maint__');
+if ((maint || (cleanM && cleanM.active)) && !window.isAdminDevice) { showLock(true, '⚙️ ТЕХНИЧЕСКИЕ РАБОТЫ', 'Разработчик устанавливает обновление.', 'Попробуй зайти позже!'); return; }
       if (me && !window.isAdminDevice) {
         const ban = await onlineGet('/bannedUsers/' + encodeURIComponent(me));
         if (ban && ban.until) {
@@ -6705,8 +6705,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
           } else { onlineDelete('/bannedUsers/' + encodeURIComponent(me)); }
         }
       }
-      const ov = document.getElementById('lockOverlay'); if (ov) ov.remove();
-
+      const ov = document.getElementById('lockOverlay'); if (ov && ov.dataset.forceLock !== '1') ov.remove();
       if (me) {
         const warn = await onlineGet('/playerWarnings/' + encodeURIComponent(me));
         if (warn && warn.reason) { onlineDelete('/playerWarnings/' + encodeURIComponent(me)); sfxCrash(); alert('⚠️ ПРЕДУПРЕЖДЕНИЕ ОТ АДМИНА:\n\n' + warn.reason); }
