@@ -22010,7 +22010,7 @@ setInterval(() => {
   }, 1500);
 })();
 </script>
-<!-- === РАБОЧАЯ ВЫДАЧА ИГРОКУ ПО НИКУ (БЕЗ СБОЕВ) === -->
+<!-- === РАБОЧАЯ ВЫДАЧА МОНЕТ, РУБИНОВ, XP И СНЕЖИНОК ИГРОКУ ПО НИКУ === -->
 <script>
 (function() {
   async function sendInstantGift(rawNick, type, amount) {
@@ -22026,12 +22026,11 @@ setInterval(() => {
       await onlinePut(pkgPath, oldPkg);
 
       if (typeof showToast === 'function') {
-        showToast(`📨 Пакет начисления отправлен игроку ${rawNick}!`);
+        showToast(`📨 Отправлено игроку ${rawNick}!`);
       }
     } catch (e) {}
   }
 
-  // Перехватываем нажатия на 4 кнопки выдачи, не ломая стандартный интерфейс
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -22053,7 +22052,6 @@ setInterval(() => {
     }
   }, true);
 
-  // Мгновенное получение на аккаунте игрока каждые 2 секунды
   async function receiveInstantGift() {
     try {
       if (typeof onlineGet !== 'function' || typeof getAccNick !== 'function') return;
