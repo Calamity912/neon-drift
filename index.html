@@ -134,14 +134,60 @@
   .confetti-piece { position: absolute; width: 9px; height: 14px; border-radius: 2px; z-index: 20; pointer-events: none; }
   @keyframes confettiFall { to { transform: translateY(110vh) rotate(720deg); opacity: 0.85; } }
 </style>
-</head>
-<div id="neonBootSplash" style="position:fixed;inset:0;max-width:480px;margin:0 auto;background:radial-gradient(circle at center,#071d3d 0%,#030917 85%);z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.4s ease;">
+
+<div id="neonBootSplash" style="position:fixed;inset:0;max-width:480px;margin:0 auto;background:radial-gradient(circle at center,#071d3d 0%,#030917 85%);z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.45s ease;">
   <div style="font-size:24px;font-weight:bold;color:#5ce1e6;text-shadow:0 0 16px #00e5ff;letter-spacing:2px;margin-bottom:14px;">❄️ НЕОНОВЫЙ ДРИФТ</div>
   <div style="width:230px;height:9px;background:rgba(255,255,255,0.12);border-radius:6px;overflow:hidden;border:1px solid rgba(92,225,230,0.5);">
-    <div id="neonBootBar" style="width:12%;height:100%;background:linear-gradient(90deg,#00f0ff,#ff007f);transition:width 0.2s ease;"></div>
+    <div id="neonBootBar" style="width:15%;height:100%;background:linear-gradient(90deg,#00f0ff,#ff007f);transition:width 0.4s ease;"></div>
   </div>
-  <div id="neonBootText" style="font-size:12px;color:#9beeff;margin-top:9px;">Загрузка игры... 12%</div>
+  <div id="neonBootText" style="font-size:12px;color:#9beeff;margin-top:9px;">Загрузка игры... 15%</div>
 </div>
+<script>
+(function() {
+  const bar = document.getElementById('neonBootBar');
+  const txt = document.getElementById('neonBootText');
+  let pct = 15, canClose = false;
+
+  const origRm = Element.prototype.remove;
+  Element.prototype.remove = function() {
+    if (this && this.id === 'neonBootSplash' && !canClose) return;
+    return origRm.apply(this, arguments);
+  };
+
+  const iv = setInterval(() => {
+    const s = document.getElementById('neonBootSplash');
+    if (s && !canClose) {
+      s.style.display = 'flex';
+      s.style.opacity = '1';
+      s.classList.remove('hidden');
+    }
+    const treeReady = !!document.getElementById('ny2027Card');
+
+    if (pct < 92) {
+      pct += 8 + Math.floor(Math.random() * 5);
+      if (pct > 92) pct = 92;
+    } else if (treeReady) {
+      pct = 100;
+    }
+
+    if (bar) bar.style.width = pct + '%';
+    if (txt) txt.textContent = 'Загрузка игры... ' + pct + '%';
+
+    if (pct >= 100 && treeReady) {
+      clearInterval(iv);
+      canClose = true;
+      if (s) {
+        s.style.pointerEvents = 'none';
+        s.style.opacity = '0';
+        setTimeout(() => {
+          s.style.display = 'none';
+          if (s.parentNode) origRm.call(s);
+        }, 450);
+      }
+    }
+  }, 500);
+})();
+</script>
 
 <body>
 <div id="gameContainer">
@@ -23391,6 +23437,863 @@ window.NY2027Assets = {
     optimizeTrackCanvas();
     injectSnowSettingToggle();
   }, 1000);
+})();
+</script>
+<!-- === НЕОНОВАЯ РУЛЕТКА 2.0: ЧАСТЬ 1 (ГРАФИКА И СЕКТОРА) === -->
+<style>
+  .wheel-mult-bar { display: flex; gap: 6px; justify-content: center; margin: 6px auto 10px; max-width: 320px; }
+  .wheel-mult-btn {
+    flex: 1; padding: 7px 6px; border-radius: 10px; border: 1.5px solid rgba(0, 240, 255, 0.35);
+    background: rgba(10, 20, 42, 0.85); color: #9beeff; font-weight: bold; font-size: 12px; cursor: pointer; transition: 0.2s;
+  }
+  .wheel-mult-btn.active {
+    background: linear-gradient(90deg, #00f0ff, #0077ff); color: #02101f; border-color: #fff; box-shadow: 0 0 14px rgba(0, 240, 255, 0.7);
+  }
+</style>
+
+<script>
+(function() {
+  window.WHEEL_V2_SEGS = [
+    { type: 'coins',   val: 1000, label: '🪙 1 000',     c1: '#0c2340', c2: '#153b66', accent: '#00f0ff' },
+    { type: 'rubies',  val: 5,    label: '💎 5',         c1: '#2b0d36', c2: '#4a155c', accent: '#ff4d94' },
+    { type: 'flakes',  val: 25,   label: '❄️ 25',        c1: '#0a2e38', c2: '#124c5c', accent: '#66e0ff' },
+    { type: 'coins',   val: 3500, label: '🪙 3 500',     c1: '#10283d', c2: '#1b4569', accent: '#00ff88' },
+    { type: 'xp',      val: 500,  label: '⭐ 500 XP',    c1: '#1d1842', c2: '#31286e', accent: '#b388ff' },
+    { type: 'rubies',  val: 12,   label: '💎 12',        c1: '#360d2a', c2: '#5e1648', accent: '#ff007f' },
+    { type: 'coins',   val: 7500, label: '🪙 7 500',     c1: '#0c2b33', c2: '#164d5c', accent: '#00f0ff' },
+    { type: 'jackpot', val: 50,   label: '👑 50 💎',     c1: '#422c05', c2: '#7a520a', accent: '#ffd700' }
+  ];
+
+  window.wheelV2Mult = 1;
+  window.wheelV2WinIdx = -1;
+
+  window.drawWheel = function() {
+    const cv = document.getElementById('wheelCanvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
+    const R = Math.min(cx, cy) - 10;
+    const segs = window.WHEEL_V2_SEGS;
+    const n = segs.length;
+    const arc = (Math.PI * 2) / n;
+    const ang0 = typeof wheelAngle === 'number' ? wheelAngle : 0;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Внешнее неоновое свечение обода
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#071226';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#00f0ff';
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Отрисовка 8 градиентных секторов
+    for (let i = 0; i < n; i++) {
+      const s = segs[i];
+      const aStart = ang0 + i * arc - Math.PI / 2;
+      const aEnd = aStart + arc;
+      const isWin = (window.wheelV2WinIdx === i);
+
+      const grad = ctx.createRadialGradient(cx, cy, 18, cx, cy, R);
+      grad.addColorStop(0, isWin ? '#ffd700' : s.c1);
+      grad.addColorStop(1, isWin ? '#ff6d00' : s.c2);
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R, aStart, aEnd);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.lineWidth = isWin ? 3 : 1.5;
+      ctx.strokeStyle = isWin ? '#ffffff' : s.accent;
+      ctx.stroke();
+
+      // Текст приза вдоль сектора
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(aStart + arc / 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = isWin ? '#000' : '#ffffff';
+      ctx.font = 'bold 12px sans-serif';
+      const mult = window.wheelV2Mult || 1;
+      const valTxt = s.type === 'coins' ? `🪙 ${s.val * mult}` :
+                     s.type === 'rubies' ? `💎 ${s.val * mult}` :
+                     s.type === 'flakes' ? `❄️ ${s.val * mult}` :
+                     s.type === 'xp' ? `⭐ ${s.val * mult}` : `👑 ${s.val * mult}💎`;
+      ctx.fillText(valTxt, R - 14, 4);
+      ctx.restore();
+    }
+
+    // 3. 16 мигающих лампочек по ободу колеса
+    const tick = Math.floor(Date.now() / 220);
+    for (let b = 0; b < 16; b++) {
+      const ba = (Math.PI * 2 * b) / 16 + ang0 * 0.5;
+      const bx = cx + Math.cos(ba) * (R + 3);
+      const by = cy + Math.sin(ba) * (R + 3);
+      const lit = (b + tick) % 2 === 0;
+      ctx.beginPath();
+      ctx.arc(bx, by, lit ? 3.2 : 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = lit ? '#ffd700' : '#00f0ff';
+      ctx.fill();
+    }
+
+    // 4. Центральный неоновый медальон SPIN
+    const cGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 30);
+    cGrad.addColorStop(0, '#ff2a85');
+    cGrad.addColorStop(1, '#6a0036');
+    ctx.beginPath();
+    ctx.arc(cx, cy, 29, 0, Math.PI * 2);
+    ctx.fillStyle = cGrad;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#ffd700';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SPIN', cx, cy);
+  };
+})();
+</script>
+<!-- === НЕОНОВАЯ РУЛЕТКА 2.0: ЧАСТЬ 2 (МНОЖИТЕЛЬ И ЛОГИКА КРУТКИ) === -->
+<script>
+(function() {
+  function injectWheelMultiplierUI() {
+    const wheelMenu = document.getElementById('wheelMenu');
+    const spinBtn = document.getElementById('spinWheelBtn');
+    if (!wheelMenu || !spinBtn || document.getElementById('wheelMultBar')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'wheelMultBar';
+    bar.className = 'wheel-mult-bar';
+    bar.innerHTML = `
+      <button type="button" class="wheel-mult-btn active" data-wmult="1">⚡ СТАВКА x1</button>
+      <button type="button" class="wheel-mult-btn" data-wmult="3">🔥 СТАВКА x3</button>
+      <button type="button" class="wheel-mult-btn" data-wmult="5">👑 СТАВКА x5</button>
+    `;
+    wheelMenu.insertBefore(bar, spinBtn);
+
+    bar.querySelectorAll('.wheel-mult-btn').forEach(b => {
+      b.onclick = () => {
+        if (typeof wheelSpinning !== 'undefined' && wheelSpinning) return;
+        bar.querySelectorAll('.wheel-mult-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        window.wheelV2Mult = Number(b.dataset.wmult) || 1;
+        if (window.updateWheelBtn) window.updateWheelBtn();
+        if (window.drawWheel) window.drawWheel();
+      };
+    });
+  }
+
+  window.updateWheelBtn = function() {
+    const btn = document.getElementById('spinWheelBtn');
+    if (!btn || (typeof wheelSpinning !== 'undefined' && wheelSpinning)) return;
+    const mult = window.wheelV2Mult || 1;
+    const free = mult === 1 && Date.now() > (save.wheelFreeAt || 0);
+    const cost = (save.wheelSpinCost || 1000) * mult;
+    btn.textContent = free ? '🎡 КРУТИТЬ БЕСПЛАТНО (x1)' : `🎡 КРУТИТЬ x${mult} — 🪙 ${cost}`;
+  };
+
+  function hookSpinButton() {
+    const btn = document.getElementById('spinWheelBtn');
+    if (!btn || btn.dataset.v2Spin) return;
+    btn.dataset.v2Spin = '1';
+
+    btn.onclick = () => {
+      if (typeof wheelSpinning !== 'undefined' && wheelSpinning) return;
+      const mult = window.wheelV2Mult || 1;
+      const free = mult === 1 && Date.now() > (save.wheelFreeAt || 0);
+      const cost = (save.wheelSpinCost || 1000) * mult;
+
+      if (!free) {
+        if ((save.coins || 0) < cost) {
+          if (typeof showToast === 'function') showToast(`⚠️ Нужно ${cost} 🪙 для спина x${mult}!`);
+          return;
+        }
+        save.coins -= cost;
+        save.wheelSpinCost = (save.wheelSpinCost || 1000) + 1000;
+      } else {
+        save.wheelFreeAt = Date.now() + 12 * 3600 * 1000;
+      }
+
+      window.wheelV2WinIdx = -1;
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+
+      wheelSpinning = true;
+      const resEl = document.getElementById('wheelResult');
+      if (resEl) resEl.textContent = '🎰 Крутим колесо...';
+
+      const segs = window.WHEEL_V2_SEGS;
+      const prizeIdx = Math.floor(Math.random() * segs.length);
+      const segAngle = (2 * Math.PI) / segs.length;
+      const jitter = (Math.random() - 0.5) * segAngle * 0.55;
+      const base = -(prizeIdx + 0.5) * segAngle + jitter;
+      const targetAngle = base + Math.ceil((wheelAngle - base) / (2 * Math.PI) + 6) * 2 * Math.PI;
+
+      const start = wheelAngle, t0 = performance.now(), dur = 3800;
+      let lastTickIdx = -1;
+
+      (function anim(t) {
+        const p = Math.min(1, (t - t0) / dur);
+        const ease = 1 - Math.pow(1 - p, 3.5);
+        wheelAngle = start + (targetAngle - start) * ease;
+        if (window.drawWheel) window.drawWheel();
+
+        // Звук тиканья при пересечении каждого сектора
+        const curSeg = Math.floor(((wheelAngle % (Math.PI * 2)) + Math.PI * 2) / segAngle);
+        if (curSeg !== lastTickIdx) {
+          lastTickIdx = curSeg;
+          if (typeof playTone === 'function') playTone(520 + p * 350, 'sine', 0.04);
+        }
+
+        if (p < 1) {
+          requestAnimationFrame(anim);
+        } else {
+          wheelSpinning = false;
+          window.wheelV2WinIdx = prizeIdx;
+          if (window.drawWheel) window.drawWheel();
+
+          const s = segs[prizeIdx];
+          const winVal = s.val * mult;
+
+          if (s.type === 'coins') save.coins = (save.coins || 0) + winVal;
+          else if (s.type === 'rubies' || s.type === 'jackpot') {
+            save.rubies = (save.rubies || 0) + winVal;
+            if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + winVal;
+          } else if (s.type === 'flakes') {
+            if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] };
+            save.winterEvent.flakes = (save.winterEvent.flakes || 0) + winVal;
+          } else if (s.type === 'xp' && typeof addXp === 'function') {
+            addXp(winVal);
+          }
+
+          const labelOut = s.type === 'coins' ? `🪙 +${winVal}` :
+                           s.type === 'rubies' ? `💎 +${winVal}` :
+                           s.type === 'flakes' ? `❄️ +${winVal}` :
+                           s.type === 'xp' ? `⭐ +${winVal} XP` : `👑 ДЖЕКПОТ! 💎 +${winVal}`;
+
+          if (resEl) {
+            resEl.style.color = s.type === 'jackpot' ? '#ffd700' : '#00ff88';
+            resEl.textContent = `🎉 ВЫИГРЫШ (x${mult}): ${labelOut}`;
+          }
+
+          if (typeof persist === 'function') persist();
+          if (typeof updateMenuUI === 'function') updateMenuUI();
+          if (typeof syncAccount === 'function') syncAccount();
+          if (typeof sfxFinish === 'function') sfxFinish();
+          if ((s.type === 'jackpot' || s.type === 'rubies') && typeof window.spawnNeonFirework === 'function') {
+            window.spawnNeonFirework(s.type === 'jackpot' ? 6 : 3);
+          }
+          window.updateWheelBtn();
+        }
+      })(t0);
+    };
+  }
+
+  setInterval(() => {
+    injectWheelMultiplierUI();
+    hookSpinButton();
+    const wm = document.getElementById('wheelMenu');
+    if (wm && !wm.classList.contains('hidden') && window.drawWheel) window.drawWheel();
+  }, 300);
+})();
+</script>
+<!-- === УВЕЛИЧЕНИЕ ЭКРАНА ЗАГРУЗКИ "НЕОНОВЫЙ ДРИФТ" НА +2 СЕКУНДЫ === -->
+<script>
+(function() {
+  const TOTAL_MS = 3600; // Общее время заставки (~3.6 сек вместо 1.5 сек)
+  const startTs = Date.now();
+  const origRemove = Element.prototype.remove;
+
+  function isBootSplash(el) {
+    return el && (el.id === 'neonBootSplash' || (el.textContent && el.textContent.includes('Загрузка игры...')));
+  }
+
+  // Перехватываем раннее удаление заставки, чтобы она додержалась ровно +2 секунды дольше
+  Element.prototype.remove = function() {
+    if (isBootSplash(this)) {
+      const left = TOTAL_MS - (Date.now() - startTs);
+      if (left > 0) {
+        setTimeout(() => { if (this.parentNode) origRemove.call(this); }, left);
+        return;
+      }
+    }
+    return origRemove.apply(this, arguments);
+  };
+
+  // Плавно доводим проценты и полоску до 100% за эти 3.6 секунды
+  const bootTimer = setInterval(() => {
+    const splash = document.getElementById('neonBootSplash') ||
+      Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('Загрузка игры...') && d.offsetHeight > 300);
+
+    if (!splash) { clearInterval(bootTimer); return; }
+
+    const p = Math.min(1, (Date.now() - startTs) / TOTAL_MS);
+    const pct = Math.floor(p * 100);
+
+    splash.style.opacity = '1';
+    splash.style.display = 'flex';
+    splash.classList.remove('hidden');
+
+    // Обновляем текст процентов и ширину полоски внутри заставки
+    splash.querySelectorAll('div, span').forEach(el => {
+      if (el.children.length === 0 && el.textContent.includes('Загрузка игры...')) {
+        el.textContent = `Загрузка игры... ${pct}%`;
+      }
+      if (el.parentElement && el.parentElement.offsetWidth > 120 && el.parentElement.offsetHeight < 24 && el.offsetHeight < 20) {
+        el.style.width = pct + '%';
+      }
+    });
+
+    if (p >= 1) {
+      clearInterval(bootTimer);
+      splash.style.transition = 'opacity 0.4s ease';
+      splash.style.opacity = '0';
+      setTimeout(() => { if (splash.parentNode) origRemove.call(splash); }, 420);
+    }
+  }, 60);
+})();
+</script>
+<!-- === ЗАЩИТА НАЖАТИЙ: ПРОЗРАЧНЫЕ СЛОИ НЕ БЛОКИРУЮТ КНОПКИ === -->
+<style>
+  #trackSnowOverlay, #nyFireworksCanvas {
+    pointer-events: none !important;
+  }
+</style>
+<script>
+setInterval(() => {
+  const s = document.getElementById('neonBootSplash');
+  // Если заставка уже достигла 100% или прозрачна — убираем её со слоя полностью
+  if (s && ((s.textContent || '').includes('100%') || s.style.opacity === '0')) {
+    s.style.pointerEvents = 'none';
+    s.style.display = 'none';
+    s.remove();
+  }
+}, 250);
+</script>
+<!-- === ФИКС ВЫДАЧИ РЕСУРСОВ ПО НИКУ В АДМИНКЕ === -->
+<script>
+(function() {
+  window.admFindKey = async function(silent) {
+    const inp = document.getElementById('admPNick');
+    const nick = (inp ? inp.value : '').replace(/\s+/g, ' ').trim();
+    const infoBox = document.getElementById('admPInfo');
+    const setInfo = (html, col) => {
+      if (typeof admPInfo === 'function') admPInfo(html, col);
+      else if (infoBox) { infoBox.innerHTML = html; infoBox.style.color = col || '#9be7ff'; }
+    };
+
+    if (!nick) { setInfo('❌ Введи ник игрока', '#ff8a94'); return ''; }
+    const key = nick.toLowerCase();
+    let acc = typeof loadAccounts === 'function' ? loadAccounts()[key] : null;
+
+    if (typeof onlineReady === 'function' && onlineReady()) {
+      if (!silent) setInfo('🌐 Ищу аккаунт «' + nick + '» в онлайн-базе…', '#ffd76a');
+      const cloud = await onlinePullAccount(key);
+      if (cloud && cloud.nick) {
+        const accs = loadAccounts();
+        accs[key] = {
+          nick: cloud.nick,
+          passHash: cloud.passHash || (acc ? acc.passHash : ''),
+          snap: (cloud.snap && typeof cloud.snap === 'object') ? cloud.snap : (acc && acc.snap ? acc.snap : getDefaultSave()),
+          updatedAt: cloud.updatedAt || Date.now()
+        };
+        storeAccounts(accs);
+        acc = accs[key];
+      }
+    }
+
+    const isMe = typeof getAccNick === 'function' && getAccNick().toLowerCase() === key;
+    if (!acc && !isMe) {
+      setInfo('❌ Аккаунт «' + nick + '» не найден', '#ff8a94');
+      return '';
+    }
+
+    const s = isMe ? save : ((acc && acc.snap && typeof acc.snap === 'object') ? acc.snap : getDefaultSave());
+    const showNick = (acc && acc.nick) ? acc.nick : (save.profile && save.profile.nick ? save.profile.nick : nick);
+    const rk = (typeof RANKS !== 'undefined') ? RANKS[Math.min(s.rankIdx || 0, RANKS.length - 1)] : { icon: '🔰', name: 'Игрок' };
+    const skinCnt = Array.isArray(s.ownedSkins) ? s.ownedSkins.length : 1;
+    const flakes = (s.winterEvent && typeof s.winterEvent.flakes === 'number') ? s.winterEvent.flakes : 0;
+
+    setInfo(
+      '👤 <b style="color:#00f0ff">' + showNick + '</b>' + (isMe ? ' <span style="color:#ffd166">(ты)</span>' : '') + '<br>' +
+      '🪙 ' + (s.coins || 0) + ' · 💎 ' + (s.rubies || 0) + ' · ❄️ ' + flakes + '<br>' +
+      '🏁 Ур. ' + (s.unlockedLevel || 1) + '/90 · ⭐ ' + (s.xp || 0) + ' XP · ' + rk.icon + ' ' + rk.name + ' · 🎨 ' + skinCnt,
+      '#7dffb0'
+    );
+    return key;
+  };
+
+  window.admEditAcc = async function(key, fn, msg) {
+    if (!key) return;
+    const accs = loadAccounts();
+    let acc = accs[key];
+    const wasActive = getAccNick().toLowerCase() === key;
+
+    if (!acc && typeof onlineReady === 'function' && onlineReady()) {
+      const cloud = await onlinePullAccount(key);
+      if (cloud && cloud.nick) {
+        acc = {
+          nick: cloud.nick,
+          passHash: cloud.passHash || '',
+          snap: (cloud.snap && typeof cloud.snap === 'object') ? JSON.parse(JSON.stringify(cloud.snap)) : getDefaultSave(),
+          updatedAt: Date.now()
+        };
+        accs[key] = acc;
+      }
+    }
+
+    if (!acc && !wasActive) {
+      showToast('❌ Аккаунт «' + key + '» не найден');
+      return;
+    }
+
+    const targetSnap = wasActive
+      ? save
+      : ((acc.snap && typeof acc.snap === 'object') ? JSON.parse(JSON.stringify(acc.snap)) : getDefaultSave());
+
+    if (!targetSnap.profile || typeof targetSnap.profile.nick !== 'string') targetSnap.profile = { nick: (acc ? acc.nick : key) };
+    if (!targetSnap.settings) targetSnap.settings = getDefaultSave().settings;
+    if (!targetSnap.stats) targetSnap.stats = getDefaultSave().stats;
+    if (!targetSnap.premium) targetSnap.premium = { xp: 0, coins: 0, crystal: 0 };
+    if (!Array.isArray(targetSnap.duelBeat)) targetSnap.duelBeat = [];
+
+    fn(targetSnap);
+
+    if (wasActive) {
+      persist();
+      try { updateMenuUI(); } catch(e) {}
+      try { renderProfile(); } catch(e) {}
+      try { renderLevels(); } catch(e) {}
+    }
+
+    if (acc) {
+      acc.snap = JSON.parse(JSON.stringify(targetSnap));
+      acc.updatedAt = Date.now();
+      accs[key] = acc;
+      storeAccounts(accs);
+    }
+
+    if (typeof onlineReady === 'function' && onlineReady() && acc) {
+      try {
+        await onlinePut('/accounts/' + encodeURIComponent(key), {
+          nick: acc.nick,
+          passHash: acc.passHash || '',
+          snap: acc.snap,
+          updatedAt: Date.now()
+        });
+        showToast('✅ ' + msg + ' (' + acc.nick + ')');
+      } catch (e) {
+        showToast('⚠️ Изменено локально, ошибка отправки в облако');
+      }
+    } else {
+      showToast('✅ ' + msg + ' (' + (acc ? acc.nick : key) + ')');
+    }
+
+    await window.admFindKey(true);
+  };
+
+  // Перепривязываем кнопки с гарантированным ожиданием
+  const bind = (id, handler) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = handler;
+  };
+
+  bind('admPFind', () => window.admFindKey(false));
+
+  bind('admPCoinsBtn', async () => {
+    const key = await window.admFindKey(true); if (!key) return;
+    const v = parseInt(document.getElementById('admPCoins').value, 10) || 0;
+    if (!v) return;
+    await window.admEditAcc(key, s => { s.coins = Math.max(0, (s.coins || 0) + v); }, (v > 0 ? '💰 Выдано ' : '💰 Снято ') + Math.abs(v) + ' монет');
+  });
+
+  bind('admPRubiesBtn', async () => {
+    const key = await window.admFindKey(true); if (!key) return;
+    const v = parseInt(document.getElementById('admPRubies').value, 10) || 0;
+    if (!v) return;
+    await window.admEditAcc(key, s => { s.rubies = Math.max(0, (s.rubies || 0) + v); }, (v > 0 ? '💎 Выдано ' : '💎 Снято ') + Math.abs(v) + ' рубинов');
+  });
+
+  bind('admPXpBtn', async () => {
+    const key = await window.admFindKey(true); if (!key) return;
+    const v = parseInt(document.getElementById('admPXp').value, 10) || 0;
+    if (!v) return;
+    await window.admEditAcc(key, s => { if (typeof admAddXpTo === 'function') admAddXpTo(s, v); else s.xp = Math.max(0, (s.xp || 0) + v); }, (v > 0 ? '⭐ Выдано ' : '⭐ Снято ') + Math.abs(v) + ' XP');
+  });
+
+  bind('admPAllBtn', async () => {
+    const key = await window.admFindKey(true); if (!key) return;
+    await window.admEditAcc(key, s => {
+      s.coins = (s.coins || 0) + 10000;
+      s.rubies = (s.rubies || 0) + 100;
+      if (!s.upgrades) s.upgrades = getDefaultSave().upgrades;
+      UPGRADES_META.forEach(m => s.upgrades[m.key] = m.max);
+      s.ownedSkins = SKINS.map(x => x.id);
+      s.ownedTrails = TRAILS.map(t => t.id);
+      s.ghostPass = true;
+      s.unlockedLevel = 90;
+      if (typeof s.levelStars !== 'object' || !s.levelStars) s.levelStars = {};
+      for (let i = 1; i <= 90; i++) s.levelStars[i] = 3;
+      s.champStar = true;
+      s.heroUnlocked = 120;
+      s.heroStars = {};
+      for (let i = 91; i <= 120; i++) s.heroStars[i] = 3;
+      if (typeof admAddXpTo === 'function') admAddXpTo(s, Math.max(0, RANKS[RANKS.length - 1].minXp - (s.xp || 0)));
+    }, '⚡ Выдано всё игроку');
+  });
+})();
+</script>
+<!-- === ФИКС АДМИНКИ (ЧАСТЬ 1/3): БАЗА, ПОИСК И РЕСУРСЫ === -->
+<script>
+(function() {
+  const toast = (msg) => {
+    if (typeof showToast === 'function') showToast(msg);
+    else console.log(msg);
+  };
+
+  window.updatePlayerData = async function(rawNick, mutatorFn, successText) {
+    const nick = String(rawNick || '').replace(/\s+/g, ' ').trim();
+    if (!nick) { toast('❌ Введи ник игрока в поле «Ник игрока»'); return null; }
+    const key = nick.toLowerCase();
+    const isMe = (typeof getAccNick === 'function' && getAccNick().toLowerCase() === key) ||
+                 (typeof save === 'object' && save && save.profile && (save.profile.nick || '').toLowerCase() === key);
+
+    const accs = (typeof loadAccounts === 'function') ? (loadAccounts() || {}) : {};
+    let acc = accs[key];
+
+    if (!acc && typeof onlineReady === 'function' && onlineReady() && typeof onlinePullAccount === 'function') {
+      const cloud = await onlinePullAccount(key);
+      if (cloud && cloud.nick) {
+        acc = {
+          nick: cloud.nick,
+          passHash: cloud.passHash || '',
+          snap: (cloud.snap && typeof cloud.snap === 'object') ? JSON.parse(JSON.stringify(cloud.snap)) : getDefaultSave(),
+          updatedAt: cloud.updatedAt || Date.now()
+        };
+        accs[key] = acc;
+      }
+    }
+
+    if (!acc && !isMe) { toast('❌ Игрок «' + nick + '» не найден в базе'); return null; }
+
+    const targetSnap = isMe
+      ? save
+      : ((acc && acc.snap && typeof acc.snap === 'object') ? JSON.parse(JSON.stringify(acc.snap)) : getDefaultSave());
+
+    if (!targetSnap.profile || typeof targetSnap.profile.nick !== 'string') targetSnap.profile = { nick: (acc ? acc.nick : nick) };
+    if (!targetSnap.settings) targetSnap.settings = getDefaultSave().settings;
+    if (!targetSnap.stats) targetSnap.stats = getDefaultSave().stats;
+    if (!targetSnap.premium) targetSnap.premium = { xp: 0, coins: 0, crystal: 0 };
+    if (!Array.isArray(targetSnap.duelBeat)) targetSnap.duelBeat = [];
+
+    const customMsg = await mutatorFn(targetSnap, acc ? acc.nick : nick);
+    if (customMsg === false) return null;
+
+    if (isMe) {
+      if (typeof persist === 'function') persist();
+      try { if (typeof updateMenuUI === 'function') updateMenuUI(); } catch (e) {}
+      try { if (typeof renderProfile === 'function') renderProfile(); } catch (e) {}
+      try { if (typeof renderLevels === 'function') renderLevels(); } catch (e) {}
+    }
+
+    if (acc) {
+      acc.snap = JSON.parse(JSON.stringify(targetSnap));
+      acc.updatedAt = Date.now();
+      accs[key] = acc;
+      if (typeof storeAccounts === 'function') storeAccounts(accs);
+    }
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function' && acc) {
+      try {
+        await onlinePut('/accounts/' + encodeURIComponent(key), {
+          nick: acc.nick, passHash: acc.passHash || '', snap: acc.snap, updatedAt: Date.now()
+        });
+        toast('✅ ' + (customMsg || successText) + ' (' + acc.nick + ')');
+      } catch (e) { toast('⚠️ Изменено локально, ошибка связи с облаком'); }
+    } else {
+      toast('✅ ' + (customMsg || successText) + ' (' + (acc ? acc.nick : nick) + ')');
+    }
+
+    if (typeof window.admFindKey === 'function') {
+      try { await window.admFindKey(true); } catch (e) {}
+    }
+    return targetSnap;
+  };
+
+  window.admFindKey = async function(silent) {
+    const inp = document.getElementById('admPNick');
+    const nick = (inp ? inp.value : '').replace(/\s+/g, ' ').trim();
+    const infoBox = document.getElementById('admPInfo');
+    const setInfo = (html, col) => { if (infoBox) { infoBox.innerHTML = html; infoBox.style.color = col || '#9be7ff'; } };
+
+    if (!nick) { setInfo('❌ Введи ник игрока', '#ff8a94'); return ''; }
+    const key = nick.toLowerCase();
+    let acc = (typeof loadAccounts === 'function') ? loadAccounts()[key] : null;
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePullAccount === 'function') {
+      if (!silent) setInfo('🌐 Ищу аккаунт «' + nick + '» в базе…', '#ffd76a');
+      const cloud = await onlinePullAccount(key);
+      if (cloud && cloud.nick) {
+        const accs = loadAccounts();
+        accs[key] = {
+          nick: cloud.nick, passHash: cloud.passHash || (acc ? acc.passHash : ''),
+          snap: (cloud.snap && typeof cloud.snap === 'object') ? cloud.snap : (acc && acc.snap ? acc.snap : getDefaultSave()),
+          updatedAt: cloud.updatedAt || Date.now()
+        };
+        storeAccounts(accs);
+        acc = accs[key];
+      }
+    }
+
+    const isMe = (typeof getAccNick === 'function' && getAccNick().toLowerCase() === key) ||
+                 (typeof save === 'object' && save && save.profile && (save.profile.nick || '').toLowerCase() === key);
+    if (!acc && !isMe) { setInfo('❌ Аккаунт «' + nick + '» не найден', '#ff8a94'); return ''; }
+
+    const s = isMe ? save : ((acc && acc.snap && typeof acc.snap === 'object') ? acc.snap : getDefaultSave());
+    const showNick = (acc && acc.nick) ? acc.nick : (save.profile && save.profile.nick ? save.profile.nick : nick);
+    const rk = (typeof RANKS !== 'undefined') ? RANKS[Math.min(s.rankIdx || 0, RANKS.length - 1)] : { icon: '🔰', name: 'Игрок' };
+    const flakes = (s.winterEvent && typeof s.winterEvent.flakes === 'number') ? s.winterEvent.flakes : 0;
+
+    setInfo(
+      '👤 <b style="color:#00f0ff">' + showNick + '</b>' + (isMe ? ' <span style="color:#ffd166">(ты)</span>' : '') + '<br>' +
+      '🪙 ' + (s.coins || 0) + ' · 💎 ' + (s.rubies || 0) + ' · ❄️ ' + flakes + ' · ✨ Престиж: ' + (s.prestige || 0) + '<br>' +
+      '🏁 Ур. ' + (s.unlockedLevel || 1) + '/90 · ⭐ ' + (s.xp || 0) + ' XP · ' + rk.icon + ' ' + rk.name,
+      '#7dffb0'
+    );
+    return key;
+  };
+
+  window.admEditAcc = async function(key, fn, msg) { await window.updatePlayerData(key, s => { fn(s); }, msg); };
+
+  setInterval(() => {
+    const getNick = () => (document.getElementById('admPNick') ? document.getElementById('admPNick').value : '').trim();
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el && !el.dataset.p1) { el.dataset.p1 = '1'; el.onclick = fn; } };
+
+    bind('admPFind', () => window.admFindKey(false));
+    bind('admPCoinsBtn', () => {
+      const v = parseInt(document.getElementById('admPCoins').value, 10) || 0;
+      if (v) window.updatePlayerData(getNick(), s => { s.coins = Math.max(0, (s.coins || 0) + v); }, (v > 0 ? '💰 Выдано ' : '💰 Снято ') + Math.abs(v) + ' монет');
+    });
+    bind('admPRubiesBtn', () => {
+      const v = parseInt(document.getElementById('admPRubies').value, 10) || 0;
+      if (v) window.updatePlayerData(getNick(), s => { s.rubies = Math.max(0, (s.rubies || 0) + v); }, (v > 0 ? '💎 Выдано ' : '💎 Снято ') + Math.abs(v) + ' рубинов');
+    });
+    bind('admPXpBtn', () => {
+      const v = parseInt(document.getElementById('admPXp').value, 10) || 0;
+      if (v) window.updatePlayerData(getNick(), s => { if (typeof admAddXpTo === 'function') admAddXpTo(s, v); else s.xp = Math.max(0, (s.xp || 0) + v); }, (v > 0 ? '⭐ Выдано ' : '⭐ Снято ') + Math.abs(v) + ' XP');
+    });
+  }, 650);
+})();
+</script>
+<!-- === ФИКС АДМИНКИ (ЧАСТЬ 2/3): РАМКИ, КУБКИ И ПРЕСТИЖ ПО НИКУ === -->
+<script>
+(function() {
+  const TR_IDS = ['tr_boss', 'tr_cops', 'tr_end', 'tr_camp', 'tr_evo', 'tr_rich', 'tr_frames', 'tr_dist'];
+
+  setInterval(() => {
+    if (!window.updatePlayerData) return;
+    const getNick = () => (document.getElementById('admPNick') ? document.getElementById('admPNick').value : '').trim();
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el && !el.dataset.p2) { el.dataset.p2 = '1'; el.onclick = fn; } };
+
+    // Рамки
+    bind('admGivePlayerFrameBtn', () => {
+      const fId = document.getElementById('admFrameSelect').value;
+      const F = window.ProfileFramesApp;
+      window.updatePlayerData(getNick(), s => {
+        if (!Array.isArray(s.ownedFrames)) s.ownedFrames = ['none', 'cyan'];
+        if (!Array.isArray(s.revokedFrames)) s.revokedFrames = [];
+        if (fId === 'ALL' && F && F.FRAMES) {
+          s.revokedFrames = [];
+          F.FRAMES.forEach(fr => { if (!s.ownedFrames.includes(fr.id)) s.ownedFrames.push(fr.id); });
+        } else {
+          s.revokedFrames = s.revokedFrames.filter(id => id !== fId);
+          if (!s.ownedFrames.includes(fId)) s.ownedFrames.push(fId);
+          s.activeFrame = fId;
+        }
+        if (F && typeof F.applyMyFrameVisual === 'function' && s === save) F.applyMyFrameVisual();
+      }, '🖼 Рамка выдана игроку');
+    });
+
+    bind('admRevokePlayerFrameBtn', () => {
+      const fId = document.getElementById('admFrameSelect').value;
+      const F = window.ProfileFramesApp;
+      window.updatePlayerData(getNick(), s => {
+        if (!Array.isArray(s.ownedFrames)) s.ownedFrames = ['none', 'cyan'];
+        if (!Array.isArray(s.revokedFrames)) s.revokedFrames = [];
+        if (fId === 'ALL') {
+          s.ownedFrames = ['none', 'cyan'];
+          s.revokedFrames = ['plasma', 'matrix', 'gold', 'void', 'rgb'];
+          s.activeFrame = 'cyan';
+        } else {
+          s.ownedFrames = s.ownedFrames.filter(id => id !== fId);
+          if (!s.ownedFrames.includes('none')) s.ownedFrames.unshift('none');
+          if (!s.revokedFrames.includes(fId)) s.revokedFrames.push(fId);
+          if (s.activeFrame === fId) s.activeFrame = 'cyan';
+        }
+        if (F && typeof F.applyMyFrameVisual === 'function' && s === save) F.applyMyFrameVisual();
+      }, '🗑 Рамка забрана у игрока');
+    });
+
+    // Кубки
+    bind('admInspectTrophyBtn', async () => {
+      const box = document.getElementById('admTrophyInspectBox');
+      const nick = getNick();
+      if (!nick) { if (box) box.textContent = '❌ Введи ник игрока выше'; return; }
+      if (box) box.textContent = '🔄 Загружаю кубки...';
+      await window.updatePlayerData(nick, (s, realNick) => {
+        const unl = Array.isArray(s.unlockedTrophies) ? s.unlockedTrophies : [];
+        if (box) box.innerHTML = '🏆 Кубки <b>' + realNick + '</b>: <b>' + unl.length + '/8</b>' + (unl.length ? '<br>' + unl.join(', ') : '');
+        return '🏆 Кубки загружены';
+      }, '');
+    });
+
+    bind('admGivePlayerTrophyBtn', () => {
+      const trId = document.getElementById('admTrophySelect').value;
+      window.updatePlayerData(getNick(), s => {
+        if (!Array.isArray(s.unlockedTrophies)) s.unlockedTrophies = [];
+        if (!Array.isArray(s.pinnedTrophies)) s.pinnedTrophies = [];
+        if (!Array.isArray(s.revokedTrophies)) s.revokedTrophies = [];
+        if (trId === 'ALL') {
+          s.revokedTrophies = [];
+          TR_IDS.forEach(id => { if (!s.unlockedTrophies.includes(id)) s.unlockedTrophies.push(id); });
+        } else {
+          s.revokedTrophies = s.revokedTrophies.filter(id => id !== trId);
+          if (!s.unlockedTrophies.includes(trId)) s.unlockedTrophies.push(trId);
+          if (s.pinnedTrophies.length < 3 && !s.pinnedTrophies.includes(trId)) s.pinnedTrophies.push(trId);
+        }
+      }, '🏆 Кубок выдан игроку');
+    });
+
+    bind('admRevokePlayerTrophyBtn', () => {
+      const trId = document.getElementById('admTrophySelect').value;
+      window.updatePlayerData(getNick(), s => {
+        if (!Array.isArray(s.unlockedTrophies)) s.unlockedTrophies = [];
+        if (!Array.isArray(s.pinnedTrophies)) s.pinnedTrophies = [];
+        if (!Array.isArray(s.revokedTrophies)) s.revokedTrophies = [];
+        if (trId === 'ALL') {
+          s.unlockedTrophies = [];
+          s.pinnedTrophies = [];
+          s.revokedTrophies = [...TR_IDS];
+        } else {
+          s.unlockedTrophies = s.unlockedTrophies.filter(id => id !== trId);
+          s.pinnedTrophies = s.pinnedTrophies.filter(id => id !== trId);
+          if (!s.revokedTrophies.includes(trId)) s.revokedTrophies.push(trId);
+        }
+      }, '🗑 Кубок забран у игрока');
+    });
+
+    // Престиж
+    bind('admGivePlPrestigeBtn', () => {
+      window.updatePlayerData(getNick(), s => {
+        s.prestige = Math.max(0, Math.floor((Number(s.prestige) || 0) + 1));
+        return '✨ Престиж игрока повышен до ' + s.prestige;
+      }, '');
+    });
+
+    bind('admTakePlPrestigeBtn', () => {
+      window.updatePlayerData(getNick(), s => {
+        s.prestige = Math.max(0, Math.floor((Number(s.prestige) || 0) - 1));
+        return '❌ Престиж игрока понижен до ' + s.prestige;
+      }, '');
+    });
+  }, 650);
+})();
+</script>
+<!-- === ФИКС АДМИНКИ (ЧАСТЬ 3/3): ВЫДАЧА ТИТУЛОВ ПО НИКУ === -->
+<script>
+(function() {
+  const BASE_TITLES = [
+    { id: 'rookie', name: '🔰 Гонщик Улиц', grad: 'linear-gradient(90deg,#00c6ff,#0072ff)', hint: 'Базовый титул' },
+    { id: 'drifter', name: '💨 Мастер Дрифта', grad: 'linear-gradient(90deg,#00f0ff,#00ff88)', hint: 'Выдано админом' },
+    { id: 'rich', name: '💰 Неоновый Магнат', grad: 'linear-gradient(90deg,#f7971e,#ffd200)', hint: 'Выдано админом' },
+    { id: 'ruby', name: '💎 Рубиновый Барон', grad: 'linear-gradient(90deg,#ff1a40,#ff007f)', hint: 'Выдано админом' },
+    { id: 'boss', name: '👹 Убийца Боссов', grad: 'linear-gradient(90deg,#ff0044,#ff5500)', hint: 'Выдано админом' },
+    { id: 'duelist', name: '⚔ Король Дуэлей', grad: 'linear-gradient(90deg,#8e2de2,#4a00e0)', hint: 'Выдано админом' },
+    { id: 'endless', name: '∞ Бесконечный Драйв', grad: 'linear-gradient(90deg,#00f0ff,#d500f9)', hint: 'Выдано админом' },
+    { id: 'collector', name: '🚗 Коллекционер', grad: 'linear-gradient(90deg,#00ff88,#00bfff)', hint: 'Выдано админом' },
+    { id: 'titan', name: '🛡 Неоновый Титан', grad: 'linear-gradient(90deg,#ffd700,#00f0ff)', hint: 'Выдано админом' },
+    { id: 'legend', name: '👑 Абсолютная Легенда', grad: 'linear-gradient(90deg,#ff0044,#ffd700,#00ff88,#00f0ff)', hint: 'Выдано админом' }
+  ];
+
+  function getAllTitles() {
+    let custom = [];
+    try { custom = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || '[]'); } catch (e) {}
+    return [...custom, ...BASE_TITLES];
+  }
+
+  // Подтягиваем кастомный титул из сейва игрока, если админ выдал его через облако
+  if (typeof save === 'object' && save && save.grantedCustomTitle && save.grantedCustomTitle.id) {
+    try {
+      const ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || '[]');
+      if (!ct.some(x => x.id === save.grantedCustomTitle.id)) {
+        ct.push(save.grantedCustomTitle);
+        localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct));
+      }
+    } catch (e) {}
+  }
+
+  setInterval(() => {
+    if (!window.updatePlayerData) return;
+    const getNick = () => (document.getElementById('admPNick') ? document.getElementById('admPNick').value : '').trim();
+    const anchor = document.getElementById('admPAllBtn');
+
+    if (anchor && !document.getElementById('admQuickTitleBox')) {
+      const box = document.createElement('div');
+      box.id = 'admQuickTitleBox';
+      box.style.cssText = 'width:100%;max-width:330px;background:rgba(213,0,249,0.08);border:1px solid rgba(213,0,249,0.45);border-radius:10px;padding:9px;margin:8px 0;';
+      box.innerHTML =
+        '<div style="font-size:12.5px;font-weight:bold;color:#e080ff;margin-bottom:6px;text-align:center;">🏷 ВЫДАЧА ТИТУЛОВ (ПО НИКУ)</div>' +
+        '<select id="admQuickTitleSel" style="width:100%;margin-bottom:6px;padding:7px;"></select>' +
+        '<div style="display:flex;gap:6px;">' +
+          '<button class="btn btn-gold" id="admGiveTitleNickBtn" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">👑 ВЫДАТЬ ТИТУЛ</button>' +
+          '<button class="btn btn-danger" id="admTakeTitleNickBtn" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">❌ СНЯТЬ ТИТУЛ</button>' +
+        '</div>';
+      anchor.parentNode.insertBefore(box, anchor);
+
+      document.getElementById('admGiveTitleNickBtn').onclick = () => {
+        const sel = document.getElementById('admQuickTitleSel');
+        const tId = sel ? sel.value : 'rookie';
+        const tObj = getAllTitles().find(x => x.id === tId);
+        window.updatePlayerData(getNick(), s => {
+          if (!Array.isArray(s.unlockedTitles)) s.unlockedTitles = [];
+          if (!s.unlockedTitles.includes(tId)) s.unlockedTitles.push(tId);
+          s.titleId = tId;
+          if (tObj && tId.startsWith('custom_')) s.grantedCustomTitle = tObj;
+          return '🏷 Выдан титул «' + (tObj ? tObj.name : tId) + '»';
+        }, '');
+      };
+
+      document.getElementById('admTakeTitleNickBtn').onclick = () => {
+        const sel = document.getElementById('admQuickTitleSel');
+        const tId = sel ? sel.value : '';
+        window.updatePlayerData(getNick(), s => {
+          if (Array.isArray(s.unlockedTitles)) s.unlockedTitles = s.unlockedTitles.filter(x => x !== tId);
+          if (s.titleId === tId) s.titleId = 'rookie';
+          if (s.grantedCustomTitle && s.grantedCustomTitle.id === tId) delete s.grantedCustomTitle;
+          return '🗑 Титул снят с игрока';
+        }, '');
+      };
+    }
+
+    const qSel = document.getElementById('admQuickTitleSel');
+    if (qSel) {
+      const allT = getAllTitles();
+      if (qSel.options.length !== allT.length) {
+        const cur = qSel.value;
+        qSel.innerHTML = allT.map(t => '<option value="' + t.id + '">' + t.name + '</option>').join('');
+        if (cur) qSel.value = cur;
+      }
+    }
+  }, 650);
 })();
 </script>
 
