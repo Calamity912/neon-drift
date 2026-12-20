@@ -21864,6 +21864,30 @@ window.WinterSeason2App = (function() {
   setInterval(initSafeMaintBtn, 400);
 })();
 </script>
+<!-- === УДАЛЕНИЕ МИГАЮЩЕЙ ПЛАШКИ "ВЫШЛА ОБНОВА V20" === -->
+<script>
+(function() {
+  // 1. Сразу чистим старый флаг в базе, который вызывает карточку "ВЫШЛА ОБНОВА v20"
+  setTimeout(async () => {
+    try {
+      if (typeof onlineDelete === 'function') {
+        await onlineDelete('/serverState/latestVersion');
+        await onlineDelete('/playerWarnings/__sys_latestVersion');
+      }
+      localStorage.setItem('nd_local_ver', '999');
+      localStorage.setItem('nd_clean_ver', '999');
+    } catch (_) {}
+  }, 800);
+
+  // 2. Блокируем появление старой карточки "ВЫШЛА ОБНОВА", если она всё же всплывёт
+  setInterval(() => {
+    const ov = document.getElementById('lockOverlay');
+    if (ov && ov.textContent && ov.textContent.includes('ВЫШЛА ОБНОВА')) {
+      ov.remove();
+    }
+  }, 150);
+})();
+</script>
 
 </body>
 </html>
