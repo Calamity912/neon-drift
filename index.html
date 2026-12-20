@@ -22010,41 +22010,15 @@ setInterval(() => {
   }, 1500);
 })();
 </script>
-<!-- === УНИВЕРСАЛЬНАЯ ВЫДАЧА ИГРОКУ ПО НИКУ (ПО ПОРЯДКУ КНОПОК) === -->
+<!-- === РАБОЧАЯ ВЫДАЧА ИГРОКУ ПО НИКУ (БЕЗ СБОЕВ) === -->
 <script>
 (function() {
-  async function executeGive(rawNick, type, amount) {
+  async function sendInstantGift(rawNick, type, amount) {
     const nick = (rawNick || '').trim().toLowerCase();
-    if (!nick) {
-      alert('⚠️ Введите ник игрока в поле выше!');
-      return;
-    }
-    if (!amount) return;
+    if (!nick || !amount) return;
 
     try {
-      const accs = (await onlineGet('/accounts')) || {};
-      const realKey = Object.keys(accs).find(k => k.toLowerCase() === nick);
-      if (!realKey) {
-        alert(`❌ Игрок с ником «${rawNick}» не зарегистрирован в базе!`);
-        return;
-      }
-
-      // 1. Обновляем сохранение прямо в базе /accounts
-      const accObj = accs[realKey];
-      if (accObj && accObj.save) {
-        const s = typeof accObj.save === 'string' ? JSON.parse(accObj.save) : accObj.save;
-        if (type === 'coins') s.coins = Math.max(0, (s.coins || 0) + amount);
-        if (type === 'rubies') s.rubies = Math.max(0, (s.rubies || 0) + amount);
-        if (type === 'xp') s.xp = Math.max(0, (s.xp || 0) + amount);
-        if (type === 'flakes') {
-          if (!s.winterEvent) s.winterEvent = { flakes: 0, claimed: [] };
-          s.winterEvent.flakes = Math.max(0, (s.winterEvent.flakes || 0) + amount);
-        }
-        accObj.save = typeof accObj.save === 'string' ? JSON.stringify(s) : s;
-        await onlinePut('/accounts/' + encodeURIComponent(realKey), accObj);
-      }
-
-      // 2. Отправляем пакет мгновенного начисления, если игрок сейчас онлайн
+      if (typeof onlineGet !== 'function' || typeof onlinePut !== 'function') return;
       const pkgPath = '/playerWarnings/__direct_' + encodeURIComponent(nick);
       const oldPkg = (await onlineGet(pkgPath)) || { coins: 0, rubies: 0, xp: 0, flakes: 0 };
       oldPkg[type] = (Number(oldPkg[type]) || 0) + amount;
@@ -22052,45 +22026,35 @@ setInterval(() => {
       await onlinePut(pkgPath, oldPkg);
 
       if (typeof showToast === 'function') {
-        showToast(`✅ Выдано игроку ${realKey}: ${amount > 0 ? '+' : ''}${amount} (${type})`);
+        showToast(`📨 Пакет начисления отправлен игроку ${rawNick}!`);
       }
-    } catch (err) {
-      alert('❌ Ошибка выдачи: ' + err.message);
-    }
+    } catch (e) {}
   }
 
-  function bindFourGiveRows() {
-    const nickInp = document.querySelector('input[placeholder*="Ник игрока"]');
-    if (!nickInp) return;
+  // Перехватываем нажатия на 4 кнопки выдачи, не ломая стандартный интерфейс
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const sec = btn.closest('#admSec_players');
+    if (!sec) return;
 
-    const section = nickInp.closest('#admSec_players') || nickInp.parentElement;
-    if (!section) return;
-
-    // Находим 4 поля ввода чисел, которые идут сразу после текста «Введи ник игрока»
-    const numInputs = Array.from(section.querySelectorAll('input[type="number"]'));
-    if (numInputs.length < 4) return;
+    const nickInp = sec.querySelector('input[placeholder*="Ник игрока"]');
+    const numInputs = Array.from(sec.querySelectorAll('input[type="number"]'));
+    if (!nickInp || numInputs.length < 4) return;
 
     const types = ['coins', 'rubies', 'xp', 'flakes'];
     for (let i = 0; i < 4; i++) {
-      const inp = numInputs[i];
-      const row = inp.parentElement;
-      const btn = row ? row.querySelector('button') : null;
-      if (!btn || btn.dataset.v2Hooked) continue;
-
-      btn.dataset.v2Hooked = '1';
-      // Полностью сбрасываем старый сломанный обработчик кнопки
-      btn.removeAttribute('onclick');
-      btn.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const val = parseInt(inp.value) || 0;
-        executeGive(nickInp.value, types[i], val);
-      };
+      const row = numInputs[i].parentElement;
+      if (row && row.contains(btn)) {
+        const val = parseInt(numInputs[i].value) || 0;
+        sendInstantGift(nickInp.value, types[i], val);
+        break;
+      }
     }
-  }
+  }, true);
 
-  // Авто-получение валюты игроком в онлайне каждые 2.5 секунды
-  async function receiveDirectGiftLoop() {
+  // Мгновенное получение на аккаунте игрока каждые 2 секунды
+  async function receiveInstantGift() {
     try {
       if (typeof onlineGet !== 'function' || typeof getAccNick !== 'function') return;
       const me = getAccNick();
@@ -22099,7 +22063,8 @@ setInterval(() => {
       const pkgPath = '/playerWarnings/__direct_' + encodeURIComponent(me.toLowerCase());
       const pkg = await onlineGet(pkgPath);
       if (pkg && (pkg.coins || pkg.rubies || pkg.xp || pkg.flakes)) {
-        await onlineDelete(pkgPath);
+        if (typeof onlineDelete === 'function') await onlineDelete(pkgPath);
+        else await onlinePut(pkgPath, null);
 
         if (typeof save !== 'undefined') {
           if (pkg.coins) save.coins = Math.max(0, (save.coins || 0) + Number(pkg.coins));
@@ -22122,15 +22087,14 @@ setInterval(() => {
 
         if (typeof sfxFinish === 'function') sfxFinish();
         if (typeof showToast === 'function') {
-          showToast(`🎁 ПОДАРОК ОТ АДМИНА: 🪙${pkg.coins||0} 💎${pkg.rubies||0} ⭐${pkg.xp||0} ❄️${pkg.flakes||0}`);
+          showToast(`🎁 ПОЛУЧЕНО ОТ АДМИНА: 🪙${pkg.coins||0} 💎${pkg.rubies||0} ⭐${pkg.xp||0} ❄️${pkg.flakes||0}`);
         }
       }
     } catch (_) {}
   }
 
-  setInterval(bindFourGiveRows, 400);
-  setInterval(receiveDirectGiftLoop, 2500);
-  setTimeout(receiveDirectGiftLoop, 800);
+  setInterval(receiveInstantGift, 2000);
+  setTimeout(receiveInstantGift, 700);
 })();
 </script>
 
