@@ -21736,6 +21736,52 @@ window.WinterSeason2App = (function() {
   }, 2000);
 })();
 </script>
+<!-- === ФИКС САМОПРОИЗВОЛЬНОГО ВЫКЛЮЧЕНИЯ ТЕХРАБОТ === -->
+<script>
+(function() {
+  let manualMaint = null;
+  let blockSyncUntil = 0;
+
+  // Перехватываем клик/переключение галочки ДО любых старых скриптов
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'admMaintChk') {
+      blockSyncUntil = Date.now() + 10000;
+    }
+  }, true);
+
+  document.addEventListener('change', async (e) => {
+    if (e.target && e.target.id === 'admMaintChk') {
+      e.stopImmediatePropagation();
+      const isOn = !!e.target.checked;
+      manualMaint = isOn;
+      blockSyncUntil = Date.now() + 10000;
+
+      // Фиксируем состояние галочки на 10 секунд, чтобы старый цикл не мог её сбросить
+      const holdTimer = setInterval(() => {
+        const c = document.getElementById('admMaintChk');
+        if (c && Date.now() < blockSyncUntil) {
+          c.checked = manualMaint;
+        } else {
+          clearInterval(holdTimer);
+        }
+      }, 200);
+
+      try {
+        if (typeof onlinePut === 'function') {
+          await onlinePut('/playerWarnings/__clean_maint__', { active: isOn, time: Date.now() });
+          // Пробуем дублировать и в основной путь, если правила разрешают
+          try { await onlinePut('/serverState/maintenance', isOn); } catch (_) {}
+        }
+        if (typeof showToast === 'function') {
+          showToast(isOn ? '⚙️ ТЕХРАБОТЫ ВКЛЮЧЕНЫ И ЗАФИКСИРОВАНЫ' : '✅ ТЕХРАБОТЫ ВЫКЛЮЧЕНЫ');
+        }
+      } catch (err) {
+        alert('❌ Ошибка сети: ' + err.message);
+      }
+    }
+  }, true);
+})();
+</script>
 
 </body>
 </html>
