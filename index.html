@@ -22322,6 +22322,240 @@ setInterval(() => {
   setTimeout(processIncomingAdminCommands, 800);
 })();
 </script>
+<!-- === ЗАЩИТА ОТ ДВОЙНЫХ / ТРОЙНЫХ ТЕХРАБОТ (ОСТАВЛЯЕМ ТОЛЬКО 1 КРАСИВЫЙ ЭКРАН) === -->
+<script>
+(function() {
+  const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  if (desc && desc.set) {
+    Object.defineProperty(Element.prototype, 'innerHTML', {
+      set: function(val) {
+        if (this && this.id === 'lockOverlay' && this.querySelector('.new-maint-card')) {
+          const str = String(val || '');
+          // Если старый скрипт пытается затереть нашу тематическую карточку на старую шестерёнку — блокируем!
+          if (!str.includes('new-maint-card') && (str.includes('ТЕХНИЧЕСКИЕ РАБОТЫ') || str.includes('maint-gear') || str === '')) {
+            return;
+          }
+        }
+        return desc.set.call(this, val);
+      },
+      get: desc.get
+    });
+  }
+})();
+</script>
+<!-- === ФИНАЛЬНЫЙ ФИКС: ЧАСТЬ 1 (ЯДРО + ТЕХРАБОТЫ + ЗАМОРОЗКА) === -->
+<style>
+  #admSec_players *, #admEconomyAuditBox *, #admFrameControls *, #admTrophyControls * { box-sizing: border-box !important; max-width: 100% !important; }
+  #admSec_players select { min-width: 0 !important; flex: 1 !important; }
+  #admSec_players button { white-space: normal !important; word-break: break-word !important; padding-left: 8px !important; padding-right: 8px !important; }
+</style>
+<script>
+(function() {
+  const descHTML = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  if (descHTML && descHTML.set) {
+    Object.defineProperty(Element.prototype, 'innerHTML', {
+      set: function(val) {
+        if (this && this.id === 'lockOverlay' && this.querySelector('.new-maint-card')) {
+          const str = String(val || '');
+          if (!str.includes('new-maint-card') && (str.includes('ТЕХНИЧЕСКИЕ РАБОТЫ') || str.includes('maint-gear') || str === '')) return;
+        }
+        return descHTML.set.call(this, val);
+      },
+      get: descHTML.get
+    });
+  }
+
+  window.resolveAdminNick = function() {
+    const auditInp = document.querySelector('#admEconomyAuditBox input');
+    if (auditInp && auditInp.value.trim()) return auditInp.value.trim();
+    const pNick = document.getElementById('admPNick');
+    if (pNick && pNick.value.trim()) return pNick.value.trim();
+    const secInp = document.querySelector('#admSec_players input[type="text"]');
+    if (secInp && secInp.value.trim()) return secInp.value.trim();
+    return '';
+  };
+
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t) return;
+    if (t.id === 'admPNick' || t.closest('#admEconomyAuditBox') || (t.placeholder && t.placeholder.includes('Ник игрока'))) {
+      const pNick = document.getElementById('admPNick');
+      if (pNick && pNick !== t) pNick.value = t.value;
+      const auditInp = document.querySelector('#admEconomyAuditBox input');
+      if (auditInp && auditInp !== t) auditInp.value = t.value;
+    }
+  });
+
+  window.applyAdminChangesToSave = function(s, cmd) {
+    if (!s || typeof s !== 'object') return;
+    if (cmd.freeze === 'freeze') { s.ecoFrozen = true; s.frozenCoins = Math.floor(Number(s.coins) || 0); s.frozenRubies = Math.floor(Number(s.rubies) || 0); }
+    else if (cmd.freeze === 'unfreeze') { s.ecoFrozen = false; delete s.frozenCoins; delete s.frozenRubies; }
+    else if (cmd.freeze === 'rollback') { s.coins = 1000; s.rubies = 10; if (s.ecoFrozen) { s.frozenCoins = 1000; s.frozenRubies = 10; } }
+
+    if (cmd.coins) { s.coins = Math.max(0, (Number(s.coins) || 0) + Number(cmd.coins)); if (s.ecoFrozen) s.frozenCoins = s.coins; }
+    if (cmd.rubies) { s.rubies = Math.max(0, (Number(s.rubies) || 0) + Number(cmd.rubies)); if (s.ecoFrozen) s.frozenRubies = s.rubies; }
+    if (cmd.xp) s.xp = Math.max(0, (Number(s.xp) || 0) + Number(cmd.xp));
+    if (cmd.flakes) {
+      if (!s.winterEvent) s.winterEvent = { flakes: 0, claimed: [] };
+      s.winterEvent.flakes = Math.max(0, (Number(s.winterEvent.flakes) || 0) + Number(cmd.flakes));
+    }
+    if (cmd.prestige) s.prestige = Math.max(0, (Number(s.prestige) || 0) + Number(cmd.prestige));
+    if (cmd.title) {
+      s.activeTitle = cmd.title;
+      if (!Array.isArray(s.unlockedTitles)) s.unlockedTitles = [];
+      if (!s.unlockedTitles.includes(cmd.title)) s.unlockedTitles.push(cmd.title);
+    }
+    if (cmd.trophy) {
+      const ALL_TR = ['tr_boss', 'tr_cops', 'tr_end', 'tr_camp', 'tr_evo', 'tr_rich', 'tr_frames', 'tr_dist'];
+      if (!Array.isArray(s.unlockedTrophies)) s.unlockedTrophies = [];
+      if (!Array.isArray(s.pinnedTrophies)) s.pinnedTrophies = [];
+      if (!Array.isArray(s.revokedTrophies)) s.revokedTrophies = [];
+      if (cmd.trophyMode === 'give') {
+        if (cmd.trophy === 'ALL') { s.revokedTrophies = []; ALL_TR.forEach(id => { if (!s.unlockedTrophies.includes(id)) s.unlockedTrophies.push(id); }); }
+        else { s.revokedTrophies = s.revokedTrophies.filter(id => id !== cmd.trophy); if (!s.unlockedTrophies.includes(cmd.trophy)) s.unlockedTrophies.push(cmd.trophy); if (s.pinnedTrophies.length < 3 && !s.pinnedTrophies.includes(cmd.trophy)) s.pinnedTrophies.push(cmd.trophy); }
+      } else {
+        if (cmd.trophy === 'ALL') { s.unlockedTrophies = []; s.pinnedTrophies = []; s.revokedTrophies = ALL_TR.slice(); }
+        else { s.unlockedTrophies = s.unlockedTrophies.filter(id => id !== cmd.trophy); s.pinnedTrophies = s.pinnedTrophies.filter(id => id !== cmd.trophy); if (!s.revokedTrophies.includes(cmd.trophy)) s.revokedTrophies.push(cmd.trophy); }
+      }
+    }
+    if (cmd.frame) {
+      const ALL_FR = ['none', 'cyan', 'plasma', 'matrix', 'gold', 'void', 'rgb'];
+      if (!Array.isArray(s.ownedFrames)) s.ownedFrames = ['none', 'cyan'];
+      if (!Array.isArray(s.revokedFrames)) s.revokedFrames = [];
+      if (cmd.frameMode === 'give') {
+        if (cmd.frame === 'ALL') { s.revokedFrames = []; ALL_FR.forEach(id => { if (!s.ownedFrames.includes(id)) s.ownedFrames.push(id); }); }
+        else { s.revokedFrames = s.revokedFrames.filter(id => id !== cmd.frame); if (!s.ownedFrames.includes(cmd.frame)) s.ownedFrames.push(cmd.frame); s.activeFrame = cmd.frame; }
+      } else {
+        if (cmd.frame === 'ALL') { s.ownedFrames = ['none', 'cyan']; s.revokedFrames = ['plasma', 'matrix', 'gold', 'void', 'rgb']; s.activeFrame = 'cyan'; }
+        else { s.ownedFrames = s.ownedFrames.filter(id => id !== cmd.frame); if (!s.ownedFrames.includes('none')) s.ownedFrames.unshift('none'); if (!s.revokedFrames.includes(cmd.frame)) s.revokedFrames.push(cmd.frame); if (s.activeFrame === cmd.frame) s.activeFrame = s.ownedFrames.includes('cyan') ? 'cyan' : 'none'; }
+      }
+    }
+  };
+
+  window.dispatchPlayerUpdate = async function(rawNick, payload) {
+    const nick = String(rawNick || window.resolveAdminNick()).trim();
+    if (!nick) { alert('⚠️ Введи ник игрока!'); return false; }
+    const key = nick.toLowerCase();
+    try {
+      const rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+      if (!rem || !rem.snap) { alert(`❌ Игрок «${nick}» не найден!`); return false; }
+      window.applyAdminChangesToSave(rem.snap, payload);
+      await onlinePut('/accounts/' + encodeURIComponent(key), rem);
+      const qPath = '/playerWarnings/__cmd_' + encodeURIComponent(key);
+      const qData = (await onlineGet(qPath)) || { list: [] };
+      if (!Array.isArray(qData.list)) qData.list = [];
+      qData.list.push({ ...payload, ts: Date.now() });
+      await onlinePut(qPath, qData);
+      return true;
+    } catch (e) { alert('❌ Ошибка сети: ' + e.message); return false; }
+  };
+})();
+</script>
+<!-- === ФИНАЛЬНЫЙ ФИКС: ЧАСТЬ 2 (КНОПКИ И ПРИЁМ У ИГРОКА) === -->
+<script>
+(function() {
+  function injectPrestigeByNickUI() {
+    const sec = document.getElementById('admSec_players');
+    if (!sec || document.getElementById('admGivePrestigeNickBtn')) return;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px;margin:8px 0;align-items:center;';
+    row.innerHTML = `<input type="number" id="admPrestigeNickVal" value="1" style="width:85px;margin:0;"><button class="btn btn-gold" id="admGivePrestigeNickBtn" style="flex:1;margin:0;padding:8px;font-size:12px;">✨ ВЫДАТЬ ПРЕСТИЖ ИГРОКУ</button>`;
+    sec.appendChild(row);
+    document.getElementById('admGivePrestigeNickBtn').onclick = async () => {
+      const nick = window.resolveAdminNick();
+      const val = parseInt(document.getElementById('admPrestigeNickVal').value) || 0;
+      if (val && await window.dispatchPlayerUpdate(nick, { prestige: val }) && typeof showToast === 'function') showToast(`✨ Престиж (${val > 0 ? '+' : ''}${val}) выдан ${nick}!`);
+    };
+  }
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || !window.dispatchPlayerUpdate) return;
+    const id = btn.id || '';
+    const nick = window.resolveAdminNick();
+
+    if (id === 'admFreezeBtn' || id === 'admUnfreezeBtn' || id === 'admRollbackEcoBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const mode = id === 'admFreezeBtn' ? 'freeze' : (id === 'admUnfreezeBtn' ? 'unfreeze' : 'rollback');
+      if (await window.dispatchPlayerUpdate(nick, { freeze: mode }) && typeof showToast === 'function') showToast(mode === 'freeze' ? `❄️ ${nick} ЗАМОРОЖЕН!` : (mode === 'unfreeze' ? `☀️ ${nick} РАЗМОРОЖЕН!` : `⏪ Баланс ${nick} откачен!`));
+      return;
+    }
+
+    if (id === 'admGivePlayerTrophyBtn' || id === 'admRevokePlayerTrophyBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const trId = document.getElementById('admTrophySelect')?.value || 'ALL';
+      const mode = id === 'admGivePlayerTrophyBtn' ? 'give' : 'revoke';
+      if (await window.dispatchPlayerUpdate(nick, { trophy: trId, trophyMode: mode }) && typeof showToast === 'function') showToast(mode === 'give' ? `🏆 Кубок выдан ${nick}!` : `🗑 Кубок забран у ${nick}!`);
+      return;
+    }
+
+    if (id === 'admGivePlayerFrameBtn' || id === 'admRevokePlayerFrameBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const fId = document.getElementById('admFrameSelect')?.value || 'cyan';
+      const mode = id === 'admGivePlayerFrameBtn' ? 'give' : 'revoke';
+      if (await window.dispatchPlayerUpdate(nick, { frame: fId, frameMode: mode }) && typeof showToast === 'function') showToast(mode === 'give' ? `🖼 Рамка выдана ${nick}!` : `🗑 Рамка забрана у ${nick}!`);
+      return;
+    }
+
+    const sec = btn.closest('#admSec_players');
+    if (sec) {
+      const numInputs = Array.from(sec.querySelectorAll('input[type="number"]')).filter(inp => inp.id !== 'admPrestigeNickVal');
+      const types = ['coins', 'rubies', 'xp', 'flakes'];
+      for (let i = 0; i < Math.min(4, numInputs.length); i++) {
+        if (numInputs[i].parentElement?.contains(btn)) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          const val = parseInt(numInputs[i].value) || 0;
+          if (val && await window.dispatchPlayerUpdate(nick, { [types[i]]: val }) && typeof showToast === 'function') showToast(`✅ Игроку ${nick}: ${val > 0 ? '+' : ''}${val} (${types[i]})`);
+          return;
+        }
+      }
+      const sel = sec.querySelector('select');
+      if (sel && sel.id !== 'admFrameSelect' && sel.id !== 'admTrophySelect' && sel.parentElement?.contains(btn)) {
+        const titleTxt = sel.options[sel.selectedIndex]?.text || sel.value;
+        if (titleTxt && nick && await window.dispatchPlayerUpdate(nick, { title: titleTxt }) && typeof showToast === 'function') showToast(`👑 Титул «${titleTxt}» выдан ${nick}!`);
+      }
+    }
+  }, true);
+
+  async function applyIncomingAdminCmds() {
+    try {
+      if (typeof onlineGet !== 'function' || typeof getAccNick !== 'function') return;
+      const me = getAccNick();
+      if (!me) return;
+      const qPath = '/playerWarnings/__cmd_' + encodeURIComponent(me.toLowerCase());
+      const qData = await onlineGet(qPath);
+      if (!qData || !Array.isArray(qData.list) || !qData.list.length) return;
+      if (typeof onlineDelete === 'function') await onlineDelete(qPath); else await onlinePut(qPath, { list: [] });
+      if (typeof save !== 'object' || !save) return;
+
+      for (const cmd of qData.list) {
+        if (window.applyAdminChangesToSave) window.applyAdminChangesToSave(save, cmd);
+        if (cmd.freeze === 'freeze' && typeof showToast === 'function') showToast('❄️ ВАШ БАЛАНС ЗАМОРОЖЕН АДМИНИСТРАЦИЕЙ!');
+        if (cmd.freeze === 'unfreeze' && typeof showToast === 'function') showToast('☀️ ВАШ БАЛАНС РАЗМОРОЖЕН!');
+        if (cmd.freeze === 'rollback' && typeof showToast === 'function') showToast('⏪ БАЛАНС ОТКАЧЕН ДО 1000🪙 / 10💎');
+        if (cmd.prestige && typeof showToast === 'function') showToast(`✨ ВЫДАН ПРЕСТИЖ (Теперь: ${save.prestige})!`);
+        if (cmd.title && typeof showToast === 'function') showToast(`👑 ВЫДАН ТИТУЛ: ${cmd.title}!`);
+        if (cmd.trophy && typeof showToast === 'function') showToast(cmd.trophyMode === 'give' ? '🏆 ВЫДАН КУБОК ОТ АДМИНА!' : '🗑 ЗАБРАН КУБОК АДМИНОМ');
+        if (cmd.frame) {
+          if (window.ProfileFramesApp) { window.ProfileFramesApp.applyMyFrameVisual(); window.ProfileFramesApp.syncAllPlayerFrames(); }
+          if (typeof showToast === 'function') showToast(cmd.frameMode === 'give' ? '🖼 ВЫДАНА НОВАЯ РАМКА!' : '🗑 ЗАБРАНА РАМКА ПРОФИЛЯ');
+        }
+        if (cmd.coins || cmd.rubies || cmd.xp || cmd.flakes) {
+          if (typeof sfxFinish === 'function') sfxFinish();
+          if (typeof showToast === 'function') showToast(`🎁 АДМИН ВЫДАЛ: 🪙${cmd.coins||0} 💎${cmd.rubies||0} ⭐${cmd.xp||0} ❄️${cmd.flakes||0}`);
+        }
+      }
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      if (typeof syncAccount === 'function') syncAccount();
+    } catch (_) {}
+  }
+
+  setInterval(injectPrestigeByNickUI, 600);
+  setInterval(applyIncomingAdminCmds, 2000);
+  setTimeout(applyIncomingAdminCmds, 700);
+})();
+</script>
 
 </body>
 </html>
