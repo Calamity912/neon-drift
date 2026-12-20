@@ -21782,6 +21782,88 @@ window.WinterSeason2App = (function() {
   }, true);
 })();
 </script>
+<!-- === ПАМЯТЬ СОСТОЯНИЯ ГАЛОЧКИ ТЕХРАБОТ === -->
+<script>
+(function() {
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'admMaintChk') {
+      localStorage.setItem('nd_admin_maint_pin', e.target.checked ? '1' : '0');
+    }
+  }, true);
+
+  setInterval(() => {
+    const chk = document.getElementById('admMaintChk');
+    const pin = localStorage.getItem('nd_admin_maint_pin');
+    if (chk && pin !== null && document.activeElement !== chk) {
+      chk.checked = (pin === '1');
+    }
+  }, 300);
+})();
+</script>
+<!-- === УДОБНАЯ КНОПКА-ПЕРЕКЛЮЧАТЕЛЬ ТЕХРАБОТ (ВМЕСТО КАПРИЗНОЙ ГАЛОЧКИ) === -->
+<script>
+(function() {
+  let state = localStorage.getItem('nd_maint_btn_state') === '1';
+
+  function initSafeMaintBtn() {
+    const chk = document.getElementById('admMaintChk');
+    if (!chk || document.getElementById('safeMaintToggleBtn')) return;
+
+    // Прячем старый чекбокс, который сбрасывался
+    chk.style.display = 'none';
+
+    const btn = document.createElement('button');
+    btn.id = 'safeMaintToggleBtn';
+    btn.type = 'button';
+    btn.style.cssText = 'padding:6px 14px;font-size:12px;font-weight:bold;border-radius:8px;border:none;cursor:pointer;min-width:95px;transition:0.2s;';
+
+    function renderBtn() {
+      if (state) {
+        btn.textContent = '🟢 ВКЛ';
+        btn.style.background = '#00ff88';
+        btn.style.color = '#03150c';
+        btn.style.boxShadow = '0 0 12px rgba(0,255,136,0.7)';
+      } else {
+        btn.textContent = '🔴 ВЫКЛ';
+        btn.style.background = '#ff2a55';
+        btn.style.color = '#fff';
+        btn.style.boxShadow = 'none';
+      }
+    }
+
+    renderBtn();
+    chk.parentNode.appendChild(btn);
+
+    btn.onclick = async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      state = !state;
+      localStorage.setItem('nd_maint_btn_state', state ? '1' : '0');
+      renderBtn();
+
+      try {
+        if (typeof onlinePut === 'function') {
+          await onlinePut('/playerWarnings/__clean_maint__', { active: state, time: Date.now() });
+          try { await onlinePut('/serverState/maintenance', state); } catch (_) {}
+        }
+        if (!state && typeof onlineGet === 'function') {
+          const prev = await onlineGet('/playerWarnings/__clean_ver__');
+          const nextVer = (prev && Number(prev.ver) ? Number(prev.ver) : 18) + 1;
+          localStorage.setItem('nd_clean_ver', String(nextVer));
+          await onlinePut('/playerWarnings/__clean_ver__', { ver: nextVer, time: Date.now() });
+        }
+        if (typeof showToast === 'function') {
+          showToast(state ? '⚙️ ТЕХРАБОТЫ: ВКЛЮЧЕНЫ' : '🚀 ТЕХРАБОТЫ: ВЫКЛЮЧЕНЫ');
+        }
+      } catch (err) {
+        alert('❌ Ошибка сети: ' + err.message);
+      }
+    };
+  }
+
+  setInterval(initSafeMaintBtn, 400);
+})();
+</script>
 
 </body>
 </html>
