@@ -21915,6 +21915,101 @@ setInterval(() => {
   }
 }, 200);
 </script>
+<!-- === АДАПТИВНЫЙ ЭКРАН ТЕХРАБОТ ПОД КАЖДУЮ ТЕМУ === -->
+<style>
+  #lockOverlay {
+    position: fixed !important; inset: 0 !important; max-width: 480px !important; margin: 0 auto !important;
+    z-index: 999999 !important; background: radial-gradient(circle, var(--bg-panel, #081c3a) 0%, var(--bg-main, #030917) 95%) !important;
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; padding: 20px !important; text-align: center !important;
+  }
+  .new-maint-card {
+    width: 100%; max-width: 340px;
+    background: var(--card-bg, rgba(11, 27, 56, 0.94));
+    border: 1.5px solid var(--accent-1, #00f0ff);
+    border-radius: 20px; padding: 24px 16px;
+    box-shadow: 0 0 28px var(--border-col, rgba(0, 240, 255, 0.3));
+  }
+  .new-maint-icon {
+    width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 20px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid var(--accent-1, #5ce1e6);
+    box-shadow: 0 0 16px var(--border-col, rgba(0, 240, 255, 0.35));
+    display: flex; align-items: center; justify-content: center; font-size: 40px;
+  }
+  .new-maint-title {
+    color: var(--accent-1, #00f0ff) !important;
+    text-shadow: 0 0 12px var(--accent-1, #00f0ff) !important;
+    margin: 0 0 10px !important; font-size: 21px !important;
+  }
+  .new-maint-sub {
+    color: var(--accent-2, #ffd166) !important;
+    font-size: 13px !important; margin-bottom: 16px !important;
+  }
+</style>
+
+<script>
+(function() {
+  function getThemeLabels() {
+    const cls = document.body.className || '';
+    if (cls.includes('theme-volcano')) return { icon: '🔥', tag: 'РЕЖИМ: ВУЛКАН' };
+    if (cls.includes('theme-matrix'))  return { icon: '📟', tag: 'СИСТЕМА: МАТРИЦА' };
+    if (cls.includes('theme-gold'))    return { icon: '👑', tag: 'СТИЛЬ: ЗОЛОТО' };
+    if (cls.includes('theme-synth'))   return { icon: '🌆', tag: 'ВОЛНА: СИНТВЕЙВ' };
+    return { icon: '⚙️', tag: 'СИСТЕМА: НЕОН' };
+  }
+
+  function renderThemedMaint(ov, isAdm) {
+    const t = getThemeLabels();
+    ov.innerHTML = `
+      <div class="new-maint-card">
+        <div class="new-maint-icon"><span class="maint-gear">${t.icon}</span></div>
+        <div style="font-size:11px;letter-spacing:1.5px;opacity:0.75;margin-bottom:4px;">${t.tag}</div>
+        <h2 class="new-maint-title">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
+        <div style="font-size:15px;color:#fff;margin:10px 0;">Разработчик устанавливает обновление.</div>
+        <div class="new-maint-sub">Игра обновится автоматически, как только работы завершатся!</div>
+        <button class="btn" style="margin-bottom:8px;" onclick="location.reload()">🔄 ОБНОВИТЬ</button>
+        ${isAdm ? '<button class="btn btn-dark" onclick="document.getElementById(\'lockOverlay\').remove()">✖ ЗАКРЫТЬ ПРЕДПРОСМОТР</button>' : ''}
+      </div>
+    `;
+  }
+
+  setInterval(async () => {
+    try {
+      const ovExisting = document.getElementById('lockOverlay');
+      // Обновляем оформление в предпросмотре админа под текущую тему
+      if (ovExisting && (ovExisting.textContent || '').includes('ТЕХНИЧЕСКИЕ РАБОТЫ')) {
+        const curCls = document.body.className || '';
+        if (ovExisting.dataset.appliedTheme !== curCls) {
+          ovExisting.dataset.appliedTheme = curCls;
+          renderThemedMaint(ovExisting, (ovExisting.textContent || '').includes('ЗАКРЫТЬ'));
+        }
+      }
+
+      if (typeof onlineGet !== 'function') return;
+      const res = await onlineGet('/playerWarnings/__clean_maint__');
+      const active = !!(res && res.active === true);
+
+      const admMenu = document.getElementById('adminMenu');
+      const isAdmOpen = admMenu && !admMenu.classList.contains('hidden');
+
+      if (active && !window.isAdminDevice && !isAdmOpen) {
+        let ov = document.getElementById('lockOverlay');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'lockOverlay';
+          document.body.appendChild(ov);
+        }
+        ov.dataset.forceLock = '1';
+        const curCls = document.body.className || '';
+        if (!ov.querySelector('.new-maint-card') || ov.dataset.appliedTheme !== curCls) {
+          ov.dataset.appliedTheme = curCls;
+          renderThemedMaint(ov, false);
+        }
+      }
+    } catch (_) {}
+  }, 1500);
+})();
+</script>
 
 </body>
 </html>
