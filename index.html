@@ -8668,6 +8668,8 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       else if (unlocked) {
         b.style.background = '#ffd700'; b.style.color = '#111'; b.textContent = 'ЗАБРАТЬ';
         b.onclick = () => {
+        if (!Array.isArray(save.npClaimed)) save.npClaimed = [];
+
           if (save.npClaimed.includes(t.lvl)) return;
           save.npClaimed.push(t.lvl);
           t.give();
