@@ -25815,9 +25815,8 @@ setInterval(() => {
   };
 })();
 </script>
-<!-- ФИНАЛЬНЫЙ ФИКС: 1 ЭКРАН ТЕХРАБОТ + МАШИНКА НАД КНОПКАМИ -->
+<!-- ФИКС ПРОПАЖИ МАШИНКИ + ЕДИНЫЕ ТЕХРАБОТЫ -->
 <style>
-  /* 1. Убираем дубли экранов техработ */
   #lockOverlay ~ #lockOverlay,
   [id*="maint"]:not(#admMaintChk):not(#admServerTools),
   .maint-screen {
@@ -25826,16 +25825,11 @@ setInterval(() => {
   #lockOverlay > div[style*="border-radius"] ~ div[style*="border-radius"] {
     display: none !important;
   }
-
-  /* 2. Поднимаем машинку над кнопками NITRO, когда идёт гонка */
-  #gameCanvas.race-lift {
-    transform: translateY(-135px) !important;
-  }
 </style>
 
 <script>
 (function() {
-  // 1. Один чистый экран техработ при нажатии на кнопку предпросмотра
+  // 1. Один чистый экран техработ
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (btn && btn.textContent && btn.textContent.includes('ПОСМОТРЕТЬ ЭКРАН ТЕХРАБОТ')) {
@@ -25866,19 +25860,26 @@ setInterval(() => {
     }
   }, true);
 
-  // 2. Включаем подъём холста только во время активной гонки (когда виден #hud), чтобы в меню фон был ровным
-  setInterval(() => {
-    const c = document.getElementById('gameCanvas');
-    const hud = document.getElementById('hud');
-    if (c && hud) {
-      const inRace = !hud.classList.contains('hidden');
-      c.classList.toggle('race-lift', inRace);
-    }
+  // 2. Чиним данные новичка, из-за которых не рисуется скин машины
+  function fixNewbieSave() {
     if (typeof save !== 'undefined' && save) {
-      if (!save.skin || save.skin === 'undefined') save.skin = 'default';
-      if (!save.trail || save.trail === 'undefined') save.trail = 'default';
+      if (!save.skin) save.skin = 'default';
+      if (!save.ownedSkins) save.ownedSkins = ['default'];
+      if (!save.trail) save.trail = 'default';
+      if (!save.upgrades) save.upgrades = { speed: 1, handling: 1, nitro: 1, magnet: 1 };
     }
-  }, 200);
+  }
+  fixNewbieSave();
+  setInterval(fixNewbieSave, 300);
+
+  // 3. Ловим скрытую ошибку во время гонки (если рендер машины падает)
+  let errShown = false;
+  window.addEventListener('error', (ev) => {
+    if (!errShown && ev && ev.message) {
+      errShown = true;
+      alert('Сбой в коде гонки:\n' + ev.message + '\nСтрока: ' + ev.lineno);
+    }
+  });
 })();
 </script>
 
