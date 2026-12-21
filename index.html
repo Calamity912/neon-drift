@@ -25614,34 +25614,13 @@ setInterval(() => {
 <!-- Фикс трассы -->
 <script>
 (function() {
-  function keepCarOnScreen() {
-    const c = window.canvas || document.querySelector('canvas');
-    if (!c) return;
-
-    const h = c.height || window.innerHeight;
-    const w = c.width || window.innerWidth;
-    const safeY = h - 220;
-
-    if (typeof save !== 'undefined' && save && (!save.skin || save.skin === 'undefined')) {
-      save.skin = 'default';
-    }
-
-    const candidates = [window.player, window.car, window.plr, window.p];
-    for (let obj of candidates) {
-      if (obj && typeof obj === 'object' && ('y' in obj) && ('x' in obj)) {
-        if (isNaN(obj.x) || obj.x < 10 || obj.x > w - 10) {
-          obj.x = w / 2;
-        }
-        if (isNaN(obj.y) || obj.y > h - 160 || obj.y < 40) {
-          obj.y = safeY;
-        }
-      }
-    }
-    requestAnimationFrame(keepCarOnScreen);
+  const c = document.querySelector('canvas');
+  if (c) {
+    c.style.position = 'fixed';
+    c.style.top = '-120px';
+    c.style.left = '0';
   }
-  requestAnimationFrame(keepCarOnScreen);
 })();
 </script>
 
-</body>
 </html>
