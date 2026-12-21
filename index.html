@@ -6812,7 +6812,7 @@ if ((maint || (cleanM && cleanM.active)) && !window.isAdminDevice) { showLock(tr
     inp.style.width = '88px';
     inp.style.textAlign = 'center';
     box.appendChild(lbl);
-    box.appendChild(inp);
+    box.appendC hild(inp);
     return box;
   }
 
@@ -25611,44 +25611,59 @@ setInterval(() => {
   setTimeout(refreshMenusLevelText, 400);
 })();
 </script>
-<!-- Единый экран техработ и фикс трассы -->
-<style>
-  #maintOverlay, .maint-screen, [id*="maint"] { display: none !important; }
-  #cleanMaintScreen {
-    position: fixed; inset: 0; z-index: 999999;
-    background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
-    display: none; flex-direction: column; align-items: center; justify-content: center;
-    color: #fff; font-family: sans-serif; text-align: center; padding: 20px;
-  }
-  #cleanMaintScreen .badge {
-    padding: 8px 18px; border-radius: 999px; border: 1px solid #38bdf8;
-    color: #38bdf8; font-weight: bold; margin-bottom: 16px; box-shadow: 0 0 15px rgba(56,189,248,0.3);
-  }
-</style>
-
-<div id="cleanMaintScreen">
-  <div class="badge">⚙️ ТЕХНИЧЕСКИЕ РАБОТЫ</div>
-  <h2 style="margin:0 0 10px;">Обновляем Неоновый Дрифт</h2>
-  <p style="color:#94a3b8; max-width:300px; margin:0;">Идёт установка патча. Скоро трасса снова откроется!</p>
-</div>
-
+<!-- Единый фикс техработ и машинки -->
 <script>
 (function() {
-  // Включи true, когда идут техработы, и false, когда игра открыта
-  const IS_MAINTENANCE = false;
+  // 1. ФИКС ТЕХРАБОТ: один чистый экран без дублей
+  window.showLock = function(isGear, title, desc, sub) {
+    if (typeof gameState !== 'undefined') gameState = 'paused';
+    document.querySelectorAll('[id*="maint"], .maint-screen').forEach(el => {
+      if (el.id !== 'admMaintChk' && el.id !== 'lockOverlay') el.remove();
+    });
 
-  const screen = document.getElementById('cleanMaintScreen');
-  if (screen) {
-    screen.style.display = IS_MAINTENANCE ? 'flex' : 'none';
-  }
+    let ov = document.getElementById('lockOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'lockOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:999999;background:rgba(5,8,20,0.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;';
+      document.body.appendChild(ov);
+    }
+    const ico = isGear ? '<span class="maint-gear">⚙️</span>' : '🔨';
+    ov.innerHTML = `<div style="font-size:46px;margin-bottom:8px;">${ico}</div><h2 style="color:#ff4d6d;margin:0;">${title}</h2><div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">${desc}</div><div style="font-size:13px;color:#ffd166;margin-bottom:16px;">${sub}</div><button class="btn btn-dark" onclick="location.reload()">🔄 ОБНОВИТЬ</button>`;
+  };
 
-  // Приподнимаем холст трассы, чтобы машина не пряталась внизу за кнопками
-  const c = document.querySelector('canvas');
-  if (c) {
-    c.style.position = 'fixed';
-    c.style.top = '-110px';
-    c.style.left = '0';
+  setInterval(() => {
+    const ov = document.getElementById('lockOverlay');
+    if (ov && ov.style.display !== 'none') {
+      document.querySelectorAll('[id*="maint"], .maint-screen').forEach(el => {
+        if (el.id !== 'admMaintChk' && el.id !== 'lockOverlay') el.remove();
+      });
+    }
+  }, 400);
+
+  // 2. ФИКС МАШИНКИ НА ЛЮБЫХ ТЕЛЕФОНАХ И У НОВИЧКОВ
+  function ensurePlayerDefaults() {
+    if (typeof save !== 'undefined' && save) {
+      if (!save.skin || save.skin === 'undefined' || save.skin === null) save.skin = 'default';
+      if (!save.trail || save.trail === 'undefined') save.trail = 'default';
+    }
   }
+  setInterval(ensurePlayerDefaults, 300);
+
+  // Поднимаем точку отрисовки машины (ctx.translate) выше кнопок NITRO (bottom: 80px + 76px)
+  const origTranslate = CanvasRenderingContext2D.prototype.translate;
+  CanvasRenderingContext2D.prototype.translate = function(x, y) {
+    const c = this.canvas;
+    if (c && typeof gameState !== 'undefined' && gameState === 'playing') {
+      const h = c.height || window.innerHeight;
+      const w = c.width || window.innerWidth;
+      // Проверяем, что это объект внутри границ трассы и он уехал вниз под кнопки управления
+      if (x > 20 && x < w - 20 && y > h - 185 && y < h + 80) {
+        y = h - 215;
+      }
+    }
+    return origTranslate.call(this, x, y);
+  };
 })();
 </script>
 
