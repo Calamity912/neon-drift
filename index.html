@@ -3326,6 +3326,11 @@ function drawCar(x, y, w, h, color, accent, scale=1, alpha=1, shape='sedan') {
 
 function draw() {
   if (gameState === 'menu') return;
+  const nitroBtn = document.getElementById('nitroBtn') || document.querySelector('#controls button:nth-child(2)');
+  if (nitroBtn && window.innerWidth < 800) {
+    const r = nitroBtn.getBoundingClientRect();
+    if (r.top > 100) player.y = r.top - 55;
+  }
   const theme = getTrackTheme(currentLvl);
   ctx.save();
   if (shakeTime > 0) { shakeTime--; ctx.translate((Math.random()-0.5)*8, (Math.random()-0.5)*8); }
