@@ -26130,6 +26130,68 @@ setInterval(() => {
   };
 })();
 </script>
+<!-- ФИКС НЕОН ПАСА (v15+) + ОТОБРАЖЕНИЕ МАШИНЫ ИГРОКА -->
+<script id="neon-pass-fix">
+(function() {
+  function initNeonPassSave() {
+    if (typeof window.save === 'object' && window.save !== null) {
+      const passKeys = [
+        'claimedRewards', 'claimedPass', 'claimedStages', 'passClaimed',
+        'neonPassClaimed', 'claimedFree', 'claimedPremium',
+        'unlockedSkins', 'ownedSkins', 'trophies', 'titles',
+        'achievements', 'claimedTrophies', 'completedQuests', 'claimedQuests'
+      ];
+      passKeys.forEach(key => {
+        if (!Array.isArray(window.save[key])) {
+          window.save[key] = [];
+        }
+      });
+    }
+  }
+
+  initNeonPassSave();
+  setInterval(initNeonPassSave, 1000);
+  document.addEventListener('click', initNeonPassSave, true);
+
+  setInterval(() => {
+    if (typeof window.player === 'object' && window.player !== null) {
+      if (window.player.alpha !== undefined && window.player.alpha < 1) window.player.alpha = 1;
+      if (window.player.visible === false) window.player.visible = true;
+    }
+  }, 300);
+
+  console.log('[ФИКС НЕОН ПАСА] Модуль успешно загружен');
+})();
+</script>
+<!-- ФИКС НЕОН ПАСА + ВИДИМОСТЬ МАШИНЫ (СБОРКА 15) -->
+<script id="neon-pass-and-car-fix">
+(function() {
+  function applyFixes() {
+    // 1. Фикс Неон Паса (убирает ошибку reading 'includes' при нажатии ЗАБРАТЬ)
+    if (typeof window.save === 'object' && window.save !== null) {
+      if (!Array.isArray(window.save.npClaimed)) window.save.npClaimed = [];
+      if (!Array.isArray(window.save.claimedRewards)) window.save.claimedRewards = [];
+    }
+
+    // 2. Фикс невидимой машины (гарантирует размеры player.w / player.h и видимую позицию над кнопками)
+    if (typeof window.player === 'object' && window.player !== null) {
+      if (!window.player.w || window.player.w < 20) window.player.w = 36;
+      if (!window.player.h || window.player.h < 30) window.player.h = 64;
+
+      if (typeof window.canvas === 'object' && window.canvas && window.canvas.height > 300) {
+        const safeY = window.canvas.height - 230; // Поднимаем машину чуть выше кнопки NITRO
+        if (!window.player.y || window.player.y > window.canvas.height - 195) {
+          window.player.y = safeY;
+        }
+      }
+    }
+  }
+
+  applyFixes();
+  setInterval(applyFixes, 250);
+  document.addEventListener('click', applyFixes, true);
+})();
+</script>
 
 </body>
 </html>
