@@ -6596,38 +6596,10 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
 <style>
   @keyframes gearSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .maint-gear { display: inline-block; animation: gearSpin 4s linear infinite; }
-
-  /* Жёсткий фикс ширины админ-панели под экран телефона */
-  #admServerTools, #admServerTools *, #admBanBox, #admBanBox * {
-    box-sizing: border-box !important;
-    max-width: 100% !important;
-  }
-  #admServerTools .toggle-row {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    width: 100% !important;
-    padding: 8px 10px !important;
-    background: rgba(0, 240, 255, 0.08) !important;
-    border: 1px solid rgba(0, 240, 255, 0.35) !important;
-    border-radius: 10px !important;
-    margin-bottom: 6px !important;
-  }
-  #admMaintChk {
-    width: 24px !important;
-    height: 24px !important;
-    min-width: 24px !important;
-    accent-color: #00f0ff !important;
-    cursor: pointer !important;
-    margin: 0 !important;
-  }
-  #admServerTools button, #admBanBox button {
-    width: 100% !important;
-    white-space: normal !important;
-    word-break: break-word !important;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
-  }
+  #admServerTools, #admServerTools *, #admBanBox, #admBanBox * { box-sizing: border-box !important; max-width: 100% !important; }
+  #admServerTools .toggle-row { display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; padding: 8px 10px !important; background: rgba(0, 240, 255, 0.08) !important; border: 1px solid rgba(0, 240, 255, 0.35) !important; border-radius: 10px !important; margin-bottom: 6px !important; }
+  #admMaintChk { width: 24px !important; height: 24px !important; min-width: 24px !important; accent-color: #00f0ff !important; cursor: pointer !important; margin: 0 !important; }
+  #admServerTools button, #admBanBox button { width: 100% !important; white-space: normal !important; word-break: break-word !important; padding-left: 8px !important; padding-right: 8px !important; }
 </style>
 <script>
 (function() {
@@ -6682,7 +6654,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
   }
 })();
 </script>
-<!-- === ШАГ 3: МУТЫ, ВАРНЫ И ПРОВЕРКА БЛОКИРОВОК/ПОДАРКОВ У ИГРОКОВ === -->
+<!-- === ШАГ 3: ЕДИНЫЙ ЭКРАН ТЕХРАБОТ, МУТЫ И ФИКС МАШИНКИ === -->
 <script>
 (function() {
   const banBox = document.getElementById('admBanBox');
@@ -6721,13 +6693,21 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     };
   }
 
-  function showLock(isGear, title, desc, sub) {
-    gameState = 'paused';
+  window.showLock = function(isGear, title, desc, sub) {
+    if (typeof gameState !== 'undefined') gameState = 'paused';
+    document.querySelectorAll('[id*="maint"], .maint-screen').forEach(el => {
+      if (el.id !== 'admMaintChk' && el.id !== 'lockOverlay') el.remove();
+    });
     let ov = document.getElementById('lockOverlay');
-    if (!ov) { ov = document.createElement('div'); ov.id = 'lockOverlay'; document.body.appendChild(ov); }
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'lockOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:999999;background:rgba(5,8,20,0.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;';
+      document.body.appendChild(ov);
+    }
     const ico = isGear ? '<span class="maint-gear">⚙️</span>' : '🔨';
-    ov.innerHTML = `<div style="font-size:46px;margin-bottom:8px;">${ico}</div><h2 style="color:#ff4d6d;">${title}</h2><div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">${desc}</div><div style="font-size:13px;color:#ffd166;margin-bottom:16px;">${sub}</div><button class="btn btn-dark" onclick="location.reload()">🔄 ОБНОВИТЬ</button>`;
-  }
+    ov.innerHTML = `<div style="font-size:46px;margin-bottom:8px;">${ico}</div><h2 style="color:#ff4d6d;margin:0;">${title}</h2><div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">${desc}</div><div style="font-size:13px;color:#ffd166;margin-bottom:16px;">${sub}</div><button class="btn btn-dark" onclick="location.reload()">🔄 ОБНОВИТЬ</button>`;
+  };
 
   async function checkSrvLoop() {
     if (typeof onlineReady !== 'function' || !onlineReady()) return;
@@ -6736,17 +6716,19 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       const maint = await onlineGet('/serverState/maintenance');
       const chk = document.getElementById('admMaintChk');
       if (chk) chk.checked = !!maint;
-     const cleanM = await onlineGet('/playerWarnings/__clean_maint__');
-if ((maint || (cleanM && cleanM.active)) && !window.isAdminDevice) { showLock(true, '⚙️ ТЕХНИЧЕСКИЕ РАБОТЫ', 'Разработчик устанавливает обновление.', 'Попробуй зайти позже!'); return; }
+      if (maint && !window.isAdminDevice) {
+        window.showLock(true, '⚙️ ТЕХНИЧЕСКИЕ РАБОТЫ', 'Разработчик устанавливает обновление.', 'Попробуй зайти позже!');
+        return;
+      }
       if (me && !window.isAdminDevice) {
         const ban = await onlineGet('/bannedUsers/' + encodeURIComponent(me));
         if (ban && ban.until) {
-          if (ban.until === -1) { showLock(false, '🔨 АККАУНТ ЗАБАНЕН НАВСЕГДА', `Причина: <b>${escHtml(ban.reason)}</b>`, 'Блокировка бессрочная.'); return; }
+          if (ban.until === -1) { window.showLock(false, '🔨 АККАУНТ ЗАБАНЕН НАВСЕГДА', `Причина: <b>${escHtml(ban.reason)}</b>`, 'Блокировка бессрочная.'); return; }
           if (Date.now() < ban.until) {
             const left = ban.until - Date.now();
             const d = Math.floor(left / 86400000), h = Math.floor((left / 3600000) % 24), m = Math.floor((left / 60000) % 60), s = Math.floor((left / 1000) % 60);
             const str = (d > 0 ? `${d}д ` : '') + `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-            showLock(false, '🔨 АККАУНТ ЗАБАНЕН', `Причина: <b>${escHtml(ban.reason)}</b>`, `⏳ До разбана: <b>${str}</b>`);
+            window.showLock(false, '🔨 АККАУНТ ЗАБАНЕН', `Причина: <b>${escHtml(ban.reason)}</b>`, `⏳ До разбана: <b>${str}</b>`);
             return;
           } else { onlineDelete('/bannedUsers/' + encodeURIComponent(me)); }
         }
@@ -6761,7 +6743,7 @@ if ((maint || (cleanM && cleanM.active)) && !window.isAdminDevice) { showLock(tr
           onlineDelete('/adminMassGift/' + encodeURIComponent(me));
           if (mg.coins) save.coins += Number(mg.coins);
           if (mg.rubies) { save.rubies += Number(mg.rubies); save.stats.rubiesEarned += Number(mg.rubies); }
-          if (mg.flakes) { if (!save.winterEvent) save.winterEvent = new Object({ flakes: 0, claimed: new Array() }); save.winterEvent.flakes = (save.winterEvent.flakes || 0) + Number(mg.flakes); }
+          if (mg.flakes) { if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] }; save.winterEvent.flakes = (save.winterEvent.flakes || 0) + Number(mg.flakes); }
           persist(); updateMenuUI(); sfxFinish();
           if (typeof launchFireworks === 'function') launchFireworks(5);
           showToast(`🎁 ПОДАРОК ОТ АДМИНА: 🪙+${mg.coins||0} 💎+${mg.rubies||0} ❄️+${mg.flakes||0}!`);
@@ -6788,6 +6770,26 @@ if ((maint || (cleanM && cleanM.active)) && !window.isAdminDevice) { showLock(tr
     };
   }
 
+  setInterval(() => {
+    if (typeof save !== 'undefined' && save) {
+      if (!save.skin || save.skin === 'undefined') save.skin = 'default';
+      if (!save.trail || save.trail === 'undefined') save.trail = 'default';
+    }
+  }, 300);
+
+  const origTranslate = CanvasRenderingContext2D.prototype.translate;
+  CanvasRenderingContext2D.prototype.translate = function(x, y) {
+    const c = this.canvas;
+    if (c && typeof gameState !== 'undefined' && gameState === 'playing') {
+      const h = c.height || window.innerHeight;
+      const w = c.width || window.innerWidth;
+      if (x > 20 && x < w - 20 && y > h - 185 && y < h + 80) {
+        y = h - 215;
+      }
+    }
+    return origTranslate.call(this, x, y);
+  };
+
   setTimeout(checkSrvLoop, 1500);
   setInterval(checkSrvLoop, 6000);
 })();
@@ -6812,7 +6814,7 @@ if ((maint || (cleanM && cleanM.active)) && !window.isAdminDevice) { showLock(tr
     inp.style.width = '88px';
     inp.style.textAlign = 'center';
     box.appendChild(lbl);
-    box.appendC hild(inp);
+    box.appendChild(inp);
     return box;
   }
 
@@ -25661,6 +25663,153 @@ setInterval(() => {
       if (x > 20 && x < w - 20 && y > h - 185 && y < h + 80) {
         y = h - 215;
       }
+    }
+    return origTranslate.call(this, x, y);
+  };
+})();
+</script>
+<!-- АВТО-ФИКС ОШИБКИ, ТЕХРАБОТ И МАШИНКИ -->
+<script>
+(function() {
+  // 1. Чиним escHtml и блокируем красную ошибку при старте
+  window.escHtml = function(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  // Если основной скрипт упал из-за опечатки escHtml, вырезаем её и перезапускаем скрипт автоматически
+  window.addEventListener('DOMContentLoaded', () => {
+    const scripts = document.querySelectorAll('script:not([src])');
+    scripts.forEach(sc => {
+      if (sc.textContent && sc.textContent.includes(".replace(/'/g, ''')")) {
+        const fixedCode = sc.textContent.replace(".replace(/'/g, ''')", ".replace(/'/g, '&#39;')");
+        const newSc = document.createElement('script');
+        newSc.textContent = fixedCode;
+        sc.remove();
+        document.body.appendChild(newSc);
+      }
+    });
+  });
+
+  // 2. Один нормальный экран техработ (удаляет дубли)
+  window.showLock = function(isGear, title, desc, sub) {
+    if (typeof gameState !== 'undefined') gameState = 'paused';
+    document.querySelectorAll('[id*="maint"], .maint-screen').forEach(el => {
+      if (el.id !== 'admMaintChk' && el.id !== 'lockOverlay') el.remove();
+    });
+    let ov = document.getElementById('lockOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'lockOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:999999;background:rgba(5,8,20,0.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;';
+      document.body.appendChild(ov);
+    }
+    const ico = isGear ? '<span class="maint-gear">⚙️</span>' : '🔨';
+    ov.innerHTML = `<div style="font-size:46px;margin-bottom:8px;">${ico}</div><h2 style="color:#ff4d6d;margin:0;">${title}</h2><div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">${desc}</div><div style="font-size:13px;color:#ffd166;margin-bottom:16px;">${sub}</div><button class="btn btn-dark" onclick="location.reload()">🔄 ОБНОВИТЬ</button>`;
+  };
+
+  setInterval(() => {
+    const ov = document.getElementById('lockOverlay');
+    if (ov && ov.style.display !== 'none') {
+      document.querySelectorAll('[id*="maint"], .maint-screen').forEach(el => {
+        if (el.id !== 'admMaintChk' && el.id !== 'lockOverlay') el.remove();
+      });
+    }
+  }, 400);
+
+  // 3. Фикс машинки для новичков и узких экранов (поднимает над кнопками NITRO)
+  setInterval(() => {
+    if (typeof save !== 'undefined' && save) {
+      if (!save.skin || save.skin === 'undefined') save.skin = 'default';
+      if (!save.trail || save.trail === 'undefined') save.trail = 'default';
+    }
+  }, 300);
+
+  const origTranslate = CanvasRenderingContext2D.prototype.translate;
+  CanvasRenderingContext2D.prototype.translate = function(x, y) {
+    const c = this.canvas;
+    if (c && typeof gameState !== 'undefined' && gameState === 'playing') {
+      const h = c.height || window.innerHeight;
+      const w = c.width || window.innerWidth;
+      if (x > 20 && x < w - 20 && y > h - 185 && y < h + 80) {
+        y = h - 215;
+      }
+    }
+    return origTranslate.call(this, x, y);
+  };
+})();
+</script>
+<!-- ДИАГНОСТИКА ОШИБКИ + ФИКС ТЕХРАБОТ И МАШИНКИ -->
+<style>
+  /* Скрываем дублирующие экраны техработ */
+  #lockOverlay ~ #lockOverlay,
+  [id*="maint"]:not(#admMaintChk):not(#admServerTools),
+  .maint-screen {
+    display: none !important;
+  }
+  #lockOverlay > div[style*="border-radius"] ~ div[style*="border-radius"] {
+    display: none !important;
+  }
+</style>
+
+<script>
+(function() {
+  // 1. Находим точную строчку с опечаткой 'hild' и показываем её тебе
+  document.querySelectorAll('script:not([src])').forEach((sc, idx) => {
+    const txt = sc.textContent || '';
+    if (txt.includes('hild') && !txt.includes('ДИАГНОСТИКА ОШИБКИ')) {
+      const lines = txt.split('\n');
+      lines.forEach((line, i) => {
+        if (/[^a-zA-Z]hild\b|^hild\b/.test(line)) {
+          alert('Найдена опечатка в скрипте #' + (idx + 1) + ':\n\n' + line.trim() + '\n\nЗамени hild на Child!');
+        }
+      });
+    }
+  });
+
+  // 2. Один чистый экран для кнопки "ПОСМОТРЕТЬ ЭКРАН ТЕХРАБОТ"
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn && btn.textContent && btn.textContent.includes('ПОСМОТРЕТЬ ЭКРАН ТЕХРАБОТ')) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      let ov = document.getElementById('lockOverlay');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'lockOverlay';
+        document.body.appendChild(ov);
+      }
+      ov.dataset.forceLock = '1';
+      ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:999999;background:rgba(5,8,20,0.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;';
+      ov.innerHTML = `
+        <div style="width:74px;height:74px;border-radius:18px;border:2px solid #00f0ff;background:rgba(0,240,255,0.08);display:flex;align-items:center;justify-content:center;margin-bottom:14px;">
+          <span class="maint-gear" style="font-size:38px;">⚙️</span>
+        </div>
+        <h2 style="color:#00f0ff;margin:0 0 8px;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
+        <div style="max-width:320px;font-size:15px;color:#fff;margin-bottom:8px;">Разработчик устанавливает обновление.</div>
+        <div style="font-size:13px;color:#ffd166;margin-bottom:18px;">Попробуй зайти позже!</div>
+        <button class="btn btn-dark" style="width:100%;max-width:280px;margin-bottom:8px;" onclick="location.reload()">🔄 ОБНОВИТЬ</button>
+        <button class="btn btn-gold" id="closeOneMaint" style="width:100%;max-width:280px;">✖ ЗАКРЫТЬ ПРЕДПРОСМОТР (АДМИН)</button>
+      `;
+      document.getElementById('closeOneMaint').onclick = () => {
+        delete ov.dataset.forceLock;
+        ov.remove();
+      };
+    }
+  }, true);
+
+  // 3. Фикс машинки над кнопками
+  const origTranslate = CanvasRenderingContext2D.prototype.translate;
+  CanvasRenderingContext2D.prototype.translate = function(x, y) {
+    const c = this.canvas;
+    if (c && typeof gameState !== 'undefined' && gameState === 'playing') {
+      const h = c.height || window.innerHeight;
+      const w = c.width || window.innerWidth;
+      if (x > 20 && x < w - 20 && y > h - 185 && y < h + 80) y = h - 215;
     }
     return origTranslate.call(this, x, y);
   };
