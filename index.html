@@ -25990,6 +25990,146 @@ setInterval(() => {
   };
 })();
 </script>
+<!-- ФИКС НЕОН ПАССА + МАШИНКИ + ЕДИНЫХ ТЕХРАБОТ -->
+<style>
+  #lockOverlay ~ #lockOverlay,
+  [id*="maint"]:not(#admMaintChk):not(#admServerTools),
+  .maint-screen {
+    display: none !important;
+  }
+  #lockOverlay > div[style*="border-radius"] ~ div[style*="border-radius"] {
+    display: none !important;
+  }
+</style>
+
+<script>
+(function() {
+  // 1. Один чистый экран техработ
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn && btn.textContent && btn.textContent.includes('ПОСМОТРЕТЬ ЭКРАН ТЕХРАБОТ')) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      let ov = document.getElementById('lockOverlay');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'lockOverlay';
+        document.body.appendChild(ov);
+      }
+      ov.dataset.forceLock = '1';
+      ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:999999;background:rgba(5,8,20,0.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;';
+      ov.innerHTML = `
+        <div style="width:74px;height:74px;border-radius:18px;border:2px solid #00f0ff;background:rgba(0,240,255,0.08);display:flex;align-items:center;justify-content:center;margin-bottom:14px;">
+          <span class="maint-gear" style="font-size:38px;">⚙️</span>
+        </div>
+        <h2 style="color:#00f0ff;margin:0 0 8px;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
+        <div style="max-width:320px;font-size:15px;color:#fff;margin-bottom:8px;">Разработчик устанавливает обновление.</div>
+        <div style="font-size:13px;color:#ffd166;margin-bottom:18px;">Попробуй зайти позже!</div>
+        <button class="btn btn-dark" style="width:100%;max-width:280px;margin-bottom:8px;" onclick="location.reload()">🔄 ОБНОВИТЬ</button>
+        <button class="btn btn-gold" id="closeOneMaint" style="width:100%;max-width:280px;">✖ ЗАКРЫТЬ ПРЕДПРОСМОТР (АДМИН)</button>
+      `;
+      document.getElementById('closeOneMaint').onclick = () => {
+        delete ov.dataset.forceLock;
+        ov.remove();
+      };
+    }
+  }, true);
+
+  // 2. Авто-создание недостающих массивов для Неон Пасса, скинов и новичков
+  function fixNewbieSave() {
+    if (typeof save !== 'undefined' && save) {
+      if (!save.skin) save.skin = 'default';
+      if (!Array.isArray(save.ownedSkins)) save.ownedSkins = ['default'];
+      if (!save.trail) save.trail = 'default';
+      if (!Array.isArray(save.ownedTrails)) save.ownedTrails = ['default'];
+      if (!save.upgrades) save.upgrades = { speed: 1, handling: 1, nitro: 1, magnet: 1 };
+      if (!save.stats) save.stats = { rubiesEarned: 0 };
+
+      // Фикс Неон Пасса (создаём все возможные поля наград, если они undefined)
+      if (!Array.isArray(save.passClaimed)) save.passClaimed = [];
+      if (!Array.isArray(save.passGoldClaimed)) save.passGoldClaimed = [];
+      if (!Array.isArray(save.neonPassClaimed)) save.neonPassClaimed = [];
+      if (!save.neonPass || typeof save.neonPass !== 'object') {
+        save.neonPass = { xp: 0, gold: false, claimed: [], goldClaimed: [] };
+      } else {
+        if (!Array.isArray(save.neonPass.claimed)) save.neonPass.claimed = [];
+        if (!Array.isArray(save.neonPass.goldClaimed)) save.neonPass.goldClaimed = [];
+      }
+      if (!save.pass || typeof save.pass !== 'object') {
+        save.pass = { xp: 0, gold: false, claimed: [], goldClaimed: [] };
+      } else {
+        if (!Array.isArray(save.pass.claimed)) save.pass.claimed = [];
+        if (!Array.isArray(save.pass.goldClaimed)) save.pass.goldClaimed = [];
+      }
+    }
+  }
+  fixNewbieSave();
+  setInterval(fixNewbieSave, 250);
+
+  // 3. Поднимаем машинку над кнопками NITRO во ВСЕХ режимах
+  const LIFT = 145;
+  const proto = CanvasRenderingContext2D.prototype;
+  const origMoveTo = proto.moveTo;
+  const origLineTo = proto.lineTo;
+  const origFillRect = proto.fillRect;
+  const origStrokeRect = proto.strokeRect;
+  const origArc = proto.arc;
+  const origRoundRect = proto.roundRect;
+  const origEllipse = proto.ellipse;
+
+  function isRaceActive() {
+    const menu = document.getElementById('mainMenu');
+    const hud = document.getElementById('hud');
+    return (menu && menu.classList.contains('hidden')) || (hud && !hud.classList.contains('hidden'));
+  }
+
+  function inCarZone(x, y, canvas) {
+    if (!canvas || !isRaceActive()) return false;
+    const h = canvas.height;
+    const w = canvas.width;
+    return x > w * 0.12 && x < w * 0.88 && y > h - 185 && y < h + 30;
+  }
+
+  proto.fillRect = function(x, y, w, h) {
+    if (inCarZone(x + w / 2, y + h / 2, this.canvas) && h < 150 && w < 150) y -= LIFT;
+    return origFillRect.call(this, x, y, w, h);
+  };
+
+  proto.strokeRect = function(x, y, w, h) {
+    if (inCarZone(x + w / 2, y + h / 2, this.canvas) && h < 150 && w < 150) y -= LIFT;
+    return origStrokeRect.call(this, x, y, w, h);
+  };
+
+  if (origRoundRect) {
+    proto.roundRect = function(x, y, w, h, r) {
+      if (inCarZone(x + w / 2, y + h / 2, this.canvas) && h < 150 && w < 150) y -= LIFT;
+      return origRoundRect.call(this, x, y, w, h, r);
+    };
+  }
+
+  proto.arc = function(x, y, r, s, e, ccw) {
+    if (inCarZone(x, y, this.canvas) && r < 65) y -= LIFT;
+    return origArc.call(this, x, y, r, s, e, ccw);
+  };
+
+  if (origEllipse) {
+    proto.ellipse = function(x, y, rx, ry, rot, s, e, ccw) {
+      if (inCarZone(x, y, this.canvas) && rx < 65 && ry < 65) y -= LIFT;
+      return origEllipse.call(this, x, y, rx, ry, rot, s, e, ccw);
+    };
+  }
+
+  proto.moveTo = function(x, y) {
+    if (inCarZone(x, y, this.canvas)) y -= LIFT;
+    return origMoveTo.call(this, x, y);
+  };
+
+  proto.lineTo = function(x, y) {
+    if (inCarZone(x, y, this.canvas)) y -= LIFT;
+    return origLineTo.call(this, x, y);
+  };
+})();
+</script>
 
 </body>
 </html>
