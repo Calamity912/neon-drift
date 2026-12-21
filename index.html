@@ -25611,6 +25611,32 @@ setInterval(() => {
   setTimeout(refreshMenusLevelText, 400);
 })();
 </script>
+<!-- Фикс трассы -->
+<script>
+(function() {
+  function fixTrackAndCar() {
+    if (typeof save !== 'undefined' && (!save.skin || save.skin === 'undefined')) {
+      save.skin = 'default';
+    }
+    if (typeof canvas !== 'undefined' && canvas) {
+      if (!canvas.width || !canvas.height) {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      if (typeof player !== 'undefined' && player) {
+        if (isNaN(player.x) || player.x < 20 || player.x > canvas.width - 20) {
+          player.x = canvas.width / 2;
+        }
+        if (isNaN(player.y) || player.y <= 50 || player.y > canvas.height - 60) {
+          player.y = canvas.height - 150;
+        }
+      }
+    }
+  }
+  window.addEventListener('load', fixTrackAndCar);
+  setInterval(fixTrackAndCar, 500);
+})();
+</script>
 
 </body>
 </html>
