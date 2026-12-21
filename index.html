@@ -24328,6 +24328,1289 @@ setInterval(() => {
   }, 2500);
 })();
 </script>
+<!-- === МОДУЛЬ: КОМБО-СИСТЕМА v4 === -->
+<script>
+(function(){
+  'use strict';
+
+  var nearMissSet = new WeakSet();
+  var comboTimer = 0;
+  var maxComboTime = 170;
+  var driftStreak = 0;
+  var lastHp = 0;
+  var popups = [];
+  var pulseAnim = 0;
+
+  function fmtCombo(val) {
+    return Number(val || 1).toFixed(1).replace(/\.0$/, '');
+  }
+
+  function addPopup(x, y, text, color) {
+    popups.push({ x: x, y: y, text: text, color: color, life: 44, maxLife: 44, scale: 1.2 });
+    if (popups.length > 8) popups.shift();
+  }
+
+  function boostCombo(points, coinsBonus, label, color, px, py) {
+    var cur = Math.round((Number(combo) || 1) * 10) / 10;
+    combo = Math.min(25, Math.round((cur + 0.5) * 10) / 10);
+    if (typeof maxRunCombo !== 'undefined' && combo > maxRunCombo) {
+      maxRunCombo = combo;
+    }
+    comboTimer = maxComboTime;
+    pulseAnim = 1.0;
+
+    var totalPts = Math.floor(points * combo);
+    var totalCoins = Math.floor(coinsBonus * (1 + (combo - 1) * 0.25));
+
+    if (typeof score !== 'undefined') score += totalPts;
+    if (typeof runCoins !== 'undefined') runCoins += totalCoins;
+
+    addPopup(px, py, label + ' +' + totalCoins + '🪙', color);
+    try { spawnParticles(px, py, color, 10); } catch(e) {}
+    try { playTone(540 + Math.floor(combo) * 35, 0.08, 'triangle', 0.08); } catch(e) {}
+  }
+
+  var _origUpdate = window.update;
+  window.update = function() {
+    if (typeof _origUpdate === 'function') _origUpdate.apply(this, arguments);
+
+    if (typeof gameState === 'undefined' || gameState !== 'playing' || typeof player === 'undefined' || !player) return;
+
+    if (pulseAnim > 0) pulseAnim = Math.max(0, pulseAnim - 0.08);
+
+    if (lastHp > 0 && player.hp < lastHp && combo > 1) {
+      addPopup(player.x, player.y - 45, '💥 СБИТО', '#ff3355');
+      combo = 1;
+      comboTimer = 0;
+      driftStreak = 0;
+    }
+    lastHp = player.hp;
+
+    if (combo > 1) {
+      comboTimer--;
+      if (comboTimer <= 0) {
+        combo = 1;
+      }
+    }
+
+    if (typeof obstacles !== 'undefined' && Array.isArray(obstacles) && (!player.jump || player.jump <= 0)) {
+      var pw = player.w || 38;
+      var ph = player.h || 68;
+      for (var i = 0; i < obstacles.length; i++) {
+        var o = obstacles[i];
+        if (!o || nearMissSet.has(o)) continue;
+
+        var ow = o.w || 38;
+        var oh = o.h || 68;
+        var dy = Math.abs(player.y - o.y);
+        var dx = Math.abs(player.x - o.x);
+        var minSafeX = (pw + ow) * 0.5;
+        var nearZoneX = minSafeX + 34;
+
+        if (dy < (ph + oh) * 0.45 && dx >= minSafeX * 0.85 && dx <= nearZoneX) {
+          nearMissSet.add(o);
+          boostCombo(50, 4, '⚡ БЛИЗКО!', '#00ffff', player.x, player.y - 42);
+        }
+      }
+    }
+
+    var isSteering = Math.abs(player.vx || 0) > 2.2 || (typeof keys !== 'undefined' && (keys.left || keys.right));
+    if (isSteering && (!player.jump || player.jump <= 0)) {
+      driftStreak++;
+      if (driftStreak >= 55) {
+        driftStreak = 0;
+        boostCombo(35, 3, '🔥 ДРИФТ!', '#ff00ff', player.x, player.y - 32);
+      }
+    } else {
+      driftStreak = Math.max(0, driftStreak - 2);
+    }
+
+    for (var j = popups.length - 1; j >= 0; j--) {
+      popups[j].y -= 1.4;
+      popups[j].life--;
+      if (popups[j].scale > 1) popups[j].scale = Math.max(1, popups[j].scale - 0.04);
+      if (popups[j].life <= 0) popups.splice(j, 1);
+    }
+  };
+
+  var _origDraw = window.draw;
+  window.draw = function() {
+    if (typeof _origDraw === 'function') _origDraw.apply(this, arguments);
+
+    if (typeof gameState === 'undefined' || gameState !== 'playing' || typeof ctx === 'undefined' || typeof canvas === 'undefined') return;
+
+    ctx.save();
+
+    for (var i = 0; i < popups.length; i++) {
+      var p = popups[i];
+      var alpha = Math.min(1, (p.life / p.maxLife) * 1.4);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(p.scale, p.scale);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = '900 13px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(5, 8, 20, 0.9)';
+      ctx.strokeText(p.text, 0, 0);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.fillText(p.text, 0, 0);
+      ctx.restore();
+    }
+
+    if (typeof combo !== 'undefined' && combo > 1 && comboTimer > 0) {
+      var ratio = Math.max(0, comboTimer / maxComboTime);
+      var isMax = combo >= 12;
+      var isHigh = combo >= 6;
+      var mainCol = isMax ? '#ff00ff' : (isHigh ? '#ffe600' : '#00ffff');
+      var secCol  = isMax ? '#ff66aa' : (isHigh ? '#ff9900' : '#0088ff');
+      var tierTxt = isMax ? 'ЛЕГЕНДА' : (isHigh ? 'ОГОНЬ' : 'СЕРИЯ');
+
+      var roadLeft = canvas.width * 0.14;
+      var bw = 88;
+      var bh = 38;
+      var bx = roadLeft + 8;
+      var by = 228;
+
+      ctx.save();
+      var sc = 1 + pulseAnim * 0.1;
+      ctx.translate(bx + bw / 2, by + bh / 2);
+      ctx.scale(sc, sc);
+      ctx.translate(-(bx + bw / 2), -(by + bh / 2));
+
+      var bgGrad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+      bgGrad.addColorStop(0, 'rgba(10, 15, 32, 0.85)');
+      bgGrad.addColorStop(1, 'rgba(20, 12, 38, 0.85)');
+
+      ctx.fillStyle = bgGrad;
+      ctx.shadowColor = mainCol;
+      ctx.shadowBlur = 8 + pulseAnim * 6;
+      ctx.strokeStyle = mainCol;
+      ctx.lineWidth = 1.4;
+
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(bx, by, bw, bh, 9);
+      } else {
+        ctx.rect(bx, by, bw, bh);
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.font = 'bold 8px Arial, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#99bbff';
+      ctx.fillText('⚡ ' + tierTxt, bx + 7, by + 12);
+
+      ctx.font = 'bold 9px Arial, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('КОМБО', bx + 7, by + 23);
+
+      ctx.font = '900 14px Arial, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = mainCol;
+      ctx.fillText('x' + fmtCombo(combo), bx + bw - 7, by + 23);
+
+      var barX = bx + 7;
+      var barY = by + 29;
+      var barW = bw - 14;
+      var barH = 4;
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(barX, barY, barW, barH, 2);
+      else ctx.rect(barX, barY, barW, barH);
+      ctx.fill();
+
+      if (ratio > 0) {
+        var barGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+        barGrad.addColorStop(0, secCol);
+        barGrad.addColorStop(1, mainCol);
+        ctx.fillStyle = barGrad;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(barX, barY, Math.max(4, barW * ratio), barH, 2);
+        else ctx.rect(barX, barY, barW * ratio, barH);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  };
+})();
+</script>
+<!-- === МОДУЛЬ: ОРБИТАЛЬНЫЙ ПЛАЗМЕННЫЙ ЛУЧ v3 (СО ЗВУКАМИ) === -->
+<script>
+(function(){
+  'use strict';
+
+  var beams = [];
+  var spawnCooldown = 400;
+  var dodgedSet = new WeakSet();
+  var shakeTime = 0;
+  var shakePower = 0;
+  var laserAudioCtx = null;
+
+  function getLaserAudio() {
+    if (!laserAudioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) laserAudioCtx = new AC();
+    }
+    if (laserAudioCtx && laserAudioCtx.state === 'suspended') {
+      laserAudioCtx.resume().catch(function(){});
+    }
+    return laserAudioCtx;
+  }
+
+  function isSfxAllowed() {
+    try {
+      if (typeof save !== 'undefined' && save.settings && save.settings.sfx === false) return false;
+    } catch(e) {}
+    return true;
+  }
+
+  function sfxLaserCharge() {
+    if (!isSfxAllowed()) return;
+    try {
+      var ctx = getLaserAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 1.85);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.06, now + 1.4);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.9);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.92);
+    } catch(e) {}
+  }
+
+  function sfxLaserLock(pitch) {
+    if (!isSfxAllowed()) return;
+    try {
+      var ctx = getLaserAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 1.25, now + 0.07);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } catch(e) {}
+  }
+
+  function sfxLaserBlast() {
+    if (!isSfxAllowed()) return;
+    try {
+      var ctx = getLaserAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+
+      var osc1 = ctx.createOscillator();
+      var gain1 = ctx.createGain();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(1400, now);
+      osc1.frequency.exponentialRampToValueAtTime(85, now + 0.42);
+      gain1.gain.setValueAtTime(0.16, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.46);
+
+      var osc2 = ctx.createOscillator();
+      var gain2 = ctx.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(150, now);
+      osc2.frequency.exponentialRampToValueAtTime(36, now + 0.5);
+      gain2.gain.setValueAtTime(0.24, now);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+      osc2.start(now);
+      osc2.stop(now + 0.54);
+    } catch(e) {}
+  }
+
+  function sfxLaserDodge() {
+    if (!isSfxAllowed()) return;
+    try {
+      var ctx = getLaserAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.setValueAtTime(990, now + 0.07);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    } catch(e) {}
+  }
+  function spawnLaserStrike() {
+    if (typeof canvas === 'undefined') return;
+    var roadLeft = canvas.width * 0.14;
+    var roadRight = canvas.width * 0.86;
+    var roadW = roadRight - roadLeft;
+    var laneCount = 4;
+    var laneW = roadW / laneCount;
+    var laneIdx = Math.floor(Math.random() * laneCount);
+    var bx = roadLeft + laneW * laneIdx + laneW * 0.5;
+
+    beams.push({
+      x: bx,
+      w: Math.min(48, laneW * 0.68),
+      warnTime: 120,
+      maxWarn: 120,
+      fireTime: 36,
+      maxFire: 36,
+      hitDone: false,
+      scanOffset: 0
+    });
+
+    sfxLaserCharge();
+    sfxLaserLock(740);
+  }
+
+  var _origUpdate = window.update;
+  window.update = function() {
+    if (typeof _origUpdate === 'function') _origUpdate.apply(this, arguments);
+
+    if (shakeTime > 0) shakeTime--;
+
+    if (typeof gameState === 'undefined' || gameState !== 'playing' || typeof player === 'undefined' || !player) {
+      beams = [];
+      spawnCooldown = 360;
+      shakeTime = 0;
+      return;
+    }
+
+    if ((typeof boss !== 'undefined' && boss) || (typeof duelActive !== 'undefined' && duelActive)) {
+      return;
+    }
+
+    spawnCooldown--;
+    if (spawnCooldown <= 0) {
+      spawnLaserStrike();
+      spawnCooldown = 500 + Math.floor(Math.random() * 240);
+    }
+
+    for (var i = beams.length - 1; i >= 0; i--) {
+      var b = beams[i];
+
+      if (b.warnTime > 0) {
+        b.warnTime--;
+        b.scanOffset = (b.scanOffset + 7) % 40;
+
+        if (b.warnTime === 60) sfxLaserLock(920);
+        if (b.warnTime === 30) sfxLaserLock(1120);
+        if (b.warnTime === 12) sfxLaserLock(1360);
+
+        if (b.warnTime === 0) {
+          shakeTime = 16;
+          shakePower = 6;
+          sfxLaserBlast();
+          try {
+            for (var k = 0; k < 4; k++) {
+              spawnParticles(b.x + (Math.random() - 0.5) * b.w, player.y - 120 + k * 45, k % 2 === 0 ? '#00ffff' : '#ff007f', 7);
+            }
+          } catch(e) {}
+        }
+      } else if (b.fireTime > 0) {
+        b.fireTime--;
+
+        var pw = player.w || 38;
+        var dx = Math.abs(player.x - b.x);
+        var hitZone = (b.w + pw) * 0.42;
+
+        var isProtected = (player.jump && player.jump > 0) ||
+                          (player.shield && player.shield > 0) ||
+                          (typeof activeGhost !== 'undefined' && activeGhost) ||
+                          (typeof godMode !== 'undefined' && godMode);
+
+        if (!b.hitDone && dx < hitZone) {
+          b.hitDone = true;
+          if (!isProtected) {
+            player.hp = Math.max(0, player.hp - 1);
+            shakeTime = 20;
+            shakePower = 9;
+            try { spawnParticles(player.x, player.y, '#ff2244', 24); } catch(e) {}
+            try { showToast('⚡ Попадание орбитального луча! -1 HP'); } catch(e) {}
+          } else {
+            try { spawnParticles(player.x, player.y, '#00ffff', 16); } catch(e) {}
+          }
+        } else if (!b.hitDone && !dodgedSet.has(b) && dx >= hitZone && dx <= hitZone + 58) {
+          dodgedSet.add(b);
+          if (typeof runCoins !== 'undefined') runCoins += 25;
+          if (typeof score !== 'undefined') score += 150;
+          sfxLaserDodge();
+          try { spawnParticles(player.x, player.y - 25, '#00ffff', 12); } catch(e) {}
+          try { showToast('⚡ УКЛОНЕНИЕ ОТ ЛУЧА! +25 🪙'); } catch(e) {}
+        }
+      } else {
+        beams.splice(i, 1);
+      }
+    }
+  };
+
+  var _origDraw = window.draw;
+  window.draw = function() {
+    var didShake = false;
+    if (shakeTime > 0 && typeof ctx !== 'undefined') {
+      didShake = true;
+      ctx.save();
+      var sx = (Math.random() - 0.5) * shakePower * (shakeTime / 16);
+      var sy = (Math.random() - 0.5) * shakePower * (shakeTime / 16);
+      ctx.translate(sx, sy);
+    }
+
+    if (typeof _origDraw === 'function') _origDraw.apply(this, arguments);
+
+    if (typeof gameState !== 'undefined' && gameState === 'playing' && typeof ctx !== 'undefined' && typeof canvas !== 'undefined' && beams.length > 0) {
+      ctx.save();
+
+      for (var i = 0; i < beams.length; i++) {
+        var b = beams[i];
+
+        if (b.warnTime > 0) {
+          var p = 1 - (b.warnTime / b.maxWarn);
+          var halfW = b.w * 0.5;
+          var pinchW = halfW * (1.35 - p * 0.35);
+          var pulse = 0.65 + Math.sin(b.warnTime * 0.5) * 0.35;
+
+          var zoneGrad = ctx.createLinearGradient(b.x - halfW, 0, b.x + halfW, 0);
+          zoneGrad.addColorStop(0, 'rgba(255, 0, 70, 0.02)');
+          zoneGrad.addColorStop(0.5, 'rgba(255, 0, 90, ' + (0.14 + p * 0.18) + ')');
+          zoneGrad.addColorStop(1, 'rgba(255, 0, 70, 0.02)');
+          ctx.fillStyle = zoneGrad;
+          ctx.fillRect(b.x - halfW, 0, b.w, canvas.height);
+
+          ctx.strokeStyle = 'rgba(255, 60, 110, ' + (0.28 + p * 0.3) + ')';
+          ctx.lineWidth = 1.5;
+          for (var sy = b.scanOffset; sy < canvas.height; sy += 40) {
+            ctx.beginPath();
+            ctx.moveTo(b.x - halfW + 4, sy);
+            ctx.lineTo(b.x, sy + 10);
+            ctx.lineTo(b.x + halfW - 4, sy);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = 'rgba(255, 30, 80, ' + pulse + ')';
+          ctx.shadowColor = '#ff0055';
+          ctx.shadowBlur = 8;
+          ctx.lineWidth = 1.5 + p * 1.5;
+          ctx.beginPath();
+          ctx.moveTo(b.x - pinchW, 0);
+          ctx.lineTo(b.x - pinchW, canvas.height);
+          ctx.moveTo(b.x + pinchW, 0);
+          ctx.lineTo(b.x + pinchW, canvas.height);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          var ringY = 205;
+          var rOuter = 20 - p * 4;
+
+          ctx.save();
+          ctx.translate(b.x, ringY);
+
+          ctx.fillStyle = 'rgba(15, 5, 20, 0.82)';
+          ctx.beginPath();
+          ctx.arc(0, 0, rOuter, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.rotate(p * Math.PI * 4);
+          ctx.strokeStyle = '#ff2266';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 5]);
+          ctx.beginPath();
+          ctx.arc(0, 0, rOuter, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.strokeStyle = p > 0.75 ? '#ffee00' : '#00ffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, rOuter - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 2.5 + p * 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+
+        } else if (b.fireTime > 0) {
+          var f = b.fireTime / b.maxFire;
+          var flash = f > 0.82 ? 1.35 : 1.0;
+          var curW = b.w * (0.45 + f * 0.75) * flash;
+
+          var haloGrad = ctx.createLinearGradient(b.x - curW * 1.4, 0, b.x + curW * 1.4, 0);
+          haloGrad.addColorStop(0, 'rgba(255, 0, 100, 0)');
+          haloGrad.addColorStop(0.25, 'rgba(255, 0, 110, ' + (0.45 * f) + ')');
+          haloGrad.addColorStop(0.5, 'rgba(0, 240, 255, ' + (0.85 * f) + ')');
+          haloGrad.addColorStop(0.75, 'rgba(255, 0, 110, ' + (0.45 * f) + ')');
+          haloGrad.addColorStop(1, 'rgba(255, 0, 100, 0)');
+
+          ctx.fillStyle = haloGrad;
+          ctx.fillRect(b.x - curW * 1.4, 0, curW * 2.8, canvas.height);
+
+          var coreGrad = ctx.createLinearGradient(b.x - curW * 0.5, 0, b.x + curW * 0.5, 0);
+          coreGrad.addColorStop(0, 'rgba(0, 240, 255, 0)');
+          coreGrad.addColorStop(0.3, 'rgba(120, 250, 255, ' + (0.9 * f) + ')');
+          coreGrad.addColorStop(0.5, 'rgba(255, 255, 255, ' + f + ')');
+          coreGrad.addColorStop(0.7, 'rgba(120, 250, 255, ' + (0.9 * f) + ')');
+          coreGrad.addColorStop(1, 'rgba(0, 240, 255, 0)');
+
+          ctx.fillStyle = coreGrad;
+          ctx.fillRect(b.x - curW * 0.5, 0, curW, canvas.height);
+
+          if (f > 0.25) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.9 * f) + ')';
+            ctx.shadowColor = '#00ffff';
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(b.x, 0);
+            for (var ly = 25; ly < canvas.height; ly += 28) {
+              var zig = (Math.random() - 0.5) * curW * 0.85;
+              ctx.lineTo(b.x + zig, ly);
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
+
+          var hitY = player.y;
+          var ringR = (1 - f) * curW * 2.2 + 12;
+          ctx.strokeStyle = 'rgba(0, 255, 255, ' + (0.8 * f) + ')';
+          ctx.lineWidth = 3 * f;
+          ctx.beginPath();
+          ctx.ellipse(b.x, hitY, ringR, ringR * 0.35, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    if (didShake) {
+      ctx.restore();
+    }
+  };
+})();
+</script>
+<!-- === МОДУЛЬ: БЛОКИРОВКА ПРИЗРАКА В РЕЖИМЕ ГЕРОЯ === -->
+<script>
+(function(){
+  'use strict';
+
+  var savedPassForHero = false;
+
+  // Перехват startGame: если запущен Режим Героя (уровни > 90), не тратим купленный пропуск призрака
+  var _origStartGame = window.startGame;
+  window.startGame = function(lvl, endless) {
+    var isHeroLvl = !endless && Number(lvl) > 90;
+    if (isHeroLvl && typeof save !== 'undefined' && save.ghostPass) {
+      savedPassForHero = true;
+      save.ghostPass = false; // временно прячем, чтобы startGame его не сжёг
+    } else {
+      savedPassForHero = false;
+    }
+
+    if (typeof _origStartGame === 'function') {
+      _origStartGame.apply(this, arguments);
+    }
+
+    if (isHeroLvl) {
+      if (typeof activeGhost !== 'undefined') activeGhost = false;
+      if (savedPassForHero && typeof save !== 'undefined') {
+        save.ghostPass = true; // возвращаем пропуск для обычных уровней
+        try { if (typeof persist === 'function') persist(); } catch(e) {}
+      }
+      try { showToast('👻 В Режиме Героя призрак отключён!'); } catch(e) {}
+    }
+  };
+
+  // Защита в update: принудительно держим activeGhost = false в Режиме Героя и пишем статус в HUD
+  var _origUpdate = window.update;
+  window.update = function() {
+    if (typeof gameState !== 'undefined' && gameState === 'playing') {
+      var inHero = (typeof heroActive !== 'undefined' && heroActive) ||
+                   (typeof currentLvl !== 'undefined' && typeof isEndless !== 'undefined' && !isEndless && currentLvl > 90);
+
+      if (inHero) {
+        if (typeof activeGhost !== 'undefined' && activeGhost) {
+          activeGhost = false;
+        }
+        // Добавляем красную плашку в левый HUD, как на боссе
+        var hudLeft = document.querySelector('#hud .hud-box');
+        if (hudLeft && !document.getElementById('heroGhostWarn')) {
+          var warn = document.createElement('div');
+          warn.id = 'heroGhostWarn';
+          warn.style.cssText = 'color:#ff4455;font-size:11px;margin-top:4px;line-height:1.2;text-shadow:0 0 6px #ff0022;';
+          warn.innerHTML = '👻 ПРИЗРАК<br>ОТКЛЮЧЁН<br>(РЕЖИМ ГЕРОЯ!)';
+          hudLeft.appendChild(warn);
+        }
+      } else {
+        var oldWarn = document.getElementById('heroGhostWarn');
+        if (oldWarn) oldWarn.remove();
+      }
+    }
+
+    if (typeof _origUpdate === 'function') {
+      _origUpdate.apply(this, arguments);
+    }
+  };
+})();
+</script>
+<!-- === МОДУЛЬ: ПРОГРЕССИВНАЯ ЦЕНА РЕЖИМА ПРИЗРАКА (+1000 ЗА ПОКУПКУ) === -->
+<script>
+(function(){
+  'use strict';
+
+  var BASE_PRICE = 2000;
+  var STEP_PRICE = 1000;
+
+  function getGhostPrice() {
+    var count = (typeof save !== 'undefined' && Number(save.ghostPurchases)) ? Number(save.ghostPurchases) : 0;
+    return BASE_PRICE + count * STEP_PRICE;
+  }
+
+  function findGhostButton() {
+    var buttons = document.querySelectorAll('button');
+    for (var i = 0; i < buttons.length; i++) {
+      var btn = buttons[i];
+      var card = btn.closest('.card') || btn.parentElement;
+      if (card && card.textContent && card.textContent.indexOf('Режим призрака') !== -1) {
+        return btn;
+      }
+    }
+    return null;
+  }
+
+  function refreshGhostShopUI() {
+    var btn = findGhostButton();
+    if (!btn) return;
+
+    var price = getGhostPrice();
+    var hasPass = (typeof save !== 'undefined' && save.ghostPass);
+    var coins = (typeof save !== 'undefined' && typeof save.coins === 'number') ? save.coins : 0;
+
+    if (hasPass) {
+      btn.textContent = 'КУПЛЕНО';
+      btn.disabled = true;
+    } else {
+      btn.innerHTML = '🪙 ' + price;
+      btn.disabled = coins < price;
+    }
+  }
+
+  function bindGhostButton() {
+    var btn = findGhostButton();
+    if (!btn || btn.dataset.ghostScaledBound === '1') return;
+    btn.dataset.ghostScaledBound = '1';
+
+    // Перехватываем клик в фазе захвата (capture), чтобы управлять ценой до старого обработчика
+    btn.addEventListener('click', function(ev) {
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+
+      if (typeof save === 'undefined') return;
+      if (save.ghostPass) {
+        try { showToast('👻 Режим призрака уже куплен на следующий уровень!'); } catch(e) {}
+        return;
+      }
+
+      var price = getGhostPrice();
+      if (save.coins < price) {
+        try { showToast('Не хватает монет! Нужно: ' + price + ' 🪙'); } catch(e) {}
+        return;
+      }
+
+      save.coins -= price;
+      save.ghostPass = true;
+      save.ghostPurchases = (Number(save.ghostPurchases) || 0) + 1;
+
+      try { if (typeof persist === 'function') persist(); } catch(e) {}
+      try { if (typeof updateUI === 'function') updateUI(); } catch(e) {}
+      try { if (typeof renderShop === 'function') renderShop(); } catch(e) {}
+      try { playTone(780, 0.12, 'triangle', 0.1); } catch(e) {}
+
+      var nextPrice = getGhostPrice();
+      try { showToast('👻 Призрак куплен! Следующая цена: ' + nextPrice + ' 🪙'); } catch(e) {}
+      refreshGhostShopUI();
+    }, true);
+  }
+
+  // Автообновление кнопки при перерисовке магазина или смене экранов
+  setInterval(function() {
+    bindGhostButton();
+    refreshGhostShopUI();
+  }, 250);
+})();
+</script>
+<!-- ===== МОДУЛЬ: СТАТИСТИКА ПОБЕД И ПОРАЖЕНИЙ (ОБЩАЯ + ПО УРОВНЯМ) ===== -->
+<script>
+(function() {
+  function ensureWinLoss(s) {
+    if (!s || typeof s !== 'object') return { wins: 0, losses: 0, levels: {} };
+    if (typeof s.totalWins !== 'number') s.totalWins = 0;
+    if (typeof s.totalLosses !== 'number') s.totalLosses = 0;
+    if (!s.levelStats || typeof s.levelStats !== 'object') s.levelStats = {};
+    return s;
+  }
+
+  function calcWinRate(w, l) {
+    const total = (w || 0) + (l || 0);
+    return total > 0 ? Math.round((w / total) * 100) : 0;
+  }
+
+  function formatLevelSummary(levelStats) {
+    if (!levelStats || typeof levelStats !== 'object') return 'Пока нет сыгранных уровней';
+    const keys = Object.keys(levelStats).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b);
+    if (!keys.length) return 'Пока нет сыгранных уровней';
+    return keys.map(lvl => {
+      const st = levelStats[lvl] || { w: 0, l: 0 };
+      return `Ур.${lvl}: 🏆${st.w || 0} / 💀${st.l || 0}`;
+    }).join(' • ');
+  }
+
+  function recordMatchResult(isWin) {
+    if (typeof save !== 'object' || !save) return;
+    ensureWinLoss(save);
+
+    if (isWin) save.totalWins++;
+    else save.totalLosses++;
+
+    const inDuel = (typeof duelActive !== 'undefined' && duelActive) ||
+                   ((document.getElementById('endTitle')?.textContent || '').includes('ДУЭЛ') ||
+                    (document.getElementById('endTitle')?.textContent || '').includes('СОПЕРНИК'));
+    const inEndless = (typeof isEndless !== 'undefined' && isEndless);
+    const lvl = (typeof currentLvl === 'number' && currentLvl > 0) ? currentLvl : 0;
+
+    if (!inDuel && !inEndless && lvl > 0) {
+      if (!save.levelStats[lvl]) save.levelStats[lvl] = { w: 0, l: 0 };
+      if (isWin) save.levelStats[lvl].w++;
+      else save.levelStats[lvl].l++;
+    }
+
+    if (typeof persist === 'function') persist();
+    if (typeof syncAccount === 'function') syncAccount();
+    renderMyProfileStats();
+  }
+
+  // 1. Авто-отслеживание конца заезда по появлению экрана endScreen
+  let lastEndState = true;
+  const endScreenEl = document.getElementById('endScreen');
+  if (endScreenEl) {
+    const obs = new MutationObserver(() => {
+      const isHidden = endScreenEl.classList.contains('hidden');
+      if (lastEndState && !isHidden) {
+        const titleTxt = (document.getElementById('endTitle')?.textContent || '').toUpperCase();
+        const isWin = titleTxt.includes('ПОБЕДА') || titleTxt.includes('ФИНИШ') || titleTxt.includes('ПРОЙДЕН') || titleTxt.includes('РЕКОРД');
+        recordMatchResult(isWin);
+      }
+      lastEndState = isHidden;
+    });
+    obs.observe(endScreenEl, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  // 2. Блок статистики в личном ПРОФИЛЕ игрока
+  function renderMyProfileStats() {
+    if (typeof save !== 'object' || !save) return;
+    ensureWinLoss(save);
+    const profMenu = document.getElementById('profileMenu');
+    if (!profMenu) return;
+
+    let box = document.getElementById('myWinLossBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'myWinLossBox';
+      box.style.cssText = 'width:100%;max-width:340px;margin:8px 0;padding:10px;border-radius:12px;background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.35);text-align:center;font-size:13px;';
+      const backBtn = Array.from(profMenu.querySelectorAll('button')).find(b => b.textContent.includes('ГЛАВНОЕ МЕНЮ'));
+      if (backBtn) profMenu.insertBefore(box, backBtn);
+      else profMenu.appendChild(box);
+    }
+
+    const w = save.totalWins || 0;
+    const l = save.totalLosses || 0;
+    const wr = calcWinRate(w, l);
+
+    box.innerHTML = `
+      <div style="font-weight:bold;color:#00f0ff;margin-bottom:6px;">📊 БОЕВАЯ СТАТИСТИКА</div>
+      <div style="display:flex;justify-content:space-around;margin-bottom:8px;">
+        <span>🏆 Побед: <b style="color:#00ff88;">${w}</b></span>
+        <span>💀 Поражений: <b style="color:#ff4d6d;">${l}</b></span>
+        <span>📈 Винрейт: <b style="color:#ffd166;">${wr}%</b></span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;justify-content:center;margin-top:6px;">
+        <span style="font-size:12px;color:#9be7ff;">Уровень:</span>
+        <input type="number" id="myLvlStatInput" min="1" max="120" value="${save.unlockedLevel || 1}" style="width:65px;padding:4px;border-radius:6px;border:1px solid #00f0ff;background:#091326;color:#fff;text-align:center;">
+        <span id="myLvlStatResult" style="font-size:12px;color:#fff;"></span>
+      </div>
+    `;
+
+    const inp = document.getElementById('myLvlStatInput');
+    const out = document.getElementById('myLvlStatResult');
+    const updateLvlView = () => {
+      const n = parseInt(inp.value, 10) || 1;
+      const st = (save.levelStats && save.levelStats[n]) || { w: 0, l: 0 };
+      out.innerHTML = `🏆 <b style="color:#00ff88;">${st.w || 0}</b> • 💀 <b style="color:#ff4d6d;">${st.l || 0}</b>`;
+    };
+    inp.oninput = updateLvlView;
+    updateLvlView();
+  }
+
+  // 3. Добавляем статистику в ПОИСК ПРОФИЛЯ в главном меню (inspectBody)
+  const inspectBodyEl = document.getElementById('inspectBody');
+  if (inspectBodyEl) {
+    const inspectObs = new MutationObserver(() => {
+      if (inspectBodyEl.querySelector('.wl-inspect-block')) return;
+      const nickEl = inspectBodyEl.querySelector('.profile-nick');
+      if (!nickEl) return;
+      const rawNick = nickEl.childNodes[0]?.textContent?.trim() || '';
+      if (!rawNick) return;
+
+      const findSnap = async () => {
+        let s = null;
+        if (typeof save !== 'undefined' && save?.profile?.nick?.toLowerCase() === rawNick.toLowerCase()) s = save;
+        if (!s && typeof loadAccounts === 'function') {
+          const accs = loadAccounts() || {};
+          for (const k in accs) {
+            if (k.toLowerCase() === rawNick.toLowerCase() && accs[k]?.snap) { s = accs[k].snap; break; }
+          }
+        }
+        if (!s && typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+          try {
+            const rem = await onlineGet('/accounts/' + encodeURIComponent(rawNick.toLowerCase()));
+            if (rem?.snap) s = rem.snap;
+          } catch(e) {}
+        }
+        s = ensureWinLoss(s || {});
+        const w = s.totalWins || 0;
+        const l = s.totalLosses || 0;
+        const wr = calcWinRate(w, l);
+
+        const div = document.createElement('div');
+        div.className = 'wl-inspect-block';
+        div.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,240,255,0.25);font-size:12.5px;width:100%;';
+        div.innerHTML = `
+          <div style="display:flex;justify-content:space-around;margin-bottom:6px;">
+            <span>🏆 Побед: <b style="color:#00ff88;">${w}</b></span>
+            <span>💀 Поражений: <b style="color:#ff4d6d;">${l}</b></span>
+            <span>📈 <b>${wr}%</b></span>
+          </div>
+          <details style="text-align:left;background:rgba(0,0,0,0.3);padding:6px 8px;border-radius:8px;cursor:pointer;">
+            <summary style="color:#00f0ff;font-size:12px;">📋 Статистика по уровням</summary>
+            <div style="margin-top:6px;font-size:11.5px;color:#cdeeff;max-height:110px;overflow-y:auto;line-height:1.5;">
+              ${formatLevelSummary(s.levelStats)}
+            </div>
+          </details>
+        `;
+        inspectBodyEl.appendChild(div);
+      };
+      findSnap();
+    });
+    inspectObs.observe(inspectBodyEl, { childList: true });
+  }
+
+  // 4. Добавляем статистику в АДМИН-ПАНЕЛЬ при поиске игрока (admPInfo)
+  const admInfoEl = document.getElementById('admPInfo');
+  if (admInfoEl) {
+    const admObs = new MutationObserver(() => {
+      if (admInfoEl.querySelector('.wl-admin-block')) return;
+      const nick = (document.getElementById('admPNick')?.value || '').trim();
+      if (!nick || !admInfoEl.textContent.includes('🪙')) return;
+
+      const fillAdminStats = async () => {
+        let s = null;
+        if (typeof save !== 'undefined' && save?.profile?.nick?.toLowerCase() === nick.toLowerCase()) s = save;
+        if (!s && typeof loadAccounts === 'function') {
+          const accs = loadAccounts() || {};
+          for (const k in accs) {
+            if (k.toLowerCase() === nick.toLowerCase() && accs[k]?.snap) { s = accs[k].snap; break; }
+          }
+        }
+        if (!s && typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+          try {
+            const rem = await onlineGet('/accounts/' + encodeURIComponent(nick.toLowerCase()));
+            if (rem?.snap) s = rem.snap;
+          } catch(e) {}
+        }
+        s = ensureWinLoss(s || {});
+        const w = s.totalWins || 0;
+        const l = s.totalLosses || 0;
+        const wr = calcWinRate(w, l);
+
+        const div = document.createElement('div');
+        div.className = 'wl-admin-block';
+        div.style.cssText = 'margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,240,255,0.35);font-size:12px;';
+        div.innerHTML = `
+          <div>🏆 Побед: <b style="color:#00ff88;">${w}</b> • 💀 Поражений: <b style="color:#ff4d6d;">${l}</b> • 📈 Винрейт: <b>${wr}%</b></div>
+          <div style="margin-top:4px;font-size:11px;color:#ffd166;max-height:80px;overflow-y:auto;">
+            <b>По уровням:</b> ${formatLevelSummary(s.levelStats)}
+          </div>
+        `;
+        admInfoEl.appendChild(div);
+      };
+      fillAdminStats();
+    });
+    admObs.observe(admInfoEl, { childList: true, characterData: true, subtree: true });
+  }
+
+  // Первичная отрисовка при загрузке
+  setTimeout(renderMyProfileStats, 800);
+})();
+</script>
+<!-- ===== МАСТЕР-ФИКС АДМИНКИ: ВАЛЮТА, СНЕЖИНКИ, КУБКИ И ТИТУЛЫ ===== -->
+<script>
+(function() {
+  const TR_IDS = ['tr_boss', 'tr_cops', 'tr_end', 'tr_camp', 'tr_evo', 'tr_rich', 'tr_frames', 'tr_dist'];
+  const getNick = () => (document.getElementById('admPNick') ? document.getElementById('admPNick').value : '').replace(/\s+/g, ' ').trim();
+
+  function notify(msg) {
+    if (typeof showToast === 'function') showToast(msg);
+    else alert(msg);
+  }
+
+  // Надёжная функция обновления любого игрока (себя, локальной базы и облака)
+  async function masterUpdatePlayer(rawNick, mutatorFn, defaultMsg) {
+    const nick = String(rawNick || '').replace(/\s+/g, ' ').trim();
+    if (!nick) { notify('❌ Сначала введи ник игрока в поле «Ник игрока»!'); return null; }
+
+    if (typeof window.updatePlayerData === 'function') {
+      return await window.updatePlayerData(nick, mutatorFn, defaultMsg);
+    }
+
+    const key = nick.toLowerCase();
+    const isMe = (typeof save === 'object' && save && save.profile && (save.profile.nick || '').toLowerCase() === key);
+    const accs = (typeof loadAccounts === 'function') ? (loadAccounts() || {}) : {};
+    let acc = accs[key];
+
+    if (!acc && typeof onlineReady === 'function' && onlineReady() && typeof onlinePullAccount === 'function') {
+      const cloud = await onlinePullAccount(key);
+      if (cloud && cloud.nick) {
+        acc = { nick: cloud.nick, passHash: cloud.passHash || '', snap: cloud.snap || getDefaultSave(), updatedAt: Date.now() };
+        accs[key] = acc;
+      }
+    }
+    if (!acc && !isMe) { notify('❌ Игрок «' + nick + '» не найден'); return null; }
+
+    const target = isMe ? save : (acc.snap || getDefaultSave());
+    const customMsg = await mutatorFn(target, acc ? acc.nick : nick);
+    if (customMsg === false) return null;
+
+    if (isMe && typeof persist === 'function') persist();
+    if (acc) {
+      acc.snap = JSON.parse(JSON.stringify(target));
+      if (typeof storeAccounts === 'function') storeAccounts(accs);
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+        try { await onlinePut('/accounts/' + encodeURIComponent(key), acc); } catch(e) {}
+      }
+    }
+    notify('✅ ' + (customMsg || defaultMsg) + ' (' + (acc ? acc.nick : nick) + ')');
+    if (typeof window.admFindKey === 'function') try { await window.admFindKey(true); } catch(e) {}
+    return target;
+  }
+
+  // Перехватываем клики в фазе capture, чтобы старые сломанные обработчики не мешали
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const id = btn.id || '';
+    const txt = (btn.textContent || '').trim();
+
+    // 1. МОНЕТЫ
+    if (id === 'admPCoinsBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const v = parseInt(document.getElementById('admPCoins')?.value, 10) || 0;
+      if (!v) return notify('❌ Введи число монет');
+      masterUpdatePlayer(getNick(), s => {
+        s.coins = Math.max(0, (Number(s.coins) || 0) + v);
+      }, (v > 0 ? '💰 Выдано ' : '💰 Снято ') + Math.abs(v) + ' монет');
+      return;
+    }
+
+    // 2. РУБИНЫ
+    if (id === 'admPRubiesBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const v = parseInt(document.getElementById('admPRubies')?.value, 10) || 0;
+      if (!v) return notify('❌ Введи число рубинов');
+      masterUpdatePlayer(getNick(), s => {
+        s.rubies = Math.max(0, (Number(s.rubies) || 0) + v);
+      }, (v > 0 ? '💎 Выдано ' : '💎 Снято ') + Math.abs(v) + ' рубинов');
+      return;
+    }
+
+    // 3. ОПЫТ (XP)
+    if (id === 'admPXpBtn') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const v = parseInt(document.getElementById('admPXp')?.value, 10) || 0;
+      if (!v) return notify('❌ Введи число XP');
+      masterUpdatePlayer(getNick(), s => {
+        if (typeof admAddXpTo === 'function') admAddXpTo(s, v);
+        else s.xp = Math.max(0, (Number(s.xp) || 0) + v);
+      }, (v > 0 ? '⭐ Выдано ' : '⭐ Снято ') + Math.abs(v) + ' XP');
+      return;
+    }
+
+    // 4. СНЕЖИНКИ (кнопка рядом с полем снежинок или по тексту ❄️ ±)
+    if (id === 'admPFlakesBtn' || id === 'admPSnowBtn' || (txt.includes('❄') && txt.includes('±'))) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const inp = btn.parentElement?.querySelector('input[type="number"]');
+      const v = parseInt(inp?.value, 10) || 0;
+      if (!v) return notify('❌ Введи число снежинок');
+      masterUpdatePlayer(getNick(), s => {
+        if (!s.winterEvent || typeof s.winterEvent !== 'object') s.winterEvent = { flakes: 0, claimed: [] };
+        s.winterEvent.flakes = Math.max(0, (Number(s.winterEvent.flakes) || 0) + v);
+        s.flakes = s.winterEvent.flakes;
+      }, (v > 0 ? '❄️ Выдано ' : '❄️ Снято ') + Math.abs(v) + ' снежинок');
+      return;
+    }
+
+    // 5. КУБКИ — ПОСМОТРЕТЬ
+    if (id === 'admInspectTrophyBtn' || txt.includes('ПОСМОТРЕТЬ КУБКИ ИГРОКА')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const nick = getNick();
+      if (!nick) return notify('❌ Введи ник игрока выше!');
+      let box = document.getElementById('admTrophyInspectBox');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'admTrophyInspectBox';
+        box.style.cssText = 'font-size:12px;color:#ffd166;text-align:center;margin:6px 0;padding:6px;border:1px solid rgba(255,215,0,0.3);border-radius:8px;';
+        btn.insertAdjacentElement('afterend', box);
+      }
+      box.textContent = '🔄 Загружаю кубки...';
+      masterUpdatePlayer(nick, (s, realNick) => {
+        const unl = Array.isArray(s.unlockedTrophies) ? s.unlockedTrophies : [];
+        box.innerHTML = '🏆 Кубки <b>' + realNick + '</b>: <b>' + unl.length + '/8</b>' + (unl.length ? '<br>' + unl.join(', ') : '');
+        return '🏆 Кубки загружены';
+      }, '');
+      return;
+    }
+
+    // 6. КУБКИ — ВЫДАТЬ / ЗАБРАТЬ
+    if (id === 'admGivePlayerTrophyBtn' || id === 'admRevokePlayerTrophyBtn' ||
+        ((txt === '🏆 ВЫДАТЬ' || txt === '❌ ЗАБРАТЬ') && btn.closest('div')?.parentElement?.querySelector('select'))) {
+      const card = btn.closest('div')?.parentElement;
+      const sel = document.getElementById('admTrophySelect') || card?.querySelector('select');
+      if (!sel) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const trId = sel.value;
+      const isGive = (id === 'admGivePlayerTrophyBtn' || txt.includes('ВЫДАТЬ'));
+
+      masterUpdatePlayer(getNick(), s => {
+        if (!Array.isArray(s.unlockedTrophies)) s.unlockedTrophies = [];
+        if (!Array.isArray(s.pinnedTrophies)) s.pinnedTrophies = [];
+        if (!Array.isArray(s.revokedTrophies)) s.revokedTrophies = [];
+
+        if (isGive) {
+          if (trId === 'ALL') {
+            s.revokedTrophies = [];
+            TR_IDS.forEach(x => { if (!s.unlockedTrophies.includes(x)) s.unlockedTrophies.push(x); });
+          } else {
+            s.revokedTrophies = s.revokedTrophies.filter(x => x !== trId);
+            if (!s.unlockedTrophies.includes(trId)) s.unlockedTrophies.push(trId);
+            if (s.pinnedTrophies.length < 3 && !s.pinnedTrophies.includes(trId)) s.pinnedTrophies.push(trId);
+          }
+          return '🏆 Кубок выдан игроку';
+        } else {
+          if (trId === 'ALL') {
+            s.unlockedTrophies = [];
+            s.pinnedTrophies = [];
+            s.revokedTrophies = [...TR_IDS];
+          } else {
+            s.unlockedTrophies = s.unlockedTrophies.filter(x => x !== trId);
+            s.pinnedTrophies = s.pinnedTrophies.filter(x => x !== trId);
+            if (!s.revokedTrophies.includes(trId)) s.revokedTrophies.push(trId);
+          }
+          return '🗑 Кубок забран у игрока';
+        }
+      }, '');
+      return;
+    }
+
+    // 7. ТИТУЛЫ — ВЫДАТЬ / СНЯТЬ (работает для любого блока титулов в админке)
+    if (id === 'admGiveTitleNickBtn' || id === 'admTakeTitleNickBtn' ||
+        txt.includes('ВЫДАТЬ ТИТУЛ') || txt.includes('СНЯТЬ ТИТУЛ')) {
+      const card = btn.closest('div')?.parentElement;
+      const sel = card?.querySelector('select') || document.getElementById('admQuickTitleSel');
+      if (!sel) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const tId = sel.value;
+      const tName = sel.options[sel.selectedIndex]?.text || tId;
+      const isGive = (id === 'admGiveTitleNickBtn' || txt.includes('ВЫДАТЬ'));
+
+      let customList = [];
+      try { customList = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || '[]'); } catch(err) {}
+      const customObj = customList.find(x => x.id === tId);
+
+      masterUpdatePlayer(getNick(), s => {
+        if (!Array.isArray(s.unlockedTitles)) s.unlockedTitles = [];
+        if (isGive) {
+          if (!s.unlockedTitles.includes(tId)) s.unlockedTitles.push(tId);
+          s.titleId = tId;
+          if (customObj) s.grantedCustomTitle = customObj;
+          return '🏷 Выдан титул «' + tName + '»';
+        } else {
+          s.unlockedTitles = s.unlockedTitles.filter(x => x !== tId);
+          if (s.titleId === tId) s.titleId = 'rookie';
+          if (s.grantedCustomTitle && s.grantedCustomTitle.id === tId) delete s.grantedCustomTitle;
+          return '🗑 Титул «' + tName + '» снят';
+        }
+      }, '');
+      return;
+    }
+  }, true);
+})();
+</script>
+<!-- ===== ПАТЧ: ЧЕСТНЫЙ УРОВЕНЬ ДО 120 + АНТИ-ЛАГ ОПТИМИЗАЦИЯ ===== -->
+<script>
+(function() {
+  // 1. Вычисляем реальный максимальный уровень игрока (учитывая Режим Героя 91-120)
+  function getRealMaxLevel(s) {
+    if (!s || typeof s !== 'object') return 1;
+    let maxLvl = Number(s.unlockedLevel) || 1;
+
+    // Проверяем пройденные уровни в s.levelStats
+    if (s.levelStats && typeof s.levelStats === 'object') {
+      for (const k in s.levelStats) {
+        const n = parseInt(k, 10);
+        if (!isNaN(n) && s.levelStats[k] && (s.levelStats[k].w || 0) > 0) {
+          if (n + 1 > maxLvl) maxLvl = Math.min(120, n + 1);
+          if (n > maxLvl) maxLvl = Math.min(120, n);
+        }
+      }
+    }
+
+    // Проверяем звёзды за уровни (s.stars / s.levelStars)
+    const starMaps = [s.stars, s.levelStars, s.heroStars];
+    for (const map of starMaps) {
+      if (map && typeof map === 'object') {
+        for (const k in map) {
+          const n = parseInt(k, 10);
+          if (!isNaN(n) && Number(map[k]) > 0) {
+            if (n + 1 > maxLvl) maxLvl = Math.min(120, n + 1);
+            if (n > maxLvl) maxLvl = Math.min(120, n);
+          }
+        }
+      }
+    }
+
+    // Проверяем текущий/последний запущенный уровень, если он выше 90
+    if (typeof currentLvl === 'number' && currentLvl > maxLvl && currentLvl <= 120) {
+      maxLvl = currentLvl;
+    }
+
+    return Math.min(120, Math.max(1, maxLvl));
+  }
+
+  function syncMyRealLevel() {
+    if (typeof save !== 'object' || !save) return;
+    const real = getRealMaxLevel(save);
+    if (real > (Number(save.unlockedLevel) || 1)) {
+      save.unlockedLevel = real;
+      if (typeof persist === 'function') persist();
+      if (typeof syncAccount === 'function') syncAccount();
+    }
+  }
+
+  // 2. Быстрое обновление текста уровней ТОЛЬКО в меню (не трогаем HUD во время гонки!)
+  function refreshMenusLevelText() {
+    syncMyRealLevel();
+    const myLvl = (typeof save === 'object' && save) ? getRealMaxLevel(save) : 1;
+
+    const targets = [
+      document.getElementById('profileMenu'),
+      document.getElementById('adminPanel'),
+      document.getElementById('playerInspectModal'),
+      document.getElementById('mainMenu')
+    ];
+
+    targets.forEach(container => {
+      if (!container || container.classList.contains('hidden')) return;
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        let txt = node.nodeValue;
+        if (!txt) continue;
+        let changed = false;
+
+        if (txt.includes('/90')) {
+          txt = txt.replace(/\/90\b/g, '/120');
+          changed = true;
+        }
+        // Если это наш профиль или наша карточка, и там застряло 90/120 при реальном уровне > 90
+        if (myLvl > 90 && txt.includes('90/120') && container.id !== 'adminPanel') {
+          txt = txt.replace(/\b90\/120\b/g, myLvl + '/120');
+          changed = true;
+        }
+        if (changed) node.nodeValue = txt;
+      }
+    });
+
+    // Обновляем поле уровня в статистике профиля, если оно есть
+    const lvlInp = document.getElementById('myLvlStatInput');
+    if (lvlInp && Number(lvlInp.value) === 90 && myLvl > 90) {
+      lvlInp.value = myLvl;
+      lvlInp.dispatchEvent(new Event('input'));
+    }
+  }
+
+  // Запускаем обновление только при кликах по кнопкам меню и при финише (0 нагрузки в гонке!)
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button')) {
+      setTimeout(refreshMenusLevelText, 120);
+      setTimeout(refreshMenusLevelText, 500);
+    }
+  });
+
+  // 3. АНТИ-ЛАГ ОПТИМИЗАЦИЯ В ГОНКЕ
+  // Ограничиваем лишние частицы и следы шин, чтобы FPS на телефоне не падал
+  setInterval(() => {
+    if (typeof gameState !== 'undefined' && gameState === 'playing') {
+      if (Array.isArray(particles) && particles.length > 90) {
+        particles.splice(0, particles.length - 90);
+      }
+      if (Array.isArray(tireMarks) && tireMarks.length > 60) {
+        tireMarks.splice(0, tireMarks.length - 60);
+      }
+      if (Array.isArray(speedLines) && speedLines.length > 20) {
+        speedLines.splice(0, speedLines.length - 20);
+      }
+      if (Array.isArray(lightRings) && lightRings.length > 8) {
+        lightRings.splice(0, lightRings.length - 8);
+      }
+    } else {
+      refreshMenusLevelText();
+    }
+  }, 1500);
+
+  // Применяем сразу при старте
+  setTimeout(refreshMenusLevelText, 400);
+})();
+</script>
 
 </body>
 </html>
