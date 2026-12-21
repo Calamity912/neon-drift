@@ -3489,7 +3489,7 @@ function draw() {
     speedLines.forEach(l => { ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(l.x, l.y + l.len); ctx.strokeStyle = l.color; const ga = ctx.globalAlpha; ctx.lineWidth = 9; ctx.globalAlpha = 0.12; ctx.stroke(); ctx.globalAlpha = ga; ctx.lineWidth = 3; ctx.stroke(); });
     ctx.restore();
   }
-if (canvas.width < 800) player.y = canvas.height * 0.68;
+if (canvas.width < 800) player.y = canvas.height * 0.45;
 
   const skinObj = SKINS.find(s => s.id === save.skin) || SKINS[0];
   const ghostAlpha = (activeGhost && !boss) ? 0.45 : 1.0;
