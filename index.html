@@ -25815,6 +25815,72 @@ setInterval(() => {
   };
 })();
 </script>
+<!-- ФИНАЛЬНЫЙ ФИКС: 1 ЭКРАН ТЕХРАБОТ + МАШИНКА НАД КНОПКАМИ -->
+<style>
+  /* 1. Убираем дубли экранов техработ */
+  #lockOverlay ~ #lockOverlay,
+  [id*="maint"]:not(#admMaintChk):not(#admServerTools),
+  .maint-screen {
+    display: none !important;
+  }
+  #lockOverlay > div[style*="border-radius"] ~ div[style*="border-radius"] {
+    display: none !important;
+  }
+
+  /* 2. Поднимаем машинку над кнопками NITRO, когда идёт гонка */
+  #gameCanvas.race-lift {
+    transform: translateY(-135px) !important;
+  }
+</style>
+
+<script>
+(function() {
+  // 1. Один чистый экран техработ при нажатии на кнопку предпросмотра
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn && btn.textContent && btn.textContent.includes('ПОСМОТРЕТЬ ЭКРАН ТЕХРАБОТ')) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      let ov = document.getElementById('lockOverlay');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'lockOverlay';
+        document.body.appendChild(ov);
+      }
+      ov.dataset.forceLock = '1';
+      ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:999999;background:rgba(5,8,20,0.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;';
+      ov.innerHTML = `
+        <div style="width:74px;height:74px;border-radius:18px;border:2px solid #00f0ff;background:rgba(0,240,255,0.08);display:flex;align-items:center;justify-content:center;margin-bottom:14px;">
+          <span class="maint-gear" style="font-size:38px;">⚙️</span>
+        </div>
+        <h2 style="color:#00f0ff;margin:0 0 8px;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
+        <div style="max-width:320px;font-size:15px;color:#fff;margin-bottom:8px;">Разработчик устанавливает обновление.</div>
+        <div style="font-size:13px;color:#ffd166;margin-bottom:18px;">Попробуй зайти позже!</div>
+        <button class="btn btn-dark" style="width:100%;max-width:280px;margin-bottom:8px;" onclick="location.reload()">🔄 ОБНОВИТЬ</button>
+        <button class="btn btn-gold" id="closeOneMaint" style="width:100%;max-width:280px;">✖ ЗАКРЫТЬ ПРЕДПРОСМОТР (АДМИН)</button>
+      `;
+      document.getElementById('closeOneMaint').onclick = () => {
+        delete ov.dataset.forceLock;
+        ov.remove();
+      };
+    }
+  }, true);
+
+  // 2. Включаем подъём холста только во время активной гонки (когда виден #hud), чтобы в меню фон был ровным
+  setInterval(() => {
+    const c = document.getElementById('gameCanvas');
+    const hud = document.getElementById('hud');
+    if (c && hud) {
+      const inRace = !hud.classList.contains('hidden');
+      c.classList.toggle('race-lift', inRace);
+    }
+    if (typeof save !== 'undefined' && save) {
+      if (!save.skin || save.skin === 'undefined') save.skin = 'default';
+      if (!save.trail || save.trail === 'undefined') save.trail = 'default';
+    }
+  }, 200);
+})();
+</script>
 
 </body>
 </html>
