@@ -25611,16 +25611,46 @@ setInterval(() => {
   setTimeout(refreshMenusLevelText, 400);
 })();
 </script>
-<!-- Фикс трассы -->
+<!-- Единый экран техработ и фикс трассы -->
+<style>
+  #maintOverlay, .maint-screen, [id*="maint"] { display: none !important; }
+  #cleanMaintScreen {
+    position: fixed; inset: 0; z-index: 999999;
+    background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; font-family: sans-serif; text-align: center; padding: 20px;
+  }
+  #cleanMaintScreen .badge {
+    padding: 8px 18px; border-radius: 999px; border: 1px solid #38bdf8;
+    color: #38bdf8; font-weight: bold; margin-bottom: 16px; box-shadow: 0 0 15px rgba(56,189,248,0.3);
+  }
+</style>
+
+<div id="cleanMaintScreen">
+  <div class="badge">⚙️ ТЕХНИЧЕСКИЕ РАБОТЫ</div>
+  <h2 style="margin:0 0 10px;">Обновляем Неоновый Дрифт</h2>
+  <p style="color:#94a3b8; max-width:300px; margin:0;">Идёт установка патча. Скоро трасса снова откроется!</p>
+</div>
+
 <script>
 (function() {
+  // Включи true, когда идут техработы, и false, когда игра открыта
+  const IS_MAINTENANCE = false;
+
+  const screen = document.getElementById('cleanMaintScreen');
+  if (screen) {
+    screen.style.display = IS_MAINTENANCE ? 'flex' : 'none';
+  }
+
+  // Приподнимаем холст трассы, чтобы машина не пряталась внизу за кнопками
   const c = document.querySelector('canvas');
   if (c) {
     c.style.position = 'fixed';
-    c.style.top = '-120px';
+    c.style.top = '-110px';
     c.style.left = '0';
   }
 })();
 </script>
 
+</body>
 </html>
