@@ -40,8 +40,8 @@
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   html, body { background: var(--bg-main); color: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; width: 100%; min-height: 100%; display: flex; justify-content: center; }
   body.playing-mode { overflow: hidden; height: 100vh; touch-action: none; }
-  #gameContainer { position: relative; width: 100%; max-width: 480px; min-height: 100vh; background: var(--bg-main); box-shadow: 0 0 30px var(--border-col); }
-  body.playing-mode #gameContainer { height: 100vh; overflow: hidden; }
+    #gameContainer { position: relative; width: 100%; max-width: 480px; min-height: 100dvh; background: var(--bg-main); box-shadow: 0 0 30px var(--border-col); }
+  body.playing-mode #gameContainer { height: 100dvh; overflow: hidden; }
   canvas { display: none; width: 100%; height: 100%; }
   body.playing-mode canvas { display: block; }
   .screen { position: relative; width: 100%; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; background: var(--bg-panel); z-index: 10; padding: 18px 14px 48px; text-align: center; overflow-y: auto; }
@@ -249,6 +249,8 @@
     <button class="btn btn-dark" id="profileBtn">👤 ПРОФИЛЬ</button>
 <button class="btn btn-dark" id="friendsBtn">👥 ДРУЗЬЯ</button>
     <button class="btn btn-dark" id="settingsBtn">⚙ НАСТРОЙКИ</button>
+    <button class="btn btn-dark" id="rulesBtn" onclick="document.getElementById('nd-rules-modal').style.display='flex'">📜 ПРАВИЛА</button>
+
     <button class="btn btn-danger" id="mainResetBtn" style="margin-top:8px;">🗑 СБРОС ПРОГРЕССА</button>
   </div>
 
@@ -528,9 +530,14 @@ const ctx = canvas.getContext('2d');
 const RUBY_SVG = `<svg class="ruby-icon" viewBox="0 0 24 24"><polygon points="12,2 21,8 18,21 6,21 3,8" fill="#ff1a40" stroke="#ff8095" stroke-width="1.5"/><polygon points="12,2 16,8 12,15 8,8" fill="#ff6680" opacity="0.75"/></svg>`;
 
 function resize() {
-  canvas.width = canvas.parentElement.clientWidth || window.innerWidth;
-  canvas.height = canvas.parentElement.clientHeight || window.innerHeight;
+  canvas.width = Math.min(window.innerWidth, 480);
+  canvas.height = window.innerHeight;
+  try {
+    if (player) player.y = canvas.height - 210;
+  } catch (e) {}
 }
+
+
 window.addEventListener('resize', resize);
 resize();
 
@@ -3326,17 +3333,8 @@ function drawCar(x, y, w, h, color, accent, scale=1, alpha=1, shape='sedan') {
 
 function draw() {
   if (gameState === 'menu') return;
-  if (window.innerWidth < 800) {
-    if (location.protocol === 'file:' || location.href.includes('/storage/')) {
-      player.y = canvas.height * 0.72;
-    } else {
-      const nitroBtn = document.getElementById('nitroBtn') || document.querySelector('#controls button:nth-child(2)');
-      if (nitroBtn) {
-        const r = nitroBtn.getBoundingClientRect();
-        if (r.top > 100) player.y = r.top - 55;
-      }
-    }
-  }
+  if (window.innerWidth < 800) player.y = canvas.height * 0.76;
+
   const theme = getTrackTheme(currentLvl);
   ctx.save();
   if (shakeTime > 0) { shakeTime--; ctx.translate((Math.random()-0.5)*8, (Math.random()-0.5)*8); }
@@ -26217,6 +26215,333 @@ html, body {
   touch-action: none;
 }
 </style>
+<script>
+(function() {
+  if (typeof draw === 'function') {
+    const origDraw = draw;
+    window.draw = draw = function() {
+      if (typeof player !== 'undefined' && typeof canvas !== 'undefined' && window.innerWidth < 800) {
+        player.y = canvas.height * 0.76;
+      }
+      return origDraw.apply(this, arguments);
+    };
+  }
+})();
+</script>
+<!-- === ФИКС ДОРОГИ И ПОЗИЦИИ МАШИНЫ (НЕОНОВЫЙ ДРИФТ) === -->
+<script>
+(function() {
+  function fixRoadAndCar() {
+    const c = document.getElementById('gameCanvas') || document.querySelector('canvas');
+    if (c) {
+      c.style.position = 'fixed';
+      c.style.top = '0';
+      c.style.left = '0';
+      c.style.width = '100vw';
+      c.style.height = '100vh';
+      if (c.height < window.innerHeight) {
+        c.height = window.innerHeight;
+        c.width = window.innerWidth;
+      }
+    }
+    if (typeof player !== 'undefined' && player && c) {
+      const targetY = c.height * 0.74;
+      if (player.y < targetY - 20) {
+        player.y = targetY;
+      }
+    }
+  }
+
+  window.addEventListener('resize', fixRoadAndCar);
+  setInterval(fixRoadAndCar, 200);
+})();
+</script>
+<!-- ПРАВИЛА ИГРЫ -->
+<div id="nd-rules-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
+    <div style="background: linear-gradient(180deg, #091710 0%, #050c08 100%); border: 2px solid #00ff88; border-radius: 18px; width: 100%; max-width: 460px; max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 255, 136, 0.35); color: #ffffff; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 255, 136, 0.1); border-bottom: 1px solid rgba(0, 255, 136, 0.3);">
+            <div style="font-size: 17px; font-weight: 800; color: #00ff88; letter-spacing: 1px; text-shadow: 0 0 8px rgba(0,255,136,0.5);">
+                📜 ПРАВИЛА НЕОНОВОГО ДРИФТА
+            </div>
+            <button onclick="document.getElementById('nd-rules-modal').style.display='none'" style="background: rgba(255, 68, 68, 0.15); border: 1px solid #ff4444; color: #ff4444; width: 30px; height: 30px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;">✖</button>
+        </div>
+        <div style="padding: 15px 16px; overflow-y: auto; text-align: left; font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 12px;">
+            <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.4); border-radius: 10px; padding: 10px; color: #ffe082; font-size: 12.5px;">
+                ⚠️ <b>Незнание правил не освобождает от ответственности.</b> Играя в «Неоновый Дрифт», вы автоматически соглашаетесь со всеми пунктами ниже.
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(0, 255, 136, 0.25); border-left: 4px solid #00ff88; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #00ff88; font-size: 14px; margin-bottom: 8px;">1. ОБЩЕНИЕ И ЧАТ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.1.</b> Запрещены оскорбления игроков, токсичность, унижения и провокации на конфликт.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 45 минут.</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.2.</b> Запрещён спам, флуд (более 3 одинаковых сообщений подряд) и злоупотребление КАПСОМ.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 30 минут.</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.3.</b> Запрещена реклама сторонних игр, каналов, сайтов и вредоносных ссылок.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 24 часа / Бан навсегда.</span>
+                </div>
+                <div>
+                    <b>1.4.</b> Запрещено попрошайничество монет, рубинов и админ-прав у игроков и разработчиков.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Предупреждение → Бан на 20 минут.</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(0, 212, 255, 0.25); border-left: 4px solid #00d4ff; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #00d4ff; font-size: 14px; margin-bottom: 8px;">2. ИГРОВОЙ ПРОЦЕСС И ЧЕСТНАЯ ИГРА</div>
+                <div style="margin-bottom: 8px;">
+                    <b>2.1.</b> Запрещено использование читов, автокликеров, взлом кода игры и накрутка валюты/рекордов.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 7 дней + Полное обнуление прогресса.</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>2.2.</b> Запрещено намеренное использование багов (дюп монет, обход таймеров, застревание в текстурах для фарма). О баге нужно сообщить админу.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 45 минут + Изъятие полученного.</span>
+                </div>
+                <div>
+                    <b>2.3.</b> Запрещены договорные дуэли и намеренный слив очков для накрутки серии побед и места в Зале Славы.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 60 минут + Сброс серии побед.</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 170, 0, 0.25); border-left: 4px solid #ffaa00; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #ffaa00; font-size: 14px; margin-bottom: 8px;">3. АККАУНТЫ И НИКНЕЙМЫ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>3.1.</b> Запрещено ставить матерные, оскорбительные ники или ники, содержащие рекламу.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Принудительный сброс ника / Бан на 45 минут.</span>
+                </div>
+                <div>
+                    <b>3.2.</b> Запрещена передача, продажа или взлом чужих аккаунтов и кодов сохранения прогресса.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан навсегда.</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 68, 102, 0.25); border-left: 4px solid #ff4466; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #ff4466; font-size: 14px; margin-bottom: 8px;">4. АДМИНИСТРАЦИЯ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>4.1.</b> Запрещено выдавать себя за администратора, модератора или создателя игры.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан навсегда.</span>
+                </div>
+                <div>
+                    <b>4.2.</b> Запрещён обман администрации и попытки подобрать пароль от админ-панели.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 24 часа / Бан навсегда.</span>
+                </div>
+            </div>
+        </div>
+        <div style="padding: 12px 16px; background: rgba(0, 0, 0, 0.4); border-top: 1px solid rgba(0, 255, 136, 0.25);">
+            <button onclick="document.getElementById('nd-rules-modal').style.display='none'" style="width: 100%; padding: 11px; background: #00ff88; color: #04120a; border: none; border-radius: 10px; font-weight: 800; font-size: 14px; letter-spacing: 0.5px; cursor: pointer; box-shadow: 0 0 15px rgba(0,255,136,0.4);">
+                ✅ Я ОЗНАКОМИЛСЯ И СОГЛАСЕН
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- === 🤖 БОТ-МОДЕРАТОР И АНТИЧИТ === -->
+<script>
+(function() {
+  const BAN_CACHE_KEY = 'neonDrift_localBans_v22';
+  
+  const BAD_WORDS = [
+    'хуй', 'пизд', 'ебат', 'ебан', 'бля', 'сука', 'пидор', 'пидар', 
+    'гандон', 'мудак', 'долбоеб', 'долбоёб', 'шлюх', 'уебан', 'уёбан',
+    'мразь', 'лох', 'даун', 'дебил', 'тварь', 'чмо', 'соси', 'нахуй'
+  ];
+
+  const AD_PATTERNS = ['http://', 'https://', 't.me/', 'vk.com', 'discord.gg', '.ru', '.com', '.net', 'www.'];
+
+  function getBotTargetNick() {
+    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim();
+    if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim();
+    return '';
+  }
+
+  function isPlayerAdmin() {
+    if (typeof save === 'object' && save && (save.isAdmin || save.rgbStar)) return true;
+    const admPanel = document.getElementById('adminPanel');
+    if (admPanel && !admPanel.classList.contains('hidden')) return true;
+    return false;
+  }
+
+  async function botIssueAutoBan(ruleCode, durationMs, durationLabel, reasonText) {
+    if (isPlayerAdmin()) return;
+
+    const nick = getBotTargetNick();
+    const fullReason = `[🤖 Античит-Бот • Пункт ${ruleCode}] ${reasonText}`;
+
+    if (!nick) {
+      alert(`🤖 БОТ-МОДЕРАТОР:\nНарушение правил (Пункт ${ruleCode})!\n${reasonText}`);
+      return;
+    }
+
+    const key = nick.toLowerCase();
+    const until = durationMs > 0 ? (Date.now() + durationMs) : 0;
+    const banObj = { banned: true, reason: fullReason, until, label: durationLabel, at: Date.now() };
+
+    try {
+      const cache = JSON.parse(localStorage.getItem(BAN_CACHE_KEY) || '{}') || {};
+      cache[key] = banObj;
+      localStorage.setItem(BAN_CACHE_KEY, JSON.stringify(cache));
+    } catch (e) {}
+
+    if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+      const accs = loadAccounts() || {};
+      const fk = Object.keys(accs).find(k => k === key || (accs[k]?.snap?.profile?.nick || '').toLowerCase() === key);
+      if (fk && accs[fk]) {
+        accs[fk].banned = true;
+        accs[fk].banReason = fullReason;
+        accs[fk].banUntil = until;
+        accs[fk].banLabel = durationLabel;
+        if (accs[fk].snap) {
+          accs[fk].snap.isBanned = true;
+          accs[fk].snap.banReason = fullReason;
+          accs[fk].snap.banUntil = until;
+          accs[fk].snap.banLabel = durationLabel;
+        }
+        storeAccounts(accs);
+      }
+    }
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+      try {
+        await onlinePut('/bans/' + encodeURIComponent(key), banObj);
+        if (typeof onlineGet === 'function') {
+          const rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+          if (rem && rem.snap) {
+            rem.banned = true;
+            rem.banUntil = until;
+            rem.banLabel = durationLabel;
+            rem.snap.isBanned = true;
+            rem.snap.banReason = fullReason;
+            rem.snap.banUntil = until;
+            rem.snap.banLabel = durationLabel;
+            await onlinePut('/accounts/' + encodeURIComponent(key), rem);
+          }
+        }
+      } catch (e) {}
+    }
+  }
+
+  let msgTimestamps = [];
+  let lastMsgText = '';
+  let repeatCount = 0;
+
+  function checkChatMessageViolations(text) {
+    if (isPlayerAdmin()) return false;
+    const clean = String(text || '').trim();
+    if (!clean) return false;
+    const lower = clean.toLowerCase();
+
+    if (AD_PATTERNS.some(p => lower.includes(p))) {
+      botIssueAutoBan('1.3', 24 * 3600 * 1000, '24 ч.', 'Реклама сторонних ресурсов и ссылок в чате');
+      return true;
+    }
+
+    if (BAD_WORDS.some(w => lower.includes(w))) {
+      botIssueAutoBan('1.1', 45 * 60 * 1000, '45 мин.', 'Оскорбления и нецензурная лексика в чате');
+      return true;
+    }
+
+    const now = Date.now();
+    msgTimestamps = msgTimestamps.filter(t => now - t < 5000);
+    msgTimestamps.push(now);
+
+    if (lower === lastMsgText) {
+      repeatCount++;
+    } else {
+      lastMsgText = lower;
+      repeatCount = 1;
+    }
+
+    if (msgTimestamps.length > 3 || repeatCount >= 3) {
+      botIssueAutoBan('1.2', 30 * 60 * 1000, '30 мин.', 'Спам и флуд сообщениями в чате');
+      return true;
+    }
+
+    const letters = clean.replace(/[^a-zA-Zа-яА-ЯёЁ]/g, '');
+    if (letters.length >= 8) {
+      const upper = letters.replace(/[^A-ZА-ЯЁ]/g, '');
+      if (upper.length / letters.length >= 0.8) {
+        botIssueAutoBan('1.2', 30 * 60 * 1000, '30 мин.', 'Злоупотребление КАПСОМ в чате');
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function hookChatInput() {
+    const inputs = Array.from(document.querySelectorAll('input[placeholder*="чат"], input[placeholder*="Чат"]'));
+    inputs.forEach(inp => {
+      if (inp.dataset.botHooked) return;
+      inp.dataset.botHooked = '1';
+
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          if (checkChatMessageViolations(inp.value)) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            inp.value = '';
+          }
+        }
+      }, true);
+
+      const parent = inp.parentElement;
+      if (parent) {
+        const sendBtn = parent.querySelector('button');
+        if (sendBtn && !sendBtn.dataset.botHooked) {
+          sendBtn.dataset.botHooked = '1';
+          sendBtn.addEventListener('click', (e) => {
+            if (checkChatMessageViolations(inp.value)) {
+              e.stopImmediatePropagation();
+              e.preventDefault();
+              inp.value = '';
+            }
+          }, true);
+        }
+      }
+    });
+  }
+
+  let lastCoins = null;
+  let lastRubies = null;
+
+  function runAntiCheatTick() {
+    hookChatInput();
+    if (isPlayerAdmin()) return;
+
+    const nick = getBotTargetNick();
+    if (nick) {
+      const lowerNick = nick.toLowerCase();
+      if (BAD_WORDS.some(w => lowerNick.includes(w)) || AD_PATTERNS.some(p => lowerNick.includes(p))) {
+        botIssueAutoBan('3.1', 45 * 60 * 1000, '45 мин.', 'Запрещённый или оскорбительный никнейм');
+        return;
+      }
+    }
+
+    if (typeof save === 'object' && save) {
+      const curCoins = Number(save.coins || 0);
+      const curRubies = Number(save.rubies || save.gems || 0);
+
+      if (lastCoins !== null && (curCoins - lastCoins) > 500000) {
+        save.coins = lastCoins;
+        if (typeof saveGame === 'function') saveGame();
+        botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', 'Обнаружена накрутка монет (Anti-Cheat)');
+        return;
+      }
+      if (lastRubies !== null && (curRubies - lastRubies) > 5000) {
+        if ('rubies' in save) save.rubies = lastRubies;
+        if ('gems' in save) save.gems = lastRubies;
+        if (typeof saveGame === 'function') saveGame();
+        botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', 'Обнаружена накрутка рубинов (Anti-Cheat)');
+        return;
+      }
+
+      lastCoins = curCoins;
+      lastRubies = curRubies;
+    }
+  }
+
+  setInterval(runAntiCheatTick, 1000);
+})();
+</script>
 
 </body>
 </html>
