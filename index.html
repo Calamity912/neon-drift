@@ -27644,6 +27644,81 @@ html, body {
   patchTitleBadgesNow();
 })();
 </script>
+<!-- === 🔒 ЗАЩИТА ОТ ОБХОДА БАНА (БЛОКИРОВКА СМЕНЫ И СОЗДАНИЯ АККАУНТА) === -->
+<style>
+  /* Когда устройство в бане — прячем кнопки выхода, входа и создания нового аккаунта */
+  body.nd-device-locked #logoutBtn,
+  body.nd-device-locked #createAccBtn,
+  body.nd-device-locked #loginAccBtn,
+  body.nd-device-locked button[onclick*="logout" i],
+  body.nd-device-locked button[onclick*="createAcc" i] {
+    display: none !important;
+    pointer-events: none !important;
+  }
+</style>
+
+<script>
+(function() {
+  const LOCK_KEY = 'neonDrift_deviceBanLock_v1';
+  const ADMIN_NICKS = ['ded123'];
+
+  function getActiveNick() {
+    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim().toLowerCase();
+    if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim().toLowerCase();
+    return '';
+  }
+
+  function checkDeviceBanLock() {
+    const nick = getActiveNick();
+    if (ADMIN_NICKS.includes(nick)) {
+      document.body.classList.remove('nd-device-locked');
+      localStorage.removeItem(LOCK_KEY);
+      return;
+    }
+
+    let lockInfo = null;
+    try { lockInfo = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); } catch (e) {}
+
+    // 1. Проверяем, забанен ли текущий аккаунт (от бота или админа)
+    try {
+      const bans = JSON.parse(localStorage.getItem('neonDrift_localBans_v22') || '{}') || {};
+      const myBan = nick ? bans[nick] : null;
+      if (myBan && myBan.banned) {
+        if (!myBan.until || Date.now() < myBan.until) {
+          lockInfo = { banned: true, nick, reason: myBan.reason, until: myBan.until || 0 };
+          localStorage.setItem(LOCK_KEY, JSON.stringify(lockInfo));
+        } else {
+          // Срок бана вышел — снимаем замок
+          lockInfo = null;
+          localStorage.removeItem(LOCK_KEY);
+        }
+      } else if (lockInfo && lockInfo.nick === nick && !myBan) {
+        // Если админ разбанил этот ник — снимаем замок
+        lockInfo = null;
+        localStorage.removeItem(LOCK_KEY);
+      }
+    } catch (e) {}
+
+    // 2. Если замок активен — прячем кнопки смены/создания аккаунта
+    if (lockInfo && lockInfo.banned && (!lockInfo.until || Date.now() < lockInfo.until)) {
+      document.body.classList.add('nd-device-locked');
+
+      // Прячем также по тексту кнопок ("ВЫЙТИ", "СОЗДАТЬ АККАУНТ", "ВОЙТИ")
+      document.querySelectorAll('button').forEach(btn => {
+        const txt = (btn.innerText || '').trim().toUpperCase();
+        if (txt === 'ВЫЙТИ' || txt.includes('СОЗДАТЬ АККАУНТ') || txt.includes('ВОЙТИ (ЗАГРУЗИТЬ')) {
+          btn.style.setProperty('display', 'none', 'important');
+        }
+      });
+    } else {
+      document.body.classList.remove('nd-device-locked');
+      localStorage.removeItem(LOCK_KEY);
+    }
+  }
+
+  setInterval(checkDeviceBanLock, 500);
+})();
+</script>
 
 </body>
 </html>
