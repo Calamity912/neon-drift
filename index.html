@@ -26338,7 +26338,8 @@ html, body {
 <script>
 (function() {
   const BAN_CACHE_KEY = 'neonDrift_localBans_v22';
-  
+  const ADMIN_NICKS = ['ded123']; // Твой главный ник, который бот никогда не забанит
+
   const BAD_WORDS = [
     'хуй', 'пизд', 'ебат', 'ебан', 'бля', 'сука', 'пидор', 'пидар', 
     'гандон', 'мудак', 'долбоеб', 'долбоёб', 'шлюх', 'уебан', 'уёбан',
@@ -26354,10 +26355,8 @@ html, body {
   }
 
   function isPlayerAdmin() {
-    if (typeof save === 'object' && save && (save.isAdmin || save.rgbStar)) return true;
-    const admPanel = document.getElementById('adminPanel');
-    if (admPanel && !admPanel.classList.contains('hidden')) return true;
-    return false;
+    const nick = getBotTargetNick().toLowerCase();
+    return ADMIN_NICKS.includes(nick);
   }
 
   async function botIssueAutoBan(ruleCode, durationMs, durationLabel, reasonText) {
@@ -26473,14 +26472,16 @@ html, body {
       if (inp.dataset.botHooked) return;
       inp.dataset.botHooked = '1';
 
-      inp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          if (checkChatMessageViolations(inp.value)) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-            inp.value = '';
-          }
+      const blockAction = (e) => {
+        if (checkChatMessageViolations(inp.value)) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          inp.value = '';
         }
+      };
+
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') blockAction(e);
       }, true);
 
       const parent = inp.parentElement;
@@ -26488,13 +26489,9 @@ html, body {
         const sendBtn = parent.querySelector('button');
         if (sendBtn && !sendBtn.dataset.botHooked) {
           sendBtn.dataset.botHooked = '1';
-          sendBtn.addEventListener('click', (e) => {
-            if (checkChatMessageViolations(inp.value)) {
-              e.stopImmediatePropagation();
-              e.preventDefault();
-              inp.value = '';
-            }
-          }, true);
+          ['pointerdown', 'touchstart', 'click'].forEach(evt => {
+            sendBtn.addEventListener(evt, blockAction, true);
+          });
         }
       }
     });
@@ -26539,7 +26536,7 @@ html, body {
     }
   }
 
-  setInterval(runAntiCheatTick, 1000);
+  setInterval(runAntiCheatTick, 800);
 })();
 </script>
 
