@@ -8977,8 +8977,8 @@ document.querySelectorAll('*').forEach(el => {
   }
 });
 </script>
-<!-- ===== МОДУЛЬ: ПОИСК И ПРОСМОТР ПРОФИЛЯ ИГРОКА В ГЛАВНОМ МЕНЮ ===== -->
-<div id="playerInspectModal" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:99;">
+<!-- ===== МОДУЛЬ: ПОИСК И ПРОСМОТР ПРОФИЛЯ ИГРОКА ===== -->
+<div id="playerInspectModal" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:99;background:rgba(4,12,8,0.96);backdrop-filter:blur(8px);">
   <h2>🔍 ПРОФИЛЬ ИГРОКА</h2>
   <div id="inspectBody" class="profile-card" style="padding:16px;width:100%;max-width:340px;"></div>
   <button class="btn btn-dark" onclick="document.getElementById('playerInspectModal').classList.add('hidden')">◀ ЗАКРЫТЬ ПРОФИЛЬ</button>
@@ -8998,49 +8998,81 @@ document.querySelectorAll('*').forEach(el => {
     { id: 'legend', name: '👑 Абсолютная Легенда', grad: 'linear-gradient(90deg,#ff0044,#ffd700,#00f0ff,#d500f9)' }
   ];
 
-  function resolveTitle(s) {
-    let custom = [];
-    try { custom = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || '[]'); } catch(e) {}
-    const all = [...custom, ...BASE_TITLES];
-    if (s && s.titleId) {
-      const found = all.find(t => t.id === s.titleId);
-      if (found) return found;
-    }
-    if (s && (s.champStar || (s.unlockedLevel || 1) >= 90)) return BASE_TITLES[9];
-    return BASE_TITLES[0];
-  }
-
-  function findPlayerByNick(query) {
-    const q = (query || '').trim().toLowerCase();
-    if (!q) return null;
-    if (typeof save !== 'undefined' && save && save.profile && save.profile.nick && save.profile.nick.toLowerCase() === q) {
-      return { nick: save.profile.nick, data: save, isMe: true };
-    }
+  function resolvePlayerRole(nick) {
+    const key = String(nick || '').trim().toLowerCase();
+    if (!key) return { title: '🎮 ИГРОК', grad: 'nd-grad-blue' };
     try {
-      const accs = JSON.parse(localStorage.getItem('neonDriftAccounts') || '{}');
-      for (const n in accs) {
-        if (n.toLowerCase() === q && accs[n].save) {
-          return { nick: n, data: accs[n].save, isMe: false };
-        }
-      }
-      for (const n in accs) {
-        if (n.toLowerCase().includes(q) && accs[n].save) {
-          return { nick: n, data: accs[n].save, isMe: false };
-        }
-      }
-    } catch(e) {}
-    return null;
+      const cache = JSON.parse(localStorage.getItem('neonDrift_playerRoles_v1') || '{}') || {};
+      if (cache[key] && cache[key].title) return cache[key];
+    } catch (e) {}
+    if (key === 'ded123') return { title: '👑 ВЛАДЕЛЕЦ', grad: 'nd-grad-red' };
+    return { title: '🎮 ИГРОК', grad: 'nd-grad-blue' };
   }
-  const msg = (t) => (typeof showToast === 'function' ? showToast(t) : alert(t));
 
-  function openPlayerInspect(res) {
+  function resolvePlayerWarns(nick) {
+    const key = String(nick || '').trim().toLowerCase();
+    try {
+      const mod = JSON.parse(localStorage.getItem('neonDrift_chatMod_v1') || '{}') || {};
+      return (mod[key] && mod[key].warns) ? mod[key].warns : 0;
+    } catch (e) { return 0; }
+  }
+
+  function getAllPlayersMap() {
+    const map = {};
+    if (typeof save !== 'undefined' && save && save.profile && save.profile.nick) {
+      map[save.profile.nick] = { nick: save.profile.nick, data: save, isMe: true };
+    }
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      try {
+        const val = JSON.parse(localStorage.getItem(k) || 'null');
+        if (!val || typeof val !== 'object') continue;
+        for (const nick in val) {
+          const item = val[nick];
+          if (item && typeof item === 'object') {
+            const s = (item.save && typeof item.save === 'object') ? item.save : ((item.snap && typeof item.snap === 'object') ? item.snap : (typeof item.coins === 'number' || typeof item.unlockedLevel === 'number' ? item : null));
+            if (s && !map[nick]) map[nick] = { nick, data: s, isMe: false };
+          }
+        }
+        if (Array.isArray(val)) {
+          val.forEach(item => {
+            if (item && typeof item === 'object' && item.nick) {
+              const s = item.save || item.snap || item;
+              if (!map[item.nick]) map[item.nick] = { nick: item.nick, data: s, isMe: false };
+            }
+          });
+        }
+      } catch(e) {}
+    }
+    return map;
+  }
+
+  async function showFoundProfile(res) {
     const body = document.getElementById('inspectBody');
     const modal = document.getElementById('playerInspectModal');
     if (!body || !modal) return;
     const s = res.data || {};
-    const title = resolveTitle(s);
+    const key = res.nick.toLowerCase();
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+      try {
+        const remRole = await onlineGet('/playerRoles/' + encodeURIComponent(key));
+        if (remRole && remRole.title) {
+          const cache = JSON.parse(localStorage.getItem('neonDrift_playerRoles_v1') || '{}') || {};
+          cache[key] = remRole;
+          localStorage.setItem('neonDrift_playerRoles_v1', JSON.stringify(cache));
+        }
+      } catch (e) {}
+    }
+
+    const roleObj = resolvePlayerRole(res.nick);
+    const warnsCount = resolvePlayerWarns(res.nick);
+    let custom = []; try { custom = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || '[]'); } catch(e) {}
+    const allT = [...custom, ...BASE_TITLES];
+    const title = (s.titleId && allT.find(t => t.id === s.titleId)) || ((s.champStar || (s.unlockedLevel || 1) >= 120) ? BASE_TITLES[9] : BASE_TITLES[0]);
     const letter = (res.nick[0] || '?').toUpperCase();
-    const rankObj = (typeof RANKS !== 'undefined' && RANKS[s.rankIdx || 0]) ? RANKS[s.rankIdx || 0] : { icon: '🔰', name: 'Гонщик' };
+    const rankObj = (typeof RANKS !== 'undefined' && RANKS[s.rankIdx || 0]) ? RANKS[s.rankIdx || 0] : { icon: '🔰', name: 'Новичок' };
     const carObj = (typeof CARS !== 'undefined' && CARS.find(c => c.id === s.car)) ? CARS.find(c => c.id === s.car) : { name: '🚙 Стрит-Стандарт' };
     const npLvl = Math.min(15, Math.floor((s.npXp || 0) / 500));
     const streak = Math.min(5, s.winStreak || 0);
@@ -9049,17 +9081,20 @@ document.querySelectorAll('*').forEach(el => {
     body.innerHTML = `
       <div class="profile-avatar" style="background:linear-gradient(135deg,#00f0ff,#ff007f);">${letter}</div>
       <div class="profile-nick">${res.nick} ${res.isMe ? '<span style="font-size:12px;color:#00ff88;">(Это вы)</span>' : ''}</div>
-      <div><span class="neon-title-badge is-active" style="background:${title.grad};">${title.name}</span></div>
-      <div style="font-size:13px;color:#ffd166;margin-top:4px;">${rankObj.icon} ${rankObj.name} • ⭐ ${s.xp || 0} XP</div>
+      <div style="margin-top:4px;display:flex;flex-direction:column;align-items:center;gap:5px;">
+        <div><span class="nd-role-badge ${roleObj.grad}">${roleObj.title}</span></div>
+        <div><span class="neon-title-badge is-active" style="background:${title.grad};">${title.name}</span></div>
+      </div>
+      <div style="font-size:13px;color:#ffd166;margin-top:6px;">${rankObj.icon} ${rankObj.name} • ⭐ ${s.xp || 0} XP</div>
       <div class="profile-stats" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,240,255,0.25);width:100%;">
-        <span>🏁 Уровень: <b>${s.unlockedLevel || 1}/90</b></span>
-        <span>∞ Рекорд: <b>${s.bestEndless || 0} м</b></span>
+        <span>🏁 Уровень: <b>${s.unlockedLevel || 1}/120</b></span>
+        <span>∞ Рекорд: <b>${Math.floor(s.bestEndless || 0)} м</b></span>
         <span>🎫 Неон Пасс: <b>${npLvl}/15</b></span>
         <span>🔥 Серия: <b>x${streak}</b></span>
         <span>🪙 Монеты: <b>${s.coins || 0}</b></span>
         <span>💎 Рубины: <b>${s.rubies || 0}</b></span>
         <span>🎨 Скинов: <b>${skinsCount}</b></span>
-        <span>👹 Боссов: <b>${(s.stats && s.stats.bossesDefeated) || 0}</b></span>
+        <span>⚠️ Варны: <b>${warnsCount}/3</b></span>
       </div>
       <div style="font-size:12px;color:#9be7ff;margin-top:6px;">Машина: <b>${carObj.name}</b></div>
     `;
@@ -9074,19 +9109,33 @@ document.querySelectorAll('*').forEach(el => {
     box.innerHTML = '<input type="text" id="mainSearchNickInput" class="profile-input" maxlength="16" placeholder="🔍 Ник игрока..." style="flex:1;padding:8px;font-size:13px;">' +
                     '<button id="mainSearchNickBtn" class="btn btn-gold" style="width:auto;padding:8px 12px;margin:0;font-size:13px;">НАЙТИ</button>';
     profBtn.insertAdjacentElement('afterend', box);
+  }
 
-    const runSearch = () => {
-      const val = document.getElementById('mainSearchNickInput').value.trim();
-      if (!val) return msg('❌ Введи ник игрока');
-      const found = findPlayerByNick(val);
-      if (found) openPlayerInspect(found);
-      else msg('❌ Игрок «' + val + '» не найден');
+  const btn = document.getElementById('mainSearchNickBtn');
+  const inp = document.getElementById('mainSearchNickInput');
+  if (btn && inp) {
+    const doUniversalSearch = async () => {
+      const q = inp.value.trim().toLowerCase();
+      if (!q) return (typeof showToast === 'function' ? showToast('❌ Введи ник игрока') : alert('Введи ник'));
+      const all = Object.values(getAllPlayersMap());
+      let found = all.find(p => p.nick.toLowerCase() === q) || all.find(p => p.nick.toLowerCase().includes(q));
+      if (!found && typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+        try {
+          const rem = await onlineGet('/accounts/' + encodeURIComponent(q));
+          if (rem && (rem.snap || rem.save)) {
+            found = { nick: (rem.snap?.profile?.nick || inp.value.trim()), data: (rem.snap || rem.save), isMe: false };
+          }
+        } catch (e) {}
+      }
+      if (found) showFoundProfile(found);
+      else (typeof showToast === 'function' ? showToast('❌ Игрок «' + inp.value.trim() + '» не найден') : alert('Не найден'));
     };
-    document.getElementById('mainSearchNickBtn').onclick = runSearch;
-    document.getElementById('mainSearchNickInput').addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
+    btn.onclick = doUniversalSearch;
+    inp.onkeydown = e => { if (e.key === 'Enter') doUniversalSearch(); };
   }
 })();
 </script>
+
 <!-- ===== ПАТЧ: УНИВЕРСАЛЬНЫЙ ПОИСК ВСЕХ ИГРОКОВ ===== -->
 <script>
 (function(){
@@ -26257,7 +26306,7 @@ html, body {
 })();
 </script>
 <!-- ПРАВИЛА ИГРЫ -->
-<div id="nd-rules-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
+<div id="nd-rules-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
     <div style="background: linear-gradient(180deg, #091710 0%, #050c08 100%); border: 2px solid #00ff88; border-radius: 18px; width: 100%; max-width: 460px; max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 255, 136, 0.35); color: #ffffff; overflow: hidden;">
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 255, 136, 0.1); border-bottom: 1px solid rgba(0, 255, 136, 0.3);">
             <div style="font-size: 17px; font-weight: 800; color: #00ff88; letter-spacing: 1px; text-shadow: 0 0 8px rgba(0,255,136,0.5);">
@@ -26267,17 +26316,17 @@ html, body {
         </div>
         <div style="padding: 15px 16px; overflow-y: auto; text-align: left; font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 12px;">
             <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.4); border-radius: 10px; padding: 10px; color: #ffe082; font-size: 12.5px;">
-                ⚠️ <b>Незнание правил не освобождает от ответственности.</b> Играя в «Неоновый Дрифт», вы автоматически соглашаетесь со всеми пунктами ниже.
+                ⚠️ <b>Незнание правил не освобождает от ответственности.</b> За нарушения в чате выдаются <b>предупреждения (варны) и мут</b>. При накоплении <b>3/3 предупреждений — автоматический бан!</b>
             </div>
             <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(0, 255, 136, 0.25); border-left: 4px solid #00ff88; border-radius: 10px; padding: 11px;">
-                <div style="font-weight: 800; color: #00ff88; font-size: 14px; margin-bottom: 8px;">1. ОБЩЕНИЕ И ЧАТ</div>
+                <div style="font-weight: 800; color: #00ff88; font-size: 14px; margin-bottom: 8px;">1. ОБЩЕНИЕ, МУТЫ И ПРЕДУПРЕЖДЕНИЯ</div>
                 <div style="margin-bottom: 8px;">
-                    <b>1.1.</b> Запрещены оскорбления игроков, токсичность, унижения и провокации на конфликт.<br>
-                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 45 минут.</span>
+                    <b>1.1.</b> Запрещены оскорбления игроков, нецензурная брань, токсичность и провокации на конфликт.<br>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 15 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
                 </div>
                 <div style="margin-bottom: 8px;">
                     <b>1.2.</b> Запрещён спам, флуд (более 5 одинаковых сообщений подряд) и злоупотребление КАПСОМ.<br>
-                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 30 минут.</span>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 10 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
                 </div>
                 <div style="margin-bottom: 8px;">
                     <b>1.3.</b> Запрещена реклама сторонних игр, каналов, сайтов и вредоносных ссылок.<br>
@@ -26285,7 +26334,7 @@ html, body {
                 </div>
                 <div>
                     <b>1.4.</b> Запрещено попрошайничество монет, рубинов и админ-прав у игроков и разработчиков.<br>
-                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Предупреждение → Бан на 20 минут.</span>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 10 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
                 </div>
             </div>
             <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(0, 212, 255, 0.25); border-left: 4px solid #00d4ff; border-radius: 10px; padding: 11px;">
@@ -26315,14 +26364,18 @@ html, body {
                 </div>
             </div>
             <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 68, 102, 0.25); border-left: 4px solid #ff4466; border-radius: 10px; padding: 11px;">
-                <div style="font-weight: 800; color: #ff4466; font-size: 14px; margin-bottom: 8px;">4. АДМИНИСТРАЦИЯ</div>
+                <div style="font-weight: 800; color: #ff4466; font-size: 14px; margin-bottom: 8px;">4. АДМИНИСТРАЦИЯ И ВЛАДЕЛЕЦ</div>
                 <div style="margin-bottom: 8px;">
-                    <b>4.1.</b> Запрещено выдавать себя за администратора, модератора или создателя игры.<br>
+                    <b>4.1.</b> Запрещено выдавать себя за владельца, администратора, модератора или создателя игры.<br>
                     <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан навсегда.</span>
                 </div>
-                <div>
+                <div style="margin-bottom: 8px;">
                     <b>4.2.</b> Запрещён обман администрации и попытки подобрать пароль от админ-панели.<br>
                     <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 24 часа / Бан навсегда.</span>
+                </div>
+                <div>
+                    <b>4.3.</b> Запрещены любые оскорбления, неуважение или угрозы в адрес Владельца и Администрации игры.<br>
+                    <span style="color: #ff1744; font-weight: bold;">⛔ Наказание: Бан навсегда (без права разбана).</span>
                 </div>
             </div>
         </div>
@@ -26334,16 +26387,25 @@ html, body {
     </div>
 </div>
 
-<!-- === 🤖 БОТ-МОДЕРАТОР, АНТИЧИТ И ОЧИСТКА ЧАТА === -->
+<!-- === 🤖 БОТ-МОДЕРАТОР, МУТЫ, ВАРНЫ (3/3 = БАН) И АНТИЧИТ === -->
 <script>
 (function() {
   const BAN_CACHE_KEY = 'neonDrift_localBans_v22';
+  const MOD_CACHE_KEY = 'neonDrift_chatMod_v1';
   const ADMIN_NICKS = ['ded123'];
 
   const BAD_WORDS = [
     'хуй', 'пизд', 'ебат', 'ебан', 'бля', 'сука', 'пидор', 'пидар', 
     'гандон', 'мудак', 'долбоеб', 'долбоёб', 'шлюх', 'уебан', 'уёбан',
-    'мразь', 'лох', 'даун', 'дебил', 'тварь', 'чмо', 'соси', 'нахуй'
+    'мразь', 'лох', 'даун', 'дебил', 'тварь', 'чмо', 'соси', 'нахуй', 'сучка', 'гнида'
+  ];
+
+  const OWNER_WORDS = [
+    'ded123', 'дед123', 'владелец', 'владельц', 'создател', 'разраб', 'админ', 'модер'
+  ];
+
+  const BEG_PATTERNS = [
+    'дай монет', 'дайте монет', 'дай рубин', 'дайте рубин', 'дай админ', 'дайте админ', 'накрути', 'подари монет', 'подари рубин'
   ];
 
   const AD_PATTERNS = ['http://', 'https://', 't.me/', 'vk.com', 'discord.gg', '.ru', '.com', '.net', 'www.'];
@@ -26359,6 +26421,54 @@ html, body {
     return ADMIN_NICKS.includes(nick);
   }
 
+  function getModRecord(key) {
+    try {
+      const all = JSON.parse(localStorage.getItem(MOD_CACHE_KEY) || '{}') || {};
+      const rec = all[key] || { warns: 0, muteUntil: 0, muteReason: '' };
+      if (rec.muteUntil && Date.now() >= rec.muteUntil) {
+        rec.muteUntil = 0;
+        rec.muteReason = '';
+        all[key] = rec;
+        localStorage.setItem(MOD_CACHE_KEY, JSON.stringify(all));
+      }
+      return rec;
+    } catch (e) {
+      return { warns: 0, muteUntil: 0, muteReason: '' };
+    }
+  }
+
+  async function saveModRecord(key, rec) {
+    try {
+      const all = JSON.parse(localStorage.getItem(MOD_CACHE_KEY) || '{}') || {};
+      all[key] = rec;
+      localStorage.setItem(MOD_CACHE_KEY, JSON.stringify(all));
+    } catch (e) {}
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+      try {
+        await onlinePut('/chatMod/' + encodeURIComponent(key), rec);
+      } catch (e) {}
+    }
+  }
+
+  function showBotAlert(title, bodyHtml, borderColor) {
+    let box = document.getElementById('ndBotModToast');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ndBotModToast';
+      box.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100000;width:92%;max-width:400px;background:rgba(8,14,12,0.97);border-radius:14px;padding:12px 14px;color:#fff;font-family:Segoe UI,Roboto,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,0.85);transition:opacity 0.25s;';
+      document.body.appendChild(box);
+    }
+    box.style.border = `2px solid ${borderColor || '#ffaa00'}`;
+    box.style.display = 'block';
+    box.style.opacity = '1';
+    box.innerHTML = `<div style="font-weight:900;font-size:13.5px;color:${borderColor || '#ffaa00'};margin-bottom:4px;">${title}</div><div style="font-size:12.5px;line-height:1.4;color:#e8f5e9;">${bodyHtml}</div>`;
+    clearTimeout(box._t);
+    box._t = setTimeout(() => {
+      box.style.opacity = '0';
+      setTimeout(() => { if (box) box.style.display = 'none'; }, 260);
+    }, 5500);
+  }
   async function fixExpiredBanFlicker() {
     const nick = getBotTargetNick();
     if (!nick) return;
@@ -26406,7 +26516,7 @@ html, body {
     if (isPlayerAdmin()) return;
 
     const nick = getBotTargetNick();
-    const fullReason = `[🤖 Античит-Бот • Пункт ${ruleCode}] ${reasonText}`;
+    const fullReason = `[🤖 Бот-Модератор • Пункт ${ruleCode}] ${reasonText}`;
 
     if (!nick) {
       alert(`🤖 БОТ-МОДЕРАТОР:\nНарушение правил (Пункт ${ruleCode})!\n${reasonText}`);
@@ -26460,22 +26570,80 @@ html, body {
       } catch (e) {}
     }
   }
+
+  async function botIssueWarnAndMute(ruleCode, muteMinutes, reasonText) {
+    if (isPlayerAdmin()) return;
+    const nick = getBotTargetNick();
+    if (!nick) return;
+    const key = nick.toLowerCase();
+
+    const rec = getModRecord(key);
+    rec.warns = (rec.warns || 0) + 1;
+    rec.muteUntil = Date.now() + muteMinutes * 60 * 1000;
+    rec.muteReason = `Пункт ${ruleCode}: ${reasonText}`;
+
+    if (rec.warns >= 3) {
+      rec.warns = 0;
+      rec.muteUntil = 0;
+      await saveModRecord(key, rec);
+      await botIssueAutoBan(ruleCode, 24 * 3600 * 1000, '24 ч.', `Накоплено 3/3 предупреждений (${reasonText})`);
+      return;
+    }
+
+    await saveModRecord(key, rec);
+    showBotAlert(
+      `🔇 МУТ НА ${muteMinutes} МИН. • ПРЕДУПРЕЖДЕНИЕ ${rec.warns}/3`,
+      `Нарушен <b>Пункт ${ruleCode}</b>: ${reasonText}.<br><span style="color:#ff8a80;">При 3/3 предупреждениях вы получите автоматический бан!</span>`,
+      '#ffaa00'
+    );
+  }
+
   let lastMsgText = '';
   let repeatCount = 0;
 
   function checkChatMessageViolations(text, skipFloodCheck) {
     if (isPlayerAdmin()) return false;
+    const nick = getBotTargetNick();
+    const key = nick.toLowerCase();
+
+    if (key) {
+      const rec = getModRecord(key);
+      if (rec.muteUntil && Date.now() < rec.muteUntil) {
+        const leftSec = Math.ceil((rec.muteUntil - Date.now()) / 1000);
+        const mins = Math.floor(leftSec / 60);
+        const secs = leftSec % 60;
+        showBotAlert(
+          '🔇 У ВАС МУТ ЧАТА',
+          `Вы не можете писать в чат ещё <b>${mins} мин. ${secs} сек.</b><br>Причина: ${rec.muteReason || 'Нарушение правил чата'} (Варны: <b>${rec.warns}/3</b>)`,
+          '#ff5252'
+        );
+        return true;
+      }
+    }
+
     const clean = String(text || '').trim();
     if (!clean) return false;
     const lower = clean.toLowerCase();
+
+    const hasBadWord = BAD_WORDS.some(w => lower.includes(w));
+    const mentionsOwner = OWNER_WORDS.some(o => lower.includes(o));
+    if (hasBadWord && mentionsOwner) {
+      botIssueAutoBan('4.3', 0, 'Навсегда', 'Оскорбление Владельца / Администрации игры');
+      return true;
+    }
 
     if (AD_PATTERNS.some(p => lower.includes(p))) {
       botIssueAutoBan('1.3', 24 * 3600 * 1000, '24 ч.', 'Реклама сторонних ресурсов и ссылок в чате');
       return true;
     }
 
-    if (BAD_WORDS.some(w => lower.includes(w))) {
-      botIssueAutoBan('1.1', 45 * 60 * 1000, '45 мин.', 'Оскорбления и нецензурная лексика в чате');
+    if (hasBadWord) {
+      botIssueWarnAndMute('1.1', 15, 'Оскорбления и нецензурная брань в чате');
+      return true;
+    }
+
+    if (BEG_PATTERNS.some(b => lower.includes(b))) {
+      botIssueWarnAndMute('1.4', 10, 'Попрошайничество валюты или прав');
       return true;
     }
 
@@ -26490,7 +26658,7 @@ html, body {
       if (repeatCount >= 5) {
         repeatCount = 0;
         lastMsgText = '';
-        botIssueAutoBan('1.2', 30 * 60 * 1000, '30 мин.', 'Флуд (5 одинаковых сообщений подряд) в чате');
+        botIssueWarnAndMute('1.2', 10, 'Флуд (5 одинаковых сообщений подряд) в чате');
         return true;
       }
     }
@@ -26499,12 +26667,28 @@ html, body {
     if (letters.length >= 8) {
       const upper = letters.replace(/[^A-ZА-ЯЁ]/g, '');
       if (upper.length / letters.length >= 0.8) {
-        botIssueAutoBan('1.2', 30 * 60 * 1000, '30 мин.', 'Злоупотребление КАПСОМ в чате');
+        botIssueWarnAndMute('1.2', 10, 'Злоупотребление КАПСОМ в чате');
         return true;
       }
     }
 
     return false;
+  }
+  function updateChatMutePlaceholder() {
+    if (isPlayerAdmin()) return;
+    const nick = getBotTargetNick();
+    if (!nick) return;
+    const rec = getModRecord(nick.toLowerCase());
+    const inputs = Array.from(document.querySelectorAll('input[placeholder*="чат"], input[placeholder*="Чат"], input[data-bot-hooked="1"]'));
+    inputs.forEach(inp => {
+      if (!inp.dataset.origPlaceholder) inp.dataset.origPlaceholder = inp.placeholder || 'Написать в чат...';
+      if (rec.muteUntil && Date.now() < rec.muteUntil) {
+        const leftSec = Math.ceil((rec.muteUntil - Date.now()) / 1000);
+        inp.placeholder = `🔇 Мут: ${Math.floor(leftSec / 60)}м ${leftSec % 60}с (Варны: ${rec.warns}/3)`;
+      } else if (inp.placeholder !== inp.dataset.origPlaceholder) {
+        inp.placeholder = inp.dataset.origPlaceholder;
+      }
+    });
   }
 
   function hookChatInput() {
@@ -26594,6 +26778,7 @@ html, body {
   function runAntiCheatTick() {
     fixExpiredBanFlicker();
     hookChatInput();
+    updateChatMutePlaceholder();
     scanChatDomForViolations();
     fixClearChatButton();
 
@@ -26634,6 +26819,7 @@ html, body {
   setInterval(runAntiCheatTick, 500);
 })();
 </script>
+
 <!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ (СТАТУСЫ + ОТВЕТЫ + TELEGRAM) === -->
 <div id="nd-support-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
     <div style="background: linear-gradient(180deg, #09171a 0%, #050a0c 100%); border: 2px solid #00d4ff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 212, 255, 0.35); color: #fff; overflow: hidden;">
@@ -26872,6 +27058,590 @@ html, body {
   }
 
   setInterval(injectSupportUI, 1000);
+})();
+</script>
+<!-- === 👑 СИСТЕМА СТАТУСОВ И РОЛЕЙ С ГРАДИЕНТАМИ === -->
+<style>
+  @keyframes ndGradFlow {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  .nd-role-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    margin: 5px auto;
+    background-size: 200% 200%;
+    animation: ndGradFlow 3s ease infinite;
+    box-shadow: 0 0 12px rgba(255,255,255,0.25);
+  }
+  .nd-grad-red { background-image: linear-gradient(90deg, #ff1744, #ff6d00, #ff1744); border: 1px solid #ff8a80; box-shadow: 0 0 14px rgba(255,23,68,0.6); }
+  .nd-grad-gold { background-image: linear-gradient(90deg, #ffb300, #fff176, #ff8f00); color: #1a1000; text-shadow: none; border: 1px solid #ffe57f; box-shadow: 0 0 14px rgba(255,193,7,0.6); }
+  .nd-grad-green { background-image: linear-gradient(90deg, #00e676, #00b0ff, #00e676); color: #02140a; text-shadow: none; border: 1px solid #69f0ae; box-shadow: 0 0 14px rgba(0,230,118,0.6); }
+  .nd-grad-blue { background-image: linear-gradient(90deg, #2979ff, #00e5ff, #2979ff); border: 1px solid #82b1ff; box-shadow: 0 0 14px rgba(0,229,255,0.6); }
+  .nd-grad-purple { background-image: linear-gradient(90deg, #d500f9, #ff4081, #651fff); border: 1px solid #ea80fc; box-shadow: 0 0 14px rgba(213,0,249,0.6); }
+  .nd-grad-rgb { background-image: linear-gradient(90deg, #ff1744, #ffea00, #00e676, #00e5ff, #d500f9, #ff1744); border: 1px solid #ffffff; box-shadow: 0 0 16px rgba(255,255,255,0.5); }
+</style>
+
+<script>
+(function() {
+  const ROLES_CACHE_KEY = 'neonDrift_playerRoles_v1';
+  let rolesCache = {};
+  try { rolesCache = JSON.parse(localStorage.getItem(ROLES_CACHE_KEY) || '{}') || {}; } catch (e) {}
+
+  if (!rolesCache['ded123']) {
+    rolesCache['ded123'] = { title: '👑 ВЛАДЕЛЕЦ', grad: 'nd-grad-red' };
+    try { localStorage.setItem(ROLES_CACHE_KEY, JSON.stringify(rolesCache)); } catch (e) {}
+  }
+
+  function getActiveNickForRole() {
+    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim();
+    if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim();
+    return '';
+  }
+
+  window.ndSetPlayerRole = async function(rawNick, title, gradClass) {
+    const nick = String(rawNick || '').trim();
+    if (!nick) return alert('Введи ник игрока!');
+    const key = nick.toLowerCase();
+
+    if (title) {
+      rolesCache[key] = { title: title.trim(), grad: gradClass || 'nd-grad-red' };
+    } else {
+      delete rolesCache[key];
+    }
+
+    try { localStorage.setItem(ROLES_CACHE_KEY, JSON.stringify(rolesCache)); } catch (e) {}
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+      try {
+        await onlinePut('/playerRoles/' + encodeURIComponent(key), title ? rolesCache[key] : null);
+      } catch (e) {}
+    }
+
+    alert(title ? `✨ Игроку ${nick} выдан статус: ${title}` : `🗑️ Статус игрока ${nick} снят!`);
+    renderProfileRoleBadge();
+  };
+
+  let lastSyncTime = 0;
+  async function syncRoleFromOnline(key) {
+    const now = Date.now();
+    if (now - lastSyncTime < 5000) return;
+    lastSyncTime = now;
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+      try {
+        const rem = await onlineGet('/playerRoles/' + encodeURIComponent(key));
+        if (rem && rem.title) {
+          rolesCache[key] = rem;
+          localStorage.setItem(ROLES_CACHE_KEY, JSON.stringify(rolesCache));
+        } else if (rem === null && key !== 'ded123' && rolesCache[key]) {
+          delete rolesCache[key];
+          localStorage.setItem(ROLES_CACHE_KEY, JSON.stringify(rolesCache));
+        }
+      } catch (e) {}
+    }
+  }
+
+  function renderProfileRoleBadge() {
+    const nickEl = document.getElementById('profileNickDisplay');
+    if (!nickEl) return;
+
+    const nick = getActiveNickForRole();
+    const key = nick.toLowerCase();
+    let badge = document.getElementById('ndProfileRoleBadge');
+
+    if (!nick) {
+      if (badge) badge.style.display = 'none';
+      return;
+    }
+
+    syncRoleFromOnline(key);
+    const roleData = rolesCache[key] || { title: '🎮 ИГРОК', grad: 'nd-grad-blue' };
+
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.id = 'ndProfileRoleBadge';
+      nickEl.parentNode.insertBefore(badge, nickEl.nextSibling);
+    }
+
+    badge.style.display = 'inline-block';
+    badge.className = 'nd-role-badge ' + (roleData.grad || 'nd-grad-blue');
+    badge.textContent = roleData.title;
+  }
+
+  function injectAdminRoleControls() {
+    const adm = document.getElementById('adminPanel');
+    const anchor = document.getElementById('admResetAllBtn');
+    if (!adm || !anchor || document.getElementById('admRoleCreatorBox')) return;
+
+    const box = document.createElement('div');
+    box.id = 'admRoleCreatorBox';
+    box.style.cssText = 'width:100%;max-width:330px;background:rgba(255,193,7,0.08);border:1.5px solid #ffd54f;border-radius:10px;padding:9px;margin:8px 0;';
+    box.innerHTML = `
+      <div style="font-size:12.5px;font-weight:bold;color:#ffd54f;margin-bottom:6px;text-align:center;">👑 ВЫДАЧА И СОЗДАНИЕ СТАТУСОВ</div>
+      <input type="text" id="admRoleNickInp" placeholder="Ник игрока (например, Ded123)..." style="width:100%;padding:7px;border-radius:8px;border:1px solid #ffd54f;background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+      
+      <select id="admRolePresetSel" style="width:100%;padding:7px;border-radius:8px;border:1px solid rgba(255,213,79,0.5);background:#09091a;color:#fff;font-size:12px;margin-bottom:5px;">
+        <option value="👑 ВЛАДЕЛЕЦ">👑 ВЛАДЕЛЕЦ</option>
+        <option value="⚙️ ТЕХ. АДМИН">⚙️ ТЕХ. АДМИН</option>
+        <option value="🛡️ АДМИН">🛡️ АДМИН</option>
+        <option value="⚡ МОДЕРАТОР">⚡ МОДЕРАТОР</option>
+        <option value="🎬 ЮТУБЕР">🎬 ЮТУБЕР</option>
+        <option value="💎 VIP ИГРОК">💎 VIP ИГРОК</option>
+        <option value="CUSTOM">✏️ Свой статус (вписать ниже)...</option>
+      </select>
+
+      <input type="text" id="admRoleCustomInp" maxlength="22" placeholder="Своё название статуса..." style="display:none;width:100%;padding:7px;border-radius:8px;border:1px solid #00ff88;background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+
+      <select id="admRoleGradSel" style="width:100%;padding:7px;border-radius:8px;border:1px solid rgba(255,213,79,0.5);background:#09091a;color:#fff;font-size:12px;margin-bottom:6px;">
+        <option value="nd-grad-red">🔴 Красный огонь (Градиент)</option>
+        <option value="nd-grad-gold">🟡 Золотой блеск (Градиент)</option>
+        <option value="nd-grad-green">🟢 Неоново-зелёный (Градиент)</option>
+        <option value="nd-grad-blue">🔵 Кибер-синий (Градиент)</option>
+        <option value="nd-grad-purple">🟣 Фиолетовый неон (Градиент)</option>
+        <option value="nd-grad-rgb">🌈 Переливающийся RGB</option>
+      </select>
+
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-gold" id="admGiveRoleBtn" style="flex:1;padding:8px 5px;font-size:12px;margin:0;">✨ ВЫДАТЬ</button>
+        <button class="btn btn-danger" id="admRemoveRoleBtn" style="flex:1;padding:8px 5px;font-size:12px;margin:0;">🗑️ СНЯТЬ</button>
+      </div>
+    `;
+    anchor.parentNode.insertBefore(box, anchor);
+
+    const presetSel = document.getElementById('admRolePresetSel');
+    const customInp = document.getElementById('admRoleCustomInp');
+    presetSel.onchange = () => {
+      customInp.style.display = presetSel.value === 'CUSTOM' ? 'block' : 'none';
+    };
+
+    document.getElementById('admGiveRoleBtn').onclick = () => {
+      const nick = document.getElementById('admRoleNickInp').value;
+      const grad = document.getElementById('admRoleGradSel').value;
+      const title = presetSel.value === 'CUSTOM' ? customInp.value : presetSel.value;
+      if (!title.trim()) return alert('Впиши название своего статуса!');
+      ndSetPlayerRole(nick, title, grad);
+    };
+
+    document.getElementById('admRemoveRoleBtn').onclick = () => {
+      const nick = document.getElementById('admRoleNickInp').value;
+      ndSetPlayerRole(nick, '', '');
+    };
+  }
+
+  setInterval(() => {
+    renderProfileRoleBadge();
+    injectAdminRoleControls();
+  }, 800);
+})();
+</script>
+
+<!-- === 🔇 БЛОК МУТОВ И ПРЕДУПРЕЖДЕНИЙ В АДМИНКЕ === -->
+<script>
+(function() {
+  const MOD_KEY = 'neonDrift_chatMod_v1';
+  setInterval(() => {
+    const adm = document.getElementById('adminPanel');
+    if (!adm || document.getElementById('admMuteWarnBox')) return;
+    const banBlock = Array.from(adm.querySelectorAll('div')).find(d => (d.innerText || '').includes('БАН И РАЗБАН АККАУНТА') && d.querySelector('input'));
+    const box = document.createElement('div');
+    box.id = 'admMuteWarnBox';
+    box.style.cssText = 'width:100%;max-width:330px;background:rgba(255,170,0,0.08);border:1.5px solid #ffaa00;border-radius:12px;padding:10px;margin:8px 0;';
+    box.innerHTML = `
+      <div style="font-size:13px;font-weight:900;color:#ffaa00;margin-bottom:6px;text-align:center;">🔇 МУТЫ И ВАРНЫ (3/3 = БАН)</div>
+      <input type="text" id="admModNickInp" placeholder="Ник игрока..." style="width:100%;padding:7px;border-radius:8px;border:1px solid #ffaa00;background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+      <input type="number" id="admMuteMinsInp" value="15" min="1" placeholder="Минут мута" style="width:100%;padding:7px;border-radius:8px;border:1px solid rgba(255,170,0,0.5);background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+      <div style="display:flex;gap:5px;margin-bottom:5px;">
+        <button class="btn btn-danger" id="admGiveMuteBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">🔇 МУТ</button>
+        <button class="btn btn-gold" id="admUnmuteBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">🔊 СНЯТЬ МУТ</button>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn btn-danger" id="admGiveWarnBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">⚠️ +1 ВАРН</button>
+        <button class="btn btn-dark" id="admClearWarnsBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;border:1px solid #00ff88;color:#00ff88;">✅ СБРОС ВАРНОВ</button>
+      </div>
+    `;
+    if (banBlock && banBlock.parentNode) banBlock.insertAdjacentElement('afterend', box);
+    else adm.appendChild(box);
+
+    const runMod = async (act) => {
+      const nick = document.getElementById('admModNickInp').value.trim();
+      if (!nick) return alert('Введи ник игрока!');
+      const key = nick.toLowerCase();
+      let all = {}; try { all = JSON.parse(localStorage.getItem(MOD_KEY) || '{}') || {}; } catch (e) {}
+      const rec = all[key] || { warns: 0, muteUntil: 0, muteReason: '' };
+      if (act === 'mute') {
+        const m = Math.max(1, parseInt(document.getElementById('admMuteMinsInp').value, 10) || 15);
+        rec.muteUntil = Date.now() + m * 60000; rec.muteReason = 'Мут от администратора';
+        alert(`🔇 Игроку ${nick} выдан мут на ${m} мин.`);
+      } else if (act === 'unmute') {
+        rec.muteUntil = 0; rec.muteReason = ''; alert(`🔊 Мут с игрока ${nick} снят!`);
+      } else if (act === 'warn') {
+        rec.warns = (rec.warns || 0) + 1;
+        if (rec.warns >= 3) {
+          rec.warns = 0; rec.muteUntil = 0;
+          const banObj = { banned: true, reason: '[Админ • 3/3 варнов]', until: Date.now() + 86400000, label: '24 ч.', at: Date.now() };
+          try { const b = JSON.parse(localStorage.getItem('neonDrift_localBans_v22') || '{}') || {}; b[key] = banObj; localStorage.setItem('neonDrift_localBans_v22', JSON.stringify(b)); } catch (e) {}
+          if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') { try { await onlinePut('/bans/' + encodeURIComponent(key), banObj); } catch (e) {} }
+          alert(`🔨 ${nick} получил 3/3 варнов и забанен на 24 часа!`);
+        } else alert(`⚠️ Игроку ${nick} выдан варн (${rec.warns}/3)!`);
+      } else if (act === 'clear') {
+        rec.warns = 0; alert(`✅ Варны игрока ${nick} сброшены (0/3)!`);
+      }
+      all[key] = rec; localStorage.setItem(MOD_KEY, JSON.stringify(all));
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') { try { await onlinePut('/chatMod/' + encodeURIComponent(key), rec); } catch (e) {} }
+    };
+    document.getElementById('admGiveMuteBtn').onclick = () => runMod('mute');
+    document.getElementById('admUnmuteBtn').onclick = () => runMod('unmute');
+    document.getElementById('admGiveWarnBtn').onclick = () => runMod('warn');
+    document.getElementById('admClearWarnsBtn').onclick = () => runMod('clear');
+  }, 600);
+})();
+</script>
+
+<!-- === 🔇 БЛОК МУТОВ И ПРЕДУПРЕЖДЕНИЙ В АДМИНКЕ === -->
+<script>
+(function() {
+  const MOD_KEY = 'neonDrift_chatMod_v1';
+  setInterval(() => {
+    const adm = document.getElementById('adminPanel');
+    if (!adm || document.getElementById('admMuteWarnBox')) return;
+    const banBlock = Array.from(adm.querySelectorAll('div')).find(d => (d.innerText || '').includes('БАН И РАЗБАН АККАУНТА') && d.querySelector('input'));
+    const box = document.createElement('div');
+    box.id = 'admMuteWarnBox';
+    box.style.cssText = 'width:100%;max-width:330px;background:rgba(255,170,0,0.08);border:1.5px solid #ffaa00;border-radius:12px;padding:10px;margin:8px 0;';
+    box.innerHTML = `
+      <div style="font-size:13px;font-weight:900;color:#ffaa00;margin-bottom:6px;text-align:center;">🔇 МУТЫ И ВАРНЫ (3/3 = БАН)</div>
+      <input type="text" id="admModNickInp" placeholder="Ник игрока..." style="width:100%;padding:7px;border-radius:8px;border:1px solid #ffaa00;background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+      <input type="number" id="admMuteMinsInp" value="15" min="1" placeholder="Минут мута" style="width:100%;padding:7px;border-radius:8px;border:1px solid rgba(255,170,0,0.5);background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+      <div style="display:flex;gap:5px;margin-bottom:5px;">
+        <button class="btn btn-danger" id="admGiveMuteBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">🔇 МУТ</button>
+        <button class="btn btn-gold" id="admUnmuteBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">🔊 СНЯТЬ МУТ</button>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn btn-danger" id="admGiveWarnBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">⚠️ +1 ВАРН</button>
+        <button class="btn btn-dark" id="admClearWarnsBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;border:1px solid #00ff88;color:#00ff88;">✅ СБРОС ВАРНОВ</button>
+      </div>
+    `;
+    if (banBlock && banBlock.parentNode) banBlock.insertAdjacentElement('afterend', box);
+    else adm.appendChild(box);
+
+    const runMod = async (act) => {
+      const nick = document.getElementById('admModNickInp').value.trim();
+      if (!nick) return alert('Введи ник игрока!');
+      const key = nick.toLowerCase();
+      let all = {}; try { all = JSON.parse(localStorage.getItem(MOD_KEY) || '{}') || {}; } catch (e) {}
+      const rec = all[key] || { warns: 0, muteUntil: 0, muteReason: '' };
+      if (act === 'mute') {
+        const m = Math.max(1, parseInt(document.getElementById('admMuteMinsInp').value, 10) || 15);
+        rec.muteUntil = Date.now() + m * 60000; rec.muteReason = 'Мут от администратора';
+        alert(`🔇 Игроку ${nick} выдан мут на ${m} мин.`);
+      } else if (act === 'unmute') {
+        rec.muteUntil = 0; rec.muteReason = ''; alert(`🔊 Мут с игрока ${nick} снят!`);
+      } else if (act === 'warn') {
+        rec.warns = (rec.warns || 0) + 1;
+        if (rec.warns >= 3) {
+          rec.warns = 0; rec.muteUntil = 0;
+          const banObj = { banned: true, reason: '[Админ • 3/3 варнов]', until: Date.now() + 86400000, label: '24 ч.', at: Date.now() };
+          try { const b = JSON.parse(localStorage.getItem('neonDrift_localBans_v22') || '{}') || {}; b[key] = banObj; localStorage.setItem('neonDrift_localBans_v22', JSON.stringify(b)); } catch (e) {}
+          if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') { try { await onlinePut('/bans/' + encodeURIComponent(key), banObj); } catch (e) {} }
+          alert(`🔨 ${nick} получил 3/3 варнов и забанен на 24 часа!`);
+        } else alert(`⚠️ Игроку ${nick} выдан варн (${rec.warns}/3)!`);
+      } else if (act === 'clear') {
+        rec.warns = 0; alert(`✅ Варны игрока ${nick} сброшены (0/3)!`);
+      }
+      all[key] = rec; localStorage.setItem(MOD_KEY, JSON.stringify(all));
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') { try { await onlinePut('/chatMod/' + encodeURIComponent(key), rec); } catch (e) {} }
+    };
+    document.getElementById('admGiveMuteBtn').onclick = () => runMod('mute');
+    document.getElementById('admUnmuteBtn').onclick = () => runMod('unmute');
+    document.getElementById('admGiveWarnBtn').onclick = () => runMod('warn');
+    document.getElementById('admClearWarnsBtn').onclick = () => runMod('clear');
+  }, 600);
+})();
+</script>
+<!-- === ⭐ ЕДИНЫЙ СТАБИЛЬНЫЙ ФИКС (БЕЗ МИГАНИЯ) === -->
+<script>
+(function() {
+  const ROLES_KEY = 'neonDrift_playerRoles_v1';
+  const TITLES_KEY = 'neonDriftCustomTitles';
+  const MOD_KEY = 'neonDrift_chatMod_v1';
+
+  let rolesCache = {};
+  try { rolesCache = JSON.parse(localStorage.getItem(ROLES_KEY) || '{}') || {}; } catch (e) {}
+  if (!rolesCache['ded123']) rolesCache['ded123'] = { title: '👑 ВЛАДЕЛЕЦ', grad: 'nd-grad-red' };
+
+  function getCleanNick(txt) {
+    let s = String(txt || '').replace('(Это вы)', '').trim();
+    s = s.split(/[\u{1FA99}\u{1F48E}\u{2744}\u{2728}\u{1F3C1}\u{2B50}\u{1F525}•:]/u)[0].trim();
+    return s.includes(' ') ? s.split(/\s+/)[0].trim() : s;
+  }
+
+  // Загружаем роли и титулы из облака раз в 6 секунд
+  async function syncCloudOnce() {
+    if (typeof onlineReady !== 'function' || !onlineReady() || typeof onlineGet !== 'function') return;
+    try {
+      const r = await onlineGet('/playerRoles');
+      if (r && typeof r === 'object') {
+        Object.keys(r).forEach(k => { if (r[k] && r[k].title) rolesCache[k.toLowerCase()] = r[k]; });
+        localStorage.setItem(ROLES_KEY, JSON.stringify(rolesCache));
+      }
+    } catch (e) {}
+    try {
+      let loc = []; try { loc = JSON.parse(localStorage.getItem(TITLES_KEY) || '[]') || []; } catch (e) {}
+      const rem = await onlineGet('/customTitles');
+      const remArr = Array.isArray(rem) ? rem : (rem && typeof rem === 'object' ? Object.values(rem) : []);
+      const map = {};
+      [...remArr, ...loc].forEach(t => { if (t && t.id && t.name) map[t.id] = t; });
+      const merged = Object.values(map);
+      if (merged.length > 0) localStorage.setItem(TITLES_KEY, JSON.stringify(merged));
+    } catch (e) {}
+  }
+
+  // Однократное обновление ранга только при смене ника в окне поиска (без циклов и мигания)
+  let lastInspectedNick = '';
+  function checkInspectOnce() {
+    const modal = document.getElementById('playerInspectModal');
+    const body = document.getElementById('inspectBody');
+    if (!modal || !body || modal.classList.contains('hidden')) {
+      lastInspectedNick = '';
+      return;
+    }
+    const nickEl = body.querySelector('.profile-nick');
+    if (!nickEl) return;
+
+    const nick = getCleanNick(nickEl.textContent);
+    if (!nick) return;
+    const key = nick.toLowerCase();
+
+    // Если уже отрисовали для этого игрока и плашка на месте — ничего не трогаем!
+    const existing = document.getElementById('ndFinalInspectRole');
+    if (lastInspectedNick === key && existing) return;
+    lastInspectedNick = key;
+
+    // Убираем любые старые плашки ролей внутри модалки
+    modal.querySelectorAll('.nd-role-badge').forEach(el => {
+      if (el.id !== 'ndFinalInspectRole') el.remove();
+    });
+
+    const role = rolesCache[key] || { title: '🎮 ИГРОК', grad: 'nd-grad-blue' };
+    let badge = existing;
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.id = 'ndFinalInspectRole';
+      badge.style.cssText = 'margin: 0 auto 8px auto; text-align: center;';
+      body.parentNode.insertBefore(badge, body);
+    }
+    badge.innerHTML = `<span class="nd-role-badge ${role.grad || 'nd-grad-blue'}" style="font-size:13px;padding:5px 15px;">${role.title}</span>`;
+  }
+
+  // Включаем русскую клавиатуру на всех текстовых полях
+  function fixRuKeyboard() {
+    document.querySelectorAll('input').forEach(inp => {
+      if (inp.type === 'number' || inp.type === 'password' || inp.type === 'checkbox') return;
+      if (inp.type !== 'text') inp.type = 'text';
+      if (inp.getAttribute('inputmode') !== 'text') inp.setAttribute('inputmode', 'text');
+    });
+  }
+  function renderCustomTitlesOnce() {
+    let custom = [];
+    try { custom = JSON.parse(localStorage.getItem(TITLES_KEY) || '[]') || []; } catch (e) {}
+    if (!custom.length) return;
+
+    const headers = Array.from(document.querySelectorAll('div, h2, h3, span'));
+    const titleHeader = headers.find(el => el.children.length === 0 && (el.textContent || '').trim().includes('ВЫБОР ТИТУЛА'));
+    if (!titleHeader || !titleHeader.parentElement) return;
+
+    let box = document.getElementById('ndCustomTitlesBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ndCustomTitlesBox';
+      box.style.cssText = 'width:100%;margin-top:8px;display:flex;flex-direction:column;gap:8px;';
+      titleHeader.insertAdjacentElement('afterend', box);
+    }
+
+    const activeId = localStorage.getItem('neonDrift_activeCustomId') || '';
+    const sig = custom.map(c => c.id + ':' + (activeId === c.id ? '1' : '0')).join('|');
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+
+    box.innerHTML = custom.map(ct => {
+      const eq = activeId === ct.id;
+      return `
+        <div style="background:rgba(0,255,136,0.08);border:1.5px solid #00ff88;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="text-align:left;flex:1;">
+            <span class="neon-title-badge is-active" style="background:${ct.grad || 'linear-gradient(90deg,#ff0044,#ffd700,#00f0ff)'};display:inline-block;margin-bottom:4px;">${ct.name}</span>
+            <div style="font-size:11.5px;color:#ffd166;">📌 ${ct.desc || 'Эксклюзивный титул'}</div>
+            <div style="font-size:11.5px;color:#00ff88;font-weight:bold;">✅ Открыто</div>
+          </div>
+          <button data-nd-equip="${ct.id}" ${eq ? 'disabled' : ''} style="background:${eq ? '#37474f' : '#00e676'};color:${eq ? '#b0bec5' : '#04120a'};border:none;border-radius:8px;padding:8px 14px;font-weight:900;font-size:12px;cursor:${eq ? 'default' : 'pointer'};">
+            ${eq ? 'НАДЕТО' : 'НАДЕТЬ'}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    box.querySelectorAll('[data-nd-equip]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute('data-nd-equip');
+        const chosen = custom.find(c => c.id === id);
+        if (!chosen) return;
+        localStorage.setItem('neonDrift_activeCustomId', chosen.id);
+        if (typeof save === 'object' && save) {
+          save.titleId = chosen.id;
+          save.customTitle = chosen;
+          if (typeof saveGame === 'function') saveGame();
+        }
+        box.dataset.sig = '';
+        renderCustomTitlesOnce();
+        if (typeof showToast === 'function') showToast(`✨ Титул «${chosen.name}» надет!`);
+      };
+    });
+  }
+
+  function injectAdminModOnce() {
+    const adm = document.getElementById('adminPanel');
+    if (!adm || document.getElementById('admMuteWarnBox')) return;
+    const banBlock = Array.from(adm.querySelectorAll('div')).find(d => (d.innerText || '').includes('БАН И РАЗБАН АККАУНТА') && d.querySelector('input'));
+    const box = document.createElement('div');
+    box.id = 'admMuteWarnBox';
+    box.style.cssText = 'width:100%;max-width:330px;background:rgba(255,170,0,0.08);border:1.5px solid #ffaa00;border-radius:12px;padding:10px;margin:8px 0;';
+    box.innerHTML = `
+      <div style="font-size:13px;font-weight:900;color:#ffaa00;margin-bottom:6px;text-align:center;">🔇 МУТЫ И ВАРНЫ (3/3 = БАН)</div>
+      <input type="text" id="admModNickInp" placeholder="Ник игрока..." style="width:100%;padding:7px;border-radius:8px;border:1px solid #ffaa00;background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+      <input type="number" id="admMuteMinsInp" value="15" min="1" placeholder="Минут мута" style="width:100%;padding:7px;border-radius:8px;border:1px solid rgba(255,170,0,0.5);background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+      <div style="display:flex;gap:5px;margin-bottom:5px;">
+        <button class="btn btn-danger" id="admGiveMuteBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">🔇 МУТ</button>
+        <button class="btn btn-gold" id="admUnmuteBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">🔊 СНЯТЬ МУТ</button>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn btn-danger" id="admGiveWarnBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;">⚠️ +1 ВАРН</button>
+        <button class="btn btn-dark" id="admClearWarnsBtn" style="flex:1;padding:7px;font-size:11.5px;margin:0;border:1px solid #00ff88;color:#00ff88;">✅ СБРОС ВАРНОВ</button>
+      </div>
+    `;
+    if (banBlock && banBlock.parentNode) banBlock.insertAdjacentElement('afterend', box);
+    else adm.appendChild(box);
+
+    const runMod = async (act) => {
+      const nick = document.getElementById('admModNickInp').value.trim();
+      if (!nick) return alert('Введи ник игрока!');
+      const key = nick.toLowerCase();
+      let all = {}; try { all = JSON.parse(localStorage.getItem(MOD_KEY) || '{}') || {}; } catch (e) {}
+      const rec = all[key] || { warns: 0, muteUntil: 0, muteReason: '' };
+      if (act === 'mute') {
+        const m = Math.max(1, parseInt(document.getElementById('admMuteMinsInp').value, 10) || 15);
+        rec.muteUntil = Date.now() + m * 60000; rec.muteReason = 'Мут от администратора';
+        alert(`🔇 Игроку ${nick} выдан мут на ${m} мин.`);
+      } else if (act === 'unmute') {
+        rec.muteUntil = 0; rec.muteReason = ''; alert(`🔊 Мут с игрока ${nick} снят!`);
+      } else if (act === 'warn') {
+        rec.warns = (rec.warns || 0) + 1;
+        if (rec.warns >= 3) {
+          rec.warns = 0; rec.muteUntil = 0;
+          alert(`🔨 ${nick} получил 3/3 варнов и забанен на 24 часа!`);
+        } else alert(`⚠️ Игроку ${nick} выдан варн (${rec.warns}/3)!`);
+      } else if (act === 'clear') {
+        rec.warns = 0; alert(`✅ Варны игрока ${nick} сброшены (0/3)!`);
+      }
+      all[key] = rec; localStorage.setItem(MOD_KEY, JSON.stringify(all));
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') { try { await onlinePut('/chatMod/' + encodeURIComponent(key), rec); } catch (e) {} }
+    };
+    document.getElementById('admGiveMuteBtn').onclick = () => runMod('mute');
+    document.getElementById('admUnmuteBtn').onclick = () => runMod('unmute');
+    document.getElementById('admGiveWarnBtn').onclick = () => runMod('warn');
+    document.getElementById('admClearWarnsBtn').onclick = () => runMod('clear');
+  }
+
+  syncCloudOnce();
+  setInterval(syncCloudOnce, 6000);
+  setInterval(() => {
+    checkInspectOnce();
+    fixRuKeyboard();
+    renderCustomTitlesOnce();
+    injectAdminModOnce();
+  }, 500);
+})();
+</script>
+<!-- === 👑 БЛОК: МГНОВЕННАЯ ПОДМЕНА ТИТУЛА БЕЗ МИГАНИЯ + ВЫБОР СТАНДАРТНЫХ === -->
+<script>
+(function() {
+  const ACTIVE_CUSTOM_KEY = 'neonDrift_activeCustomId';
+  const TITLES_KEY = 'neonDriftCustomTitles';
+
+  function getActiveCustomTitle() {
+    const activeId = localStorage.getItem(ACTIVE_CUSTOM_KEY) || '';
+    if (!activeId) return null;
+    try {
+      const custom = JSON.parse(localStorage.getItem(TITLES_KEY) || '[]') || [];
+      return custom.find(c => c.id === activeId) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // 1. При клике на любую кнопку "НАДЕТЬ" у стандартного титула — сразу сбрасываем кастомный
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.hasAttribute('data-nd-equip')) return;
+    if (btn.textContent.trim() === 'НАДЕТЬ') {
+      localStorage.removeItem(ACTIVE_CUSTOM_KEY);
+      if (typeof save === 'object' && save) {
+        delete save.customTitle;
+      }
+      const box = document.getElementById('ndCustomTitlesBox');
+      if (box) box.dataset.sig = '';
+    }
+  }, true);
+
+  // 2. Мгновенная замена текста плашки при любой отрисовке (без задержки setInterval)
+  function patchTitleBadgesNow() {
+    const ct = getActiveCustomTitle();
+
+    // Обновляем кнопки в списке "ВЫБОР ТИТУЛА"
+    const box = document.getElementById('ndCustomTitlesBox');
+    if (box && box.parentElement) {
+      Array.from(box.parentElement.querySelectorAll('button')).forEach(b => {
+        if (!b.hasAttribute('data-nd-equip') && b.textContent.trim() === 'НАДЕТО' && ct) {
+          b.textContent = 'НАДЕТЬ';
+          b.disabled = false;
+          b.style.background = '#00e676';
+          b.style.color = '#04120a';
+        }
+      });
+    }
+
+    if (!ct) return;
+
+    // Меняем плашку в поиске профиля (только для себя)
+    const body = document.getElementById('inspectBody');
+    if (body) {
+      const nickTxt = (body.querySelector('.profile-nick')?.textContent || '').toLowerCase();
+      const myNick = ((typeof getAccNick === 'function' && getAccNick()) || (typeof save === 'object' && save?.profile?.nick) || 'ded123').toLowerCase();
+      if (nickTxt.includes(myNick)) {
+        const badge = body.querySelector('.neon-title-badge');
+        if (badge && badge.textContent !== ct.name) {
+          badge.textContent = ct.name;
+          if (ct.grad) badge.style.background = ct.grad;
+        }
+      }
+    }
+  }
+
+  // Наблюдатель срабатывает синхронно в тот же кадр, когда старый скрипт меняет текст
+  const observer = new MutationObserver(() => {
+    observer.disconnect();
+    patchTitleBadgesNow();
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  patchTitleBadgesNow();
 })();
 </script>
 
