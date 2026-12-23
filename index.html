@@ -26634,6 +26634,246 @@ html, body {
   setInterval(runAntiCheatTick, 500);
 })();
 </script>
+<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ (СТАТУСЫ + ОТВЕТЫ + TELEGRAM) === -->
+<div id="nd-support-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
+    <div style="background: linear-gradient(180deg, #09171a 0%, #050a0c 100%); border: 2px solid #00d4ff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 212, 255, 0.35); color: #fff; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 212, 255, 0.12); border-bottom: 1px solid rgba(0, 212, 255, 0.3);">
+            <div style="font-size: 16px; font-weight: 800; color: #00d4ff; letter-spacing: 0.5px;">👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ</div>
+            <button onclick="document.getElementById('nd-support-modal').style.display='none'" style="background: rgba(255,68,68,0.15); border: 1px solid #ff4444; color: #ff4444; width: 30px; height: 30px; border-radius: 8px; font-weight: bold; cursor: pointer;">✖</button>
+        </div>
+        <div style="padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: left;">
+            <a id="ndTgLinkBtn" href="https://t.me" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; background: linear-gradient(90deg, #0088cc, #00aaff); color: #fff; text-decoration: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; box-shadow: 0 0 12px rgba(0,136,204,0.4);">
+                ✈️ НАПИСАТЬ В TELEGRAM (@wSubnatica)
+            </a>
+            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin: 2px 0;"></div>
+            <label style="font-size: 12px; color: #00d4ff; font-weight: bold;">Тема обращения в игре:</label>
+            <select id="ndSupportTopic" style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13.5px;">
+                <option value="❓ Вопрос по игре">❓ Вопрос по игре</option>
+                <option value="🐞 Нашёл баг / ошибку">🐞 Нашёл баг / ошибку</option>
+                <option value="💡 Предложение / идея">💡 Предложение / идея</option>
+                <option value="🔨 Обжалование бана">🔨 Обжалование бана</option>
+                <option value="🚨 Жалоба на игрока">🚨 Жалоба на игрока</option>
+            </select>
+            <textarea id="ndSupportText" rows="3" maxlength="300" placeholder="Напиши вопрос или жалобу (до 300 символов)..." style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13px; resize: none; font-family: inherit;"></textarea>
+            <button id="ndSupportSendBtn" style="width: 100%; padding: 11px; background: #00ff88; color: #04120a; border: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; cursor: pointer;">
+                📨 ОТПРАВИТЬ В ИГРЕ
+            </button>
+            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin-top: 4px; padding-top: 8px;">
+                <div style="font-size: 12.5px; font-weight: bold; color: #ffd54f; margin-bottom: 6px;">📬 МОИ ТИКЕТЫ И СТАТУСЫ:</div>
+                <div id="ndMyTicketsList" style="max-height: 180px; overflow-y: auto; font-size: 12.5px; color: #ccc;">Загрузка...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+  let lastTicketSent = 0;
+
+  function getSenderNick() {
+    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim();
+    if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim();
+    return 'Гость';
+  }
+
+  function renderStatusBadge(status) {
+    if (status === 'working') return '<span style="background:rgba(255,193,7,0.2);color:#ffd54f;border:1px solid #ffd54f;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">🛠️ В работе</span>';
+    if (status === 'closed') return '<span style="background:rgba(255,68,68,0.2);color:#ff6b6b;border:1px solid #ff4444;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">🔒 Закрыт</span>';
+    return '<span style="background:rgba(0,212,255,0.2);color:#00d4ff;border:1px solid #00d4ff;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">⏳ В ожидании</span>';
+  }
+  async function loadMySupportReplies() {
+    const listEl = document.getElementById('ndMyTicketsList');
+    if (!listEl) return;
+    const myNick = getSenderNick().toLowerCase();
+    let all = [];
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+      try {
+        const rem = await onlineGet('/supportTickets');
+        if (rem && typeof rem === 'object') all = Object.values(rem);
+      } catch (e) {}
+    }
+    if (!all.length) {
+      try { all = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]'); } catch (e) {}
+    }
+
+    const mine = all.filter(t => (t.nick || '').toLowerCase() === myNick).sort((a, b) => (b.at || 0) - (a.at || 0));
+    if (!mine.length) {
+      listEl.innerHTML = '<div style="color:#777;font-size:12px;">Ты ещё не отправлял вопросов.</div>';
+      return;
+    }
+
+    listEl.innerHTML = mine.map(t => `
+      <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(0,212,255,0.25);border-radius:8px;padding:8px;margin-bottom:7px;opacity:${t.status === 'closed' ? '0.75' : '1'};">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span style="color:#00d4ff;font-size:11px;">${String(t.topic).replace(/</g,'&lt;')} • ${t.time || ''}</span>
+          ${renderStatusBadge(t.status)}
+        </div>
+        <div style="color:#fff;margin:3px 0;"><b>Ты:</b> ${String(t.text).replace(/</g,'&lt;')}</div>
+        ${t.reply 
+          ? `<div style="background:rgba(0,255,136,0.12);border-left:3px solid #00ff88;padding:5px;border-radius:5px;color:#00ff88;margin-top:4px;"><b>👨‍💻 Разработчик:</b> ${String(t.reply).replace(/</g,'&lt;')}</div>`
+          : ''
+        }
+        ${t.status === 'closed' ? '<div style="color:#ff8a80;font-size:11px;margin-top:4px;">🔒 Обращение закрыто разработчиком.</div>' : ''}
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('ndSupportSendBtn').onclick = async () => {
+    const now = Date.now();
+    if (now - lastTicketSent < 60000) return alert('⏳ Подожди 1 минуту перед отправкой следующего сообщения!');
+
+    const topic = document.getElementById('ndSupportTopic').value;
+    const text = (document.getElementById('ndSupportText').value || '').trim();
+    if (text.length < 4) return alert('Напиши вопрос подробнее (минимум 4 символа)!');
+
+    const nick = getSenderNick();
+    const ticketId = 't_' + now + '_' + Math.floor(Math.random() * 1000);
+    const ticketObj = {
+      id: ticketId,
+      nick: nick,
+      topic: topic,
+      text: text,
+      reply: '',
+      status: 'pending',
+      time: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      at: now
+    };
+
+    try {
+      const loc = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]');
+      loc.push(ticketObj);
+      localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
+    } catch (e) {}
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+      try { await onlinePut('/supportTickets/' + ticketId, ticketObj); } catch (e) {}
+    }
+
+    lastTicketSent = now;
+    document.getElementById('ndSupportText').value = '';
+    alert('✅ Тикет создан! Статус: В ожидании.');
+    loadMySupportReplies();
+  };
+
+  window.ndUpdateTicket = async function(ticketId, action) {
+    let replyText = null;
+    if (action === 'reply') {
+      const ans = prompt('Введи ответ игроку:');
+      if (ans === null || !ans.trim()) return;
+      replyText = ans.trim();
+    } else if (action === 'close') {
+      if (!confirm('Закрыть этот тикет? Он закроется и у тебя, и у игрока.')) return;
+    }
+
+    try {
+      const loc = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]');
+      const idx = loc.findIndex(x => x.id === ticketId);
+      if (idx !== -1) {
+        if (action === 'work') loc[idx].status = 'working';
+        if (action === 'reply') { loc[idx].reply = replyText; if (loc[idx].status === 'pending') loc[idx].status = 'working'; }
+        if (action === 'close') loc[idx].status = 'closed';
+        localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
+      }
+    } catch (e) {}
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function') {
+      try {
+        const item = await onlineGet('/supportTickets/' + ticketId);
+        if (item) {
+          if (action === 'work') item.status = 'working';
+          if (action === 'reply') { item.reply = replyText; if (item.status === 'pending') item.status = 'working'; }
+          if (action === 'close') item.status = 'closed';
+          await onlinePut('/supportTickets/' + ticketId, item);
+        }
+      } catch (e) {}
+    }
+
+    const loadBtn = document.getElementById('admLoadTicketsBtn');
+    if (loadBtn) loadBtn.click();
+  };
+  function injectSupportUI() {
+    const rulesBtn = document.getElementById('rulesBtn');
+    if (rulesBtn && !document.getElementById('devSupportMenuBtn')) {
+      const btn = document.createElement('button');
+      btn.id = 'devSupportMenuBtn';
+      btn.className = 'btn btn-dark';
+      btn.innerHTML = '👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ';
+      btn.onclick = () => {
+        document.getElementById('nd-support-modal').style.display = 'flex';
+        loadMySupportReplies();
+      };
+      rulesBtn.parentNode.insertBefore(btn, rulesBtn.nextSibling);
+    }
+
+    const adm = document.getElementById('adminPanel');
+    const anchor = document.getElementById('admResetAllBtn');
+    if (adm && anchor && !document.getElementById('admSupportBox')) {
+      const box = document.createElement('div');
+      box.id = 'admSupportBox';
+      box.style.cssText = 'width:100%;max-width:330px;background:rgba(0,212,255,0.08);border:1.5px solid #00d4ff;border-radius:10px;padding:9px;margin:8px 0;';
+      box.innerHTML = `
+        <div style="font-size:12.5px;font-weight:bold;color:#00d4ff;margin-bottom:6px;text-align:center;">📩 ТИКЕТЫ ИГРОКОВ</div>
+        <div style="display:flex;gap:6px;margin-bottom:6px;">
+          <button class="btn btn-dark" id="admLoadTicketsBtn" style="flex:1;padding:7px;font-size:12px;margin:0;border-color:#00d4ff;color:#00d4ff;">🔄 ОБНОВИТЬ</button>
+          <button class="btn btn-danger" id="admClearTicketsBtn" style="flex:1;padding:7px;font-size:12px;margin:0;">🗑️ УДАЛИТЬ ВСЕ</button>
+        </div>
+        <div id="admTicketsList" style="max-height:250px;overflow-y:auto;font-size:12px;text-align:left;color:#ddd;">Нажми «Обновить», чтобы загрузить тикеты</div>
+      `;
+      anchor.parentNode.insertBefore(box, anchor);
+
+      document.getElementById('admLoadTicketsBtn').onclick = async () => {
+        const listEl = document.getElementById('admTicketsList');
+        listEl.innerHTML = 'Загрузка...';
+        let items = [];
+        if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+          try {
+            const rem = await onlineGet('/supportTickets');
+            if (rem && typeof rem === 'object') items = Object.values(rem);
+          } catch (e) {}
+        }
+        if (!items.length) {
+          try { items = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]'); } catch (e) {}
+        }
+        items.sort((a, b) => (b.at || 0) - (a.at || 0));
+        if (!items.length) {
+          listEl.innerHTML = '<div style="text-align:center;color:#888;padding:6px;">Тикетов пока нет</div>';
+          return;
+        }
+        listEl.innerHTML = items.map(t => `
+          <div style="background:rgba(0,0,0,0.45);border-left:3px solid ${t.status === 'closed' ? '#ff4444' : (t.status === 'working' ? '#ffd54f' : '#00d4ff')};padding:7px;margin-bottom:6px;border-radius:6px;opacity:${t.status === 'closed' ? '0.65' : '1'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="color:#00d4ff;font-weight:bold;">${String(t.nick).replace(/</g,'&lt;')}</span>
+              ${renderStatusBadge(t.status)}
+            </div>
+            <div style="color:#ffd54f;font-size:11px;margin:2px 0;">${String(t.topic).replace(/</g,'&lt;')} • ${t.time || ''}</div>
+            <div style="color:#fff;margin-bottom:5px;">${String(t.text).replace(/</g,'&lt;')}</div>
+            ${t.reply ? `<div style="color:#00ff88;font-size:11px;margin-bottom:5px;">✅ Ответ: ${String(t.reply).replace(/</g,'&lt;')}</div>` : ''}
+            ${t.status !== 'closed' ? `
+              <div style="display:flex;gap:4px;margin-top:4px;">
+                ${t.status !== 'working' ? `<button onclick="ndUpdateTicket('${t.id}','work')" style="flex:1;padding:5px;background:#ffd54f;color:#000;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">🛠️ В РАБОТУ</button>` : ''}
+                <button onclick="ndUpdateTicket('${t.id}','reply')" style="flex:1;padding:5px;background:#00d4ff;color:#000;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">💬 ОТВЕТИТЬ</button>
+                <button onclick="ndUpdateTicket('${t.id}','close')" style="flex:1;padding:5px;background:#ff4444;color:#fff;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">🔒 ЗАКРЫТЬ</button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('');
+      };
+
+      document.getElementById('admClearTicketsBtn').onclick = async () => {
+        if (!confirm('Удалить все тикеты из базы?')) return;
+        localStorage.removeItem('nd_support_tickets');
+        if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+          try { await onlinePut('/supportTickets', null); } catch (e) {}
+        }
+        document.getElementById('admTicketsList').innerHTML = '<div style="text-align:center;color:#888;padding:6px;">Список очищен</div>';
+      };
+    }
+  }
+
+  setInterval(injectSupportUI, 1000);
+})();
+</script>
 
 </body>
 </html>
