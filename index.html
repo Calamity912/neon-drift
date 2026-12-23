@@ -26276,7 +26276,7 @@ html, body {
                     <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 45 минут.</span>
                 </div>
                 <div style="margin-bottom: 8px;">
-                    <b>1.2.</b> Запрещён спам, флуд (более 3 одинаковых сообщений подряд) и злоупотребление КАПСОМ.<br>
+                    <b>1.2.</b> Запрещён спам, флуд (более 5 одинаковых сообщений подряд) и злоупотребление КАПСОМ.<br>
                     <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 30 минут.</span>
                 </div>
                 <div style="margin-bottom: 8px;">
@@ -26334,11 +26334,11 @@ html, body {
     </div>
 </div>
 
-<!-- === 🤖 БОТ-МОДЕРАТОР И АНТИЧИТ === -->
+<!-- === 🤖 БОТ-МОДЕРАТОР, АНТИЧИТ И ОЧИСТКА ЧАТА === -->
 <script>
 (function() {
   const BAN_CACHE_KEY = 'neonDrift_localBans_v22';
-  const ADMIN_NICKS = ['ded123']; // Твой главный ник, который бот никогда не забанит
+  const ADMIN_NICKS = ['ded123'];
 
   const BAD_WORDS = [
     'хуй', 'пизд', 'ебат', 'ебан', 'бля', 'сука', 'пидор', 'пидар', 
@@ -26357,6 +26357,49 @@ html, body {
   function isPlayerAdmin() {
     const nick = getBotTargetNick().toLowerCase();
     return ADMIN_NICKS.includes(nick);
+  }
+
+  async function fixExpiredBanFlicker() {
+    const nick = getBotTargetNick();
+    if (!nick) return;
+    const key = nick.toLowerCase();
+
+    try {
+      const cache = JSON.parse(localStorage.getItem(BAN_CACHE_KEY) || '{}') || {};
+      const info = cache[key];
+      if (info && info.banned && info.until && info.until > 0 && Date.now() >= info.until) {
+        delete cache[key];
+        localStorage.setItem(BAN_CACHE_KEY, JSON.stringify(cache));
+
+        if (typeof save === 'object' && save) {
+          save.isBanned = false;
+          save.banReason = '';
+          save.banUntil = 0;
+        }
+
+        if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+          const accs = loadAccounts() || {};
+          if (accs[key]) {
+            accs[key].banned = false;
+            accs[key].banReason = '';
+            accs[key].banUntil = 0;
+            if (accs[key].snap) {
+              accs[key].snap.isBanned = false;
+              accs[key].snap.banReason = '';
+              accs[key].snap.banUntil = 0;
+            }
+            storeAccounts(accs);
+          }
+        }
+
+        const ov = document.getElementById('banBlockOverlay');
+        if (ov) ov.remove();
+
+        if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+          await onlinePut('/bans/' + encodeURIComponent(key), null);
+        }
+      }
+    } catch (e) {}
   }
 
   async function botIssueAutoBan(ruleCode, durationMs, durationLabel, reasonText) {
@@ -26417,12 +26460,10 @@ html, body {
       } catch (e) {}
     }
   }
-
-  let msgTimestamps = [];
   let lastMsgText = '';
   let repeatCount = 0;
 
-  function checkChatMessageViolations(text) {
+  function checkChatMessageViolations(text, skipFloodCheck) {
     if (isPlayerAdmin()) return false;
     const clean = String(text || '').trim();
     if (!clean) return false;
@@ -26438,20 +26479,20 @@ html, body {
       return true;
     }
 
-    const now = Date.now();
-    msgTimestamps = msgTimestamps.filter(t => now - t < 5000);
-    msgTimestamps.push(now);
+    if (!skipFloodCheck) {
+      if (lower === lastMsgText) {
+        repeatCount++;
+      } else {
+        lastMsgText = lower;
+        repeatCount = 1;
+      }
 
-    if (lower === lastMsgText) {
-      repeatCount++;
-    } else {
-      lastMsgText = lower;
-      repeatCount = 1;
-    }
-
-    if (msgTimestamps.length > 3 || repeatCount >= 3) {
-      botIssueAutoBan('1.2', 30 * 60 * 1000, '30 мин.', 'Спам и флуд сообщениями в чате');
-      return true;
+      if (repeatCount >= 5) {
+        repeatCount = 0;
+        lastMsgText = '';
+        botIssueAutoBan('1.2', 30 * 60 * 1000, '30 мин.', 'Флуд (5 одинаковых сообщений подряд) в чате');
+        return true;
+      }
     }
 
     const letters = clean.replace(/[^a-zA-Zа-яА-ЯёЁ]/g, '');
@@ -26473,15 +26514,21 @@ html, body {
       inp.dataset.botHooked = '1';
 
       const blockAction = (e) => {
-        if (checkChatMessageViolations(inp.value)) {
-          e.stopImmediatePropagation();
-          e.preventDefault();
+        if (checkChatMessageViolations(inp.value, false)) {
+          if (e) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
           inp.value = '';
         }
       };
 
       inp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') blockAction(e);
+        if (e.key === 'Enter' || e.keyCode === 13) blockAction(e);
+      }, true);
+
+      inp.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' || e.keyCode === 13) blockAction(e);
       }, true);
 
       const parent = inp.parentElement;
@@ -26489,7 +26536,7 @@ html, body {
         const sendBtn = parent.querySelector('button');
         if (sendBtn && !sendBtn.dataset.botHooked) {
           sendBtn.dataset.botHooked = '1';
-          ['pointerdown', 'touchstart', 'click'].forEach(evt => {
+          ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(evt => {
             sendBtn.addEventListener(evt, blockAction, true);
           });
         }
@@ -26497,11 +26544,59 @@ html, body {
     });
   }
 
+  let checkedDomMessages = new Set();
+  function scanChatDomForViolations() {
+    if (isPlayerAdmin()) return;
+    const myNick = getBotTargetNick();
+    if (!myNick) return;
+
+    const chatBox = document.getElementById('chatMessages') || document.getElementById('globalChatBox') || document.querySelector('[id*="chat" i][style*="overflow"]');
+    if (!chatBox) return;
+
+    const items = Array.from(chatBox.children);
+    items.slice(-5).forEach(el => {
+      const txt = (el.innerText || '').trim();
+      if (!txt || checkedDomMessages.has(txt)) return;
+      checkedDomMessages.add(txt);
+
+      if (txt.includes(myNick)) {
+        const bodyOnly = txt.replace(myNick, '');
+        checkChatMessageViolations(bodyOnly, true);
+      }
+    });
+  }
+
+  function fixClearChatButton() {
+    const btns = Array.from(document.querySelectorAll('button'));
+    const clearBtn = btns.find(b => (b.innerText || '').includes('ОЧИСТИТЬ ОБЩИЙ ЧАТ'));
+    if (clearBtn && !clearBtn.dataset.botClearFixed) {
+      clearBtn.dataset.botClearFixed = '1';
+      clearBtn.onclick = async () => {
+        if (!confirm('Точно очистить весь общий чат для всех игроков?')) return;
+        const boxes = document.querySelectorAll('#chatMessages, #globalChatBox, #onlineChatList');
+        boxes.forEach(b => b.innerHTML = '<div style="text-align:center;color:#888;padding:15px;">Чат очищен администратором</div>');
+        
+        if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+          try {
+            await onlinePut('/chat', null);
+            await onlinePut('/globalChat', null);
+            await onlinePut('/messages', null);
+          } catch (e) {}
+        }
+        alert('🧹 Общий чат полностью очищен!');
+      };
+    }
+  }
+
   let lastCoins = null;
   let lastRubies = null;
 
   function runAntiCheatTick() {
+    fixExpiredBanFlicker();
     hookChatInput();
+    scanChatDomForViolations();
+    fixClearChatButton();
+
     if (isPlayerAdmin()) return;
 
     const nick = getBotTargetNick();
@@ -26536,7 +26631,7 @@ html, body {
     }
   }
 
-  setInterval(runAntiCheatTick, 800);
+  setInterval(runAntiCheatTick, 500);
 })();
 </script>
 
