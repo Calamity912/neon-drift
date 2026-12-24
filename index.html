@@ -6133,6 +6133,88 @@ try {
 })();
 } catch (err) { console.error(err); }
 </script>
+<!-- ===== ФИКС КНОПКИ "ОБНУЛИТЬ ПРОГРЕСС ИГРОКА" ===== -->
+<script>
+try {
+(function() {
+  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+
+  document.addEventListener('click', async function(e) {
+    const btn = e.target && e.target.closest ? e.target.closest('#admPResetBtn') : null;
+    if (!btn) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const inp = document.getElementById('admPNick');
+    const rawNick = (inp ? inp.value : '').trim();
+    if (!rawNick) return msg('❌ Сначала введи ник игрока и нажми «НАЙТИ»!');
+
+    const key = rawNick.toLowerCase();
+    if (!confirm(`Точно полностью обнулить прогресс игрока «${rawNick}»?`)) return;
+
+    btn.disabled = true;
+    const origText = btn.textContent;
+    btn.textContent = '⏳ ОБНУЛЕНИЕ...';
+
+    try {
+      let acc = null;
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+        acc = await onlineGet('/accounts/' + encodeURIComponent(key));
+      }
+      if (!acc && typeof loadAccounts === 'function') {
+        const localAccs = loadAccounts();
+        if (localAccs && localAccs[key]) acc = localAccs[key];
+      }
+
+      if (!acc) return msg(`❌ Аккаунт «${rawNick}» не найден!`);
+
+      const keepNick = (acc.snap && acc.snap.profile && acc.snap.profile.nick) ? acc.snap.profile.nick : rawNick;
+      const fresh = (typeof getDefaultSave === 'function') ? getDefaultSave() : {
+        coins: 250, rubies: 0, car: 'street', ownedCars: ['street'],
+        unlockedLevel: 1, levelStars: {}, xp: 0, rankIdx: 0, titleId: 'rookie'
+      };
+      fresh.profile = { nick: keepNick };
+      fresh.titleId = 'rookie';
+      fresh.unlockedTitles = ['rookie'];
+
+      acc.snap = fresh;
+
+      // 1. Сохраняем в облако
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+        await onlinePut('/accounts/' + encodeURIComponent(key) + '/snap', fresh);
+      }
+
+      // 2. Сохраняем локально
+      if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+        const all = loadAccounts() || {};
+        if (!all[key]) all[key] = acc;
+        else all[key].snap = fresh;
+        storeAccounts(all);
+      }
+
+      // 3. Если обнулили самого себя — обновляем текущий сейв
+      const curNick = (typeof getAccNick === 'function' && getAccNick()) || (typeof save === 'object' && save && save.profile && save.profile.nick) || '';
+      if (curNick.toLowerCase() === key && typeof save === 'object' && save) {
+        Object.keys(save).forEach(k => delete save[k]);
+        Object.assign(save, fresh);
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+      }
+
+      const info = document.getElementById('admPInfo');
+      if (info) info.innerHTML = `✅ Прогресс игрока <b>${keepNick}</b> полностью обнулён!`;
+      msg(`🗑 Прогресс игрока «${keepNick}» обнулён!`);
+    } catch (err) {
+      msg('❌ Ошибка при обнулении прогресса!');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }, true);
+})();
+} catch (e) {}
+</script>
 
 <script>
 (function() {
@@ -12640,7 +12722,7 @@ window.customStyle = {
           save.underNeon = id;
           persist();
           renderPaidStyling();
-          showToast('💡 Установлен неон: ' + item.name);
+          showToast('?? Установлен неон: ' + item.name);
         } else if (item.curr === 'coins') {
           if (save.coins >= item.cost) {
             save.coins -= item.cost;
