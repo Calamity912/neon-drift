@@ -6635,12 +6635,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     `;
     admResetAll.parentNode.insertBefore(srv, admResetAll);
 
-    document.getElementById('admMaintChk').onchange = async (e) => {
-      if (!onlineReady()) return;
-      await onlinePut('/serverState/maintenance', e.target.checked);
-      showToast(e.target.checked ? '⚙️ Техработы ВКЛЮЧЕНЫ' : '✅ Техработы ВЫКЛЮЧЕНЫ');
-    };
-
+    
     document.getElementById('admClearChatBtn').onclick = async () => {
       if (!onlineReady() || !confirm('Удалить все сообщения в общем чате?')) return;
       await onlineDelete('/globalChat');
@@ -6715,6 +6710,8 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:999999;background:rgba(5,8,20,0.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;';
       document.body.appendChild(ov);
     }
+    ov.dataset.mode = '';
+
     const ico = isGear ? '<span class="maint-gear">⚙️</span>' : '🔨';
     ov.innerHTML = `<div style="font-size:46px;margin-bottom:8px;">${ico}</div><h2 style="color:#ff4d6d;margin:0;">${title}</h2><div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">${desc}</div><div style="font-size:13px;color:#ffd166;margin-bottom:16px;">${sub}</div><button class="btn btn-dark" onclick="location.reload()">🔄 ОБНОВИТЬ</button>`;
   };
@@ -6723,13 +6720,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     if (typeof onlineReady !== 'function' || !onlineReady()) return;
     const me = typeof getAccNick === 'function' ? getAccNick().toLowerCase() : '';
     try {
-      const maint = await onlineGet('/serverState/maintenance');
-      const chk = document.getElementById('admMaintChk');
-      if (chk) chk.checked = !!maint;
-      if (maint && !window.isAdminDevice) {
-        window.showLock(true, '⚙️ ТЕХНИЧЕСКИЕ РАБОТЫ', 'Разработчик устанавливает обновление.', 'Попробуй зайти позже!');
-        return;
-      }
+      
       if (me && !window.isAdminDevice) {
         const ban = await onlineGet('/bannedUsers/' + encodeURIComponent(me));
         if (ban && ban.until) {
@@ -6743,8 +6734,8 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
           } else { onlineDelete('/bannedUsers/' + encodeURIComponent(me)); }
         }
       }
-      const ov = document.getElementById('lockOverlay'); if (ov && ov.dataset.forceLock !== '1') ov.remove();
-      if (me) {
+      const ov = document.getElementById('lockOverlay'); if (ov && ov.dataset.forceLock !== '1' && !ov.dataset.mode) ov.remove();
+        if (me) {
         const warn = await onlineGet('/playerWarnings/' + encodeURIComponent(me));
         if (warn && warn.reason) { onlineDelete('/playerWarnings/' + encodeURIComponent(me)); sfxCrash(); alert('⚠️ ПРЕДУПРЕЖДЕНИЕ ОТ АДМИНА:\n\n' + warn.reason); }
 
@@ -21292,191 +21283,11 @@ window.WinterSeason2App = (function() {
   setInterval(keepBackgroundClean, 400);
 })();
 </script>
-<!-- === ГАРАНТИРОВАННАЯ РАБОТА ТЕХРАБОТ НА ВСЕХ УСТРОЙСТВАХ === -->
+
+<!-- === ЕДИНАЯ СИСТЕМА ТЕХРАБОТ И АВТО-СБОРКИ ОБНОВ === -->
 <script>
 (function() {
-  async function forceCheckMaintenance() {
-    try {
-      if (typeof onlineReady !== 'function' || !onlineReady()) return;
-      if (typeof onlineGet !== 'function') return;
-
-      const maint = await onlineGet('/serverState/maintenance');
-      const chk = document.getElementById('admMaintChk');
-      if (chk) chk.checked = !!maint;
-
-      // Если техработы включены и это НЕ админское устройство
-      if (maint && !window.isAdminDevice) {
-        if (typeof gameState !== 'undefined') gameState = 'paused';
-        let ov = document.getElementById('lockOverlay');
-        if (!ov) {
-          ov = document.createElement('div');
-          ov.id = 'lockOverlay';
-          document.body.appendChild(ov);
-        }
-        if (!ov.dataset.maintShown) {
-          ov.dataset.maintShown = '1';
-          ov.innerHTML = `
-            <div style="font-size:46px;margin-bottom:8px;"><span class="maint-gear">⚙️</span></div>
-            <h2 style="color:#00f0ff;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
-            <div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">Разработчик устанавливает обновление.</div>
-            <div style="font-size:13px;color:#ffd166;margin-bottom:16px;">Попробуй зайти позже!</div>
-            <button class="btn btn-dark" onclick="location.reload()">🔄 ОБНОВИТЬ</button>
-          `;
-        }
-      } else if (!maint) {
-        const ov = document.getElementById('lockOverlay');
-        if (ov && ov.dataset.maintShown) {
-          ov.remove();
-        }
-      }
-    } catch (e) {}
-  }
-
-  setInterval(forceCheckMaintenance, 2500);
-  setTimeout(forceCheckMaintenance, 800);
-})();
-</script>
-<!-- === АВТО-СИСТЕМА ОБНОВЛЕНИЙ И ТЕХРАБОТ === -->
-<script>
-(function() {
-  // 👇 МЕНЯЙТЕ ЭТУ ЦИФРУ ПРИ КАЖДОЙ НОВОЙ ОБНОВЕ (19, 20, 21...)
-  const CURRENT_GAME_VERSION = 19;
-  // 👇 СЮДА МОЖНО ВСТАВИТЬ ССЫЛКУ НА ВАШ ТГ-КАНАЛ ИЛИ САЙТ С ИГРОЙ (если пусто — скачает файл сам)
-  const UPDATE_DOWNLOAD_URL = '';
-
-  async function writeServerObj(key, data) {
-    await onlinePut('/serverState/' + key, data);
-    let check = await onlineGet('/serverState/' + key);
-    if (check && check.time === data.time) return true;
-    await onlinePut('/playerWarnings/__sys_' + key, data);
-    check = await onlineGet('/playerWarnings/__sys_' + key);
-    return !!(check && check.time === data.time);
-  }
-
-  async function readServerObj(key) {
-    const s1 = await onlineGet('/serverState/' + key);
-    if (s1 && typeof s1 === 'object') return s1;
-    const s2 = await onlineGet('/playerWarnings/__sys_' + key);
-    if (s2 && typeof s2 === 'object') return s2;
-    return null;
-  }
-
-  // 1. Автоматическая фиксация версии и управление техработами из админки
-  document.addEventListener('change', async (e) => {
-    if (e.target && e.target.id === 'admMaintChk') {
-      const state = e.target.checked;
-      try {
-        const ok = await writeServerObj('maintenance', { active: !!state, time: Date.now() });
-        if (!ok) {
-          alert('❌ Нет связи с базой Firebase. Проверьте интернет.');
-          return;
-        }
-        if (state) {
-          // Техработы включены -> сохраняем бэкап текущего сохранения
-          try { localStorage.setItem('neon_drift_backup_v' + CURRENT_GAME_VERSION, JSON.stringify(save)); } catch (_) {}
-          if (typeof showToast === 'function') showToast('⚙️ ТЕХРАБОТЫ ВКЛ • Бэкап сохранён');
-        } else {
-          // Техработы выключены -> АВТОМАТИЧЕСКИ публикуем новую версию для всех игроков!
-          await writeServerObj('latestVersion', {
-            ver: CURRENT_GAME_VERSION,
-            url: UPDATE_DOWNLOAD_URL,
-            time: Date.now()
-          });
-          if (typeof showToast === 'function') {
-            showToast(`🚀 ТЕХРАБОТЫ ВЫКЛ • Обнова v${CURRENT_GAME_VERSION} опубликована!`);
-          }
-        }
-      } catch (err) {
-        alert('❌ Ошибка сети: ' + err.message);
-      }
-    }
-  });
-
-  // 2. Проверка техработ и авто-уведомление об обнове у игроков
-  async function checkMaintAndUpdate() {
-    try {
-      if (typeof onlineGet !== 'function') return;
-
-      const maintObj = await readServerObj('maintenance');
-      const maint = !!(maintObj && maintObj.active);
-
-      const chk = document.getElementById('admMaintChk');
-      if (chk && document.activeElement !== chk) chk.checked = maint;
-
-      const admMenu = document.getElementById('adminMenu');
-      const isAdmOpen = admMenu && !admMenu.classList.contains('hidden');
-
-      // Если идут техработы
-      if (maint && !window.isAdminDevice && !isAdmOpen) {
-        if (typeof gameState !== 'undefined') gameState = 'paused';
-        let ov = document.getElementById('lockOverlay');
-        if (!ov) {
-          ov = document.createElement('div');
-          ov.id = 'lockOverlay';
-          document.body.appendChild(ov);
-        }
-        if (ov.dataset.mode !== 'maint') {
-          ov.dataset.mode = 'maint';
-          ov.innerHTML = `
-            <div style="font-size:48px;margin-bottom:8px;"><span class="maint-gear">⚙️</span></div>
-            <h2 style="color:#00f0ff;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
-            <div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">Разработчик устанавливает обновление.</div>
-            <div style="font-size:13px;color:#ffd166;margin-bottom:16px;">Как только работы закончатся, здесь появится кнопка скачивания!</div>
-            <button class="btn btn-dark" onclick="location.reload()">🔄 ПРОВЕРИТЬ СТАТУС</button>
-          `;
-        }
-        return;
-      }
-
-      // Техработы закончились -> проверяем, не вышла ли более новая версия игры
-      const verObj = await readServerObj('latestVersion');
-      if (verObj && Number(verObj.ver) > CURRENT_GAME_VERSION && !window.isAdminDevice && !isAdmOpen) {
-        if (typeof gameState !== 'undefined') gameState = 'paused';
-        let ov = document.getElementById('lockOverlay');
-        if (!ov) {
-          ov = document.createElement('div');
-          ov.id = 'lockOverlay';
-          document.body.appendChild(ov);
-        }
-        if (ov.dataset.mode !== 'update') {
-          ov.dataset.mode = 'update';
-          const targetUrl = verObj.url || '';
-          ov.innerHTML = `
-            <div style="font-size:48px;margin-bottom:8px;">🎉</div>
-            <h2 style="color:#00ff88;">ВЫШЛА ОБНОВА v${verObj.ver}!</h2>
-            <div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">Техработы завершены! Доступна новая версия игры.</div>
-            <div style="font-size:13px;color:#ffd166;margin-bottom:16px;">Весь твой прогресс, монеты и скины сохранятся!</div>
-            <button class="btn btn-gold" id="btnGetGameUpdate">⬇️ СКАЧАТЬ ОБНОВУ v${verObj.ver}</button>
-          `;
-          document.getElementById('btnGetGameUpdate').onclick = () => {
-            if (targetUrl) {
-              window.open(targetUrl, '_blank');
-            } else {
-              // Если ссылка не указана — перезагружаем страницу с очисткой кэша версии
-              const base = location.href.split('?')[0];
-              location.href = base + '?v=' + verObj.ver + '&t=' + Date.now();
-            }
-          };
-        }
-        return;
-      }
-
-      // Если ни техработ, ни обновы нет — убираем окно блокировки
-      const ov = document.getElementById('lockOverlay');
-      if (ov && (ov.dataset.mode === 'maint' || ov.dataset.mode === 'update')) {
-        ov.remove();
-      }
-    } catch (e) {}
-  }
-
-  setInterval(checkMaintAndUpdate, 2000);
-  setTimeout(checkMaintAndUpdate, 500);
-})();
-</script>
-<!-- === АВТО-СБОРЩИК ОБНОВЛЕНИЙ ПРИ СНЯТИИ ТЕХРАБОТ === -->
-<script>
-(function() {
-  // 👇 Укажи ссылку на свой ТГ-канал или сайт (если есть), куда кидаешь готовый файл
+  // 👇 Ссылка на твой ТГ-канал или сайт (если пусто — просто обновит страницу у игрока)
   const CHANNEL_OR_SITE_URL = '';
 
   async function writeServerObj(key, data) {
@@ -21496,12 +21307,20 @@ window.WinterSeason2App = (function() {
     return null;
   }
 
-  // Функция автоматической сборки и сохранения чистого HTML-файла игры
+  function getOrCreateOverlay() {
+    let ov = document.getElementById('lockOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'lockOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:999999;background:rgba(5,8,20,0.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;';
+      document.body.appendChild(ov);
+    }
+    return ov;
+  }
+
   function autoExportReadyUpdate(newVer) {
     try {
-      // Клонируем всю текущую страницу со всеми вашими правками
       const clone = document.documentElement.cloneNode(true);
-      // Удаляем временные окна и зелёную плашку редактора, если она попала в DOM
       const lock = clone.querySelector('#lockOverlay');
       if (lock) lock.remove();
       const splash = clone.querySelector('#neonBootSplash');
@@ -21509,7 +21328,6 @@ window.WinterSeason2App = (function() {
         splash.style.display = 'flex';
         splash.style.opacity = '1';
       }
-      // Обновляем заголовок версии внутри файла
       const titleEl = clone.querySelector('title');
       if (titleEl) titleEl.textContent = `Неоновый Дрифт v${newVer} Онлайн`;
 
@@ -21529,7 +21347,7 @@ window.WinterSeason2App = (function() {
     }
   }
 
-  // Отслеживание включения/выключения техработ
+  // Управление техработами из админки
   document.addEventListener('change', async (e) => {
     if (e.target && e.target.id === 'admMaintChk') {
       const state = e.target.checked;
@@ -21539,18 +21357,12 @@ window.WinterSeason2App = (function() {
           alert('❌ Нет связи с базой Firebase. Проверьте интернет.');
           return;
         }
-
         if (state) {
-          // 1. Включили техработы -> запоминаем исходный размер кода, чтобы отследить изменения
           localStorage.setItem('nd_maint_start_len', String(document.documentElement.outerHTML.length));
-          if (typeof showToast === 'function') {
-            showToast('⚙️ ТЕХРАБОТЫ ВКЛ • Можете вносить изменения в код!');
-          }
+          if (typeof showToast === 'function') showToast('⚙️ ТЕХРАБОТЫ ВКЛ • Можете вносить изменения!');
         } else {
-          // 2. Сняли техработы -> считаем новую версию, сохраняем в базу и АВТОМАТИЧЕСКИ собираем файл обновы
           const prevVerObj = await readServerObj('latestVersion');
           const nextVer = (prevVerObj && Number(prevVerObj.ver) ? Number(prevVerObj.ver) : 18) + 1;
-
           localStorage.setItem('nd_local_ver', String(nextVer));
 
           await writeServerObj('latestVersion', {
@@ -21559,9 +21371,7 @@ window.WinterSeason2App = (function() {
             time: Date.now()
           });
 
-          // Автоматически собираем и скачиваем готовый файл обновы
           autoExportReadyUpdate(nextVer);
-
           if (typeof showToast === 'function') {
             showToast(`🚀 ОБНОВА v${nextVer} СОБРАНА И ОПУБЛИКОВАНА!`);
           }
@@ -21572,7 +21382,7 @@ window.WinterSeason2App = (function() {
     }
   });
 
-  // Проверка статуса техработ и выхода обновы на устройствах игроков
+  // Единая проверка техработ и выхода обновы
   async function checkServerStatusLoop() {
     try {
       if (typeof onlineGet !== 'function') return;
@@ -21588,44 +21398,33 @@ window.WinterSeason2App = (function() {
 
       if (maint && !window.isAdminDevice && !isAdmOpen) {
         if (typeof gameState !== 'undefined') gameState = 'paused';
-        let ov = document.getElementById('lockOverlay');
-        if (!ov) {
-          ov = document.createElement('div');
-          ov.id = 'lockOverlay';
-          document.body.appendChild(ov);
-        }
+        const ov = getOrCreateOverlay();
         if (ov.dataset.mode !== 'maint') {
           ov.dataset.mode = 'maint';
           ov.innerHTML = `
-            <div style="font-size:48px;margin-bottom:8px;"><span class="maint-gear">⚙️</span></div>
-            <h2 style="color:#00f0ff;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
-            <div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">Разработчик устанавливает обновление.</div>
-            <div style="font-size:13px;color:#ffd166;margin-bottom:16px;">Попробуй зайти позже!</div>
+            <div style="font-size:52px;margin-bottom:10px;"><span class="maint-gear">⚙️</span></div>
+            <h2 style="color:#00f0ff;margin:0;letter-spacing:1px;">ТЕХНИЧЕСКИЕ РАБОТЫ</h2>
+            <div style="max-width:330px;font-size:15px;color:#e0e6ff;margin:12px 0;line-height:1.4;">Разработчик устанавливает обновление.</div>
+            <div style="font-size:13px;color:#ffd166;margin-bottom:18px;">Попробуй зайти позже!</div>
             <button class="btn btn-dark" onclick="location.reload()">🔄 ПРОВЕРИТЬ СТАТУС</button>
           `;
         }
         return;
       }
 
-      // Проверяем выход новой версии для игроков
       const verObj = await readServerObj('latestVersion');
       const myVer = Number(localStorage.getItem('nd_local_ver') || 18);
       if (verObj && Number(verObj.ver) > myVer && !window.isAdminDevice && !isAdmOpen) {
         if (typeof gameState !== 'undefined') gameState = 'paused';
-        let ov = document.getElementById('lockOverlay');
-        if (!ov) {
-          ov = document.createElement('div');
-          ov.id = 'lockOverlay';
-          document.body.appendChild(ov);
-        }
+        const ov = getOrCreateOverlay();
         if (ov.dataset.mode !== 'update') {
           ov.dataset.mode = 'update';
           const link = verObj.url || '';
           ov.innerHTML = `
-            <div style="font-size:48px;margin-bottom:8px;">🎉</div>
-            <h2 style="color:#00ff88;">ДОСТУПНА ОБНОВА v${verObj.ver}!</h2>
-            <div style="max-width:340px;font-size:15px;color:#fff;margin:10px 0;">Техработы завершены! Установи новую версию игры.</div>
-            <div style="font-size:13px;color:#ffd166;margin-bottom:16px;">Весь твой прогресс, монеты и скины сохранятся!</div>
+            <div style="font-size:52px;margin-bottom:10px;">🎉</div>
+            <h2 style="color:#00ff88;margin:0;letter-spacing:1px;">ДОСТУПНА ОБНОВА v${verObj.ver}!</h2>
+            <div style="max-width:330px;font-size:15px;color:#e0e6ff;margin:12px 0;line-height:1.4;">Техработы завершены! Установи новую версию игры.</div>
+            <div style="font-size:13px;color:#ffd166;margin-bottom:18px;">Весь твой прогресс, монеты и скины сохранятся!</div>
             <button class="btn btn-gold" id="btnAutoUpdateNow">⬇️ ПОЛУЧИТЬ ОБНОВУ v${verObj.ver}</button>
           `;
           document.getElementById('btnAutoUpdateNow').onclick = () => {
@@ -21647,10 +21446,11 @@ window.WinterSeason2App = (function() {
     } catch (e) {}
   }
 
-  setInterval(checkServerStatusLoop, 2000);
-  setTimeout(checkServerStatusLoop, 500);
+  setInterval(checkServerStatusLoop, 2500);
+  setTimeout(checkServerStatusLoop, 600);
 })();
 </script>
+
 <!-- === ИСПРАВЛЕННЫЙ КОНТРОЛЛЕР ТЕХРАБОТ (БЕЗ ЗАВИСАНИЯ ЗАГРУЗКИ) === -->
 <script>
 (function() {
@@ -27717,6 +27517,140 @@ html, body {
   }
 
   setInterval(checkDeviceBanLock, 500);
+})();
+</script>)
+<!-- === ЕДИНЫЙ ЧИСТЫЙ ЭКРАН ТЕХРАБОТ (ШЕСТЕРЁНКА В СТЕНЕ) === -->
+<style>
+  @keyframes ndWallGearSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  #ndUnifiedMaint {
+    position: fixed !important;
+    inset: 0 !important;
+    max-width: 480px !important;
+    margin: 0 auto !important;
+    z-index: 2147483647 !important;
+    background: radial-gradient(circle at center, #0b1630 0%, #040711 100%) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 24px !important;
+    color: #fff !important;
+    font-family: sans-serif !important;
+    box-sizing: border-box !important;
+  }
+  #ndUnifiedMaint .nd-maint-card {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    max-width: 350px;
+    background: rgba(10, 22, 46, 0.95);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    box-shadow: 0 0 28px rgba(0, 240, 255, 0.22);
+    border-radius: 18px;
+    padding: 76px 20px 26px;
+  }
+  #ndUnifiedMaint .nd-wall-slot {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 150px;
+    height: 6px;
+    background: #02050d;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.7);
+    box-shadow: 0 2px 12px rgba(0, 240, 255, 0.65);
+    border-radius: 0 0 6px 6px;
+    z-index: 2;
+  }
+  #ndUnifiedMaint .nd-wall-gear {
+    position: absolute;
+    top: -62px;
+    left: 50%;
+    width: 124px;
+    height: 124px;
+    margin-left: -62px;
+    animation: ndWallGearSpin 8s linear infinite;
+    filter: drop-shadow(0 0 12px rgba(0, 240, 255, 0.85));
+    z-index: 1;
+    pointer-events: none;
+  }
+  #ndUnifiedMaint h2 {
+    color: #00f0ff;
+    font-size: 20px;
+    margin: 0 0 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  #ndUnifiedMaint p {
+    color: #dbe7ff;
+    font-size: 14.5px;
+    line-height: 1.45;
+    margin: 0 0 10px;
+  }
+  #ndUnifiedMaint .nd-maint-sub {
+    color: #ffd166;
+    font-size: 13px;
+    margin-bottom: 18px;
+  }
+  #ndUnifiedMaint .nd-maint-card > :not(.nd-wall-slot):not(.nd-wall-gear):not(h2):not(p):not(.nd-maint-sub):not(button) {
+    display: none !important;
+  }
+</style>
+
+<script>
+(function() {
+  window.openUnifiedMaintScreen = function(isPreview) {
+    if (typeof gameState !== 'undefined') gameState = 'paused';
+
+    document.querySelectorAll('#lockOverlay, .maint-screen, [id*="maintOverlay"]').forEach(el => el.remove());
+
+    let box = document.getElementById('ndUnifiedMaint');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ndUnifiedMaint';
+      document.body.appendChild(box);
+    }
+
+    box.dataset.preview = isPreview ? '1' : '0';
+    box.innerHTML = `
+      <div class="nd-maint-card">
+        <div class="nd-wall-slot"></div>
+        <svg class="nd-wall-gear" viewBox="0 0 100 100" fill="none" xmlns="http://w3.org">
+          <path d="M44 6H56L58 17C61.5 18 64.8 19.4 67.8 21.2L77 15L85.5 23.5L79.3 32.7C81.1 35.7 82.5 39 83.5 42.5L94.5 44.5V56.5L83.5 58.5C82.5 62 81.1 65.3 79.3 68.3L85.5 77.5L77 86L67.8 79.8C64.8 81.6 61.5 83 58 84L56 95H44L42 84C38.5 83 35.2 81.6 32.2 79.8L23 86L14.5 77.5L20.7 68.3C18.9 65.3 17.5 62 16.5 58.5L5.5 56.5V44.5L16.5 42.5C17.5 39 18.9 35.7 20.7 32.7L14.5 23.5L23 15L32.2 21.2C35.2 19.4 38.5 18 42 17L44 6Z" stroke="#00f0ff" stroke-width="3.5" fill="rgba(0, 240, 255, 0.12)" stroke-linejoin="round"/>
+          <circle cx="50" cy="50" r="19" stroke="#00f0ff" stroke-width="3.5" fill="#071126"/>
+          <circle cx="50" cy="50" r="8" stroke="#00f0ff" stroke-width="2.5"/>
+        </svg>
+        <h2>Технические работы</h2>
+        <p>Разработчик устанавливает обновление.<br>Сервер временно закрыт.</p>
+        <div class="nd-maint-sub">Как только работы закончатся, игра откроется автоматически!</div>
+        <button class="btn btn-dark" style="width:100%;margin-bottom:8px;" onclick="location.reload()">🔄 ПРОВЕРИТЬ СТАТУС</button>
+        ${isPreview ? '<button class="btn btn-gold" style="width:100%;" onclick="document.getElementById(\'ndUnifiedMaint\').remove()">✖ ЗАКРЫТЬ ПРЕДПРОСМОТР</button>' : ''}
+      </div>
+    `;
+  };
+
+  setInterval(() => {
+    const oldLock = document.getElementById('lockOverlay');
+    if (oldLock && (oldLock.innerHTML.includes('ТЕХНИЧЕСКИЕ РАБОТЫ') || oldLock.dataset.mode === 'maint')) {
+      const isPrev = oldLock.dataset.forceLock === '1';
+      oldLock.remove();
+      window.openUnifiedMaintScreen(isPrev);
+    }
+
+    const prevBtn = document.getElementById('admPreviewMaintBtn');
+    if (prevBtn && !prevBtn.dataset.unifiedBound) {
+      prevBtn.dataset.unifiedBound = '1';
+      prevBtn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openUnifiedMaintScreen(true);
+      };
+    }
+  }, 300);
 })();
 </script>
 
