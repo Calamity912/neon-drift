@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Неоновый Дрифт v18  Онлайн</title>
+<title>Неоновый Дрифт</title>
 <style>
   :root {
     --bg-main: #050510;
@@ -6052,6 +6052,86 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     aucBox.appendChild(wrap);
   }, 500);
 })();
+</script>
+<!-- ===== НЕОНОВЫЙ БАНК (КОМПАКТНЫЙ БЕЗОПАСНЫЙ МОДУЛЬ) ===== -->
+<script>
+try {
+(function() {
+  const FEE_KEY = 'neonDrift_bankFee_v1', LOG_KEY = 'neonDrift_bankLog_v1';
+  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+  const myNick = () => (typeof getAccNick === 'function' && getAccNick()) || (save && save.profile && save.profile.nick) || '';
+  const getFee = () => { const v = localStorage.getItem(FEE_KEY); return v === null ? 5 : Math.max(0, Math.min(50, +v || 0)); };
+
+  function buildBank() {
+    if (document.getElementById('neonBankMenu')) return;
+    const d = document.createElement('div');
+    d.id = 'neonBankMenu'; d.className = 'screen hidden';
+    d.innerHTML = '<h2>💸 НЕОНОВЫЙ БАНК</h2>' +
+      '<div class="stats-bar"><span id="bkC">🪙 0</span><span id="bkR">💎 0</span></div>' +
+      '<div class="profile-form" style="border:1.5px solid #00f0ff;border-radius:12px;padding:10px;">' +
+      '<input id="bkTo" class="profile-input" maxlength="16" placeholder="Ник получателя">' +
+      '<select id="bkCur" style="width:100%;padding:8px;margin:5px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
+      '<option value="coins">🪙 Монеты</option><option value="rubies">💎 Рубины</option></select>' +
+      '<input id="bkAmt" type="number" class="profile-input" min="1" placeholder="Сумма перевода">' +
+      '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:5px 0;">Комиссия: 5%</div>' +
+      '<button class="btn btn-gold" id="bkSend">🚀 ПЕРЕВЕСТИ</button></div>' +
+      '<div id="bkLogs" style="width:100%;max-width:340px;margin-top:8px;font-size:11px;text-align:left;"></div>' +
+      '<button class="btn btn-dark" onclick="showScreen(\'mainMenu\')" style="margin-top:8px;">◀ В ГЛАВНОЕ МЕНЮ</button>';
+    document.body.appendChild(d);
+
+    const upd = () => {
+      const a = Math.max(0, Math.floor(+document.getElementById('bkAmt').value || 0));
+      const n = myNick().toLowerCase();
+      const fp = (save && save.isAdmin) || n === 'ded123' || n === 'god123' ? 0 : getFee();
+      const net = Math.max(0, a - Math.floor(a * fp / 100));
+      document.getElementById('bkInfo').textContent = `Комиссия: ${fp}% • Получит: ${net}`;
+    };
+    document.getElementById('bkAmt').oninput = upd;
+    document.getElementById('bkCur').onchange = upd;
+
+    document.getElementById('bkSend').onclick = async () => {
+      const me = myNick().trim(), to = (document.getElementById('bkTo').value || '').trim();
+      const cur = document.getElementById('bkCur').value, ic = cur === 'rubies' ? '💎' : '🪙';
+      const amt = Math.floor(+document.getElementById('bkAmt').value || 0);
+      if (!me || me === 'Ник не задан') return msg('❌ Задай ник в Профиле!');
+      if (!to || to.toLowerCase() === me.toLowerCase()) return msg('❌ Неверный ник получателя!');
+      if (amt < 1 || (save[cur] || 0) < amt) return msg('❌ Неверная сумма или мало средств!');
+      const k = to.toLowerCase();
+      let acc = (typeof onlineReady === 'function' && onlineReady()) ? await onlineGet('/accounts/' + encodeURIComponent(k)) : null;
+      if (!acc && typeof loadAccounts === 'function') acc = loadAccounts()[k];
+      if (!acc || !acc.snap) return msg('❌ Игрок не найден!');
+      const fp = (save && save.isAdmin) || me.toLowerCase() === 'ded123' || me.toLowerCase() === 'god123' ? 0 : getFee();
+      const net = Math.max(1, amt - Math.floor(amt * fp / 100));
+      save[cur] -= amt; if (typeof persist === 'function') persist(); if (typeof updateMenuUI === 'function') updateMenuUI();
+      acc.snap[cur] = (acc.snap[cur] || 0) + net;
+      if (typeof onlineReady === 'function' && onlineReady()) await onlinePut('/accounts/' + encodeURIComponent(k) + '/snap', acc.snap);
+      if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') { const all = loadAccounts(); if (all[k]) { all[k].snap = acc.snap; storeAccounts(all); } }
+      let logs = new Array(); try { const p = JSON.parse(localStorage.getItem(LOG_KEY)); if (Array.isArray(p)) logs = p; } catch(e){}
+      logs.unshift(`${me} ➔ ${to}: +${net} ${ic}`); localStorage.setItem(LOG_KEY, JSON.stringify(logs.slice(0, 10)));
+      document.getElementById('bkAmt').value = ''; refreshBank(); msg(`✅ Отправлено ${net} ${ic} игроку ${to}!`);
+    };
+  }
+
+  function refreshBank() {
+    buildBank();
+    if (save) { document.getElementById('bkC').textContent = '🪙 ' + (save.coins || 0); document.getElementById('bkR').textContent = '💎 ' + (save.rubies || 0); }
+    let logs = new Array(); try { const p = JSON.parse(localStorage.getItem(LOG_KEY)); if (Array.isArray(p)) logs = p; } catch(e){}
+    document.getElementById('bkLogs').innerHTML = logs.length ? logs.map(x => `<div style="padding:4px;border-bottom:1px solid #1e2749;color:#00ff88;">${x}</div>`).join('') : '<div style="color:#7d8bb0;">Переводов пока нет</div>';
+  }
+
+  setInterval(() => {
+    buildBank();
+    if (!document.getElementById('openBankMainBtn')) {
+      const anchor = Array.from(document.querySelectorAll('#mainMenu button')).find(b => (b.textContent || '').includes('ДРУЗЬЯ') || (b.textContent || '').includes('ПРОФИЛЬ'));
+      if (anchor) {
+        const b = document.createElement('button'); b.id = 'openBankMainBtn'; b.className = anchor.className || 'btn btn-gold';
+        b.textContent = '💸 ПЕРЕВОДЫ (БАНК)'; b.onclick = () => { refreshBank(); showScreen('neonBankMenu'); };
+        anchor.insertAdjacentElement('afterend', b);
+      }
+    }
+  }, 1000);
+})();
+} catch (err) { console.error(err); }
 </script>
 
 <script>
