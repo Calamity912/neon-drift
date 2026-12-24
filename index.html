@@ -6133,94 +6133,88 @@ try {
 })();
 } catch (err) { console.error(err); }
 </script>
-<!-- ===== ФИКС КНОПКИ "ОБНУЛИТЬ ПРОГРЕСС ИГРОКА" v2 ===== -->
+<!-- ===== ФИКС КНОПКИ "ОБНУЛИТЬ ПРОГРЕСС ИГРОКА" v3 ===== -->
 <script>
 try {
 (function() {
-  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+  const rBtn = document.getElementById('admPResetBtn');
+  if (!rBtn) return;
 
-  document.addEventListener('click', async function(e) {
-    const btn = e.target && e.target.closest ? e.target.closest('#admPResetBtn') : null;
-    if (!btn) return;
+  rBtn.onclick = async function(e) {
+    if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
 
-    e.preventDefault();
-    e.stopImmediatePropagation();
+    const key = (typeof admFindKey === 'function')
+      ? await admFindKey()
+      : (document.getElementById('admPNick').value || '').trim().toLowerCase();
+    if (!key) return;
 
-    const inp = document.getElementById('admPNick');
-    const rawNick = (inp ? inp.value : '').trim();
-    if (!rawNick) return msg('❌ Введи ник игрока и нажми «НАЙТИ»!');
+    if (!confirm(`Точно полностью обнулить прогресс игрока «${key}»?`)) return;
 
-    const key = rawNick.toLowerCase();
-    if (!confirm(`Точно полностью обнулить прогресс игрока «${rawNick}»?`)) return;
-
-    btn.disabled = true;
-    const origText = btn.textContent;
-    btn.textContent = '⏳ ОБНУЛЕНИЕ...';
+    rBtn.disabled = true;
+    const orig = rBtn.textContent;
+    rBtn.textContent = '⏳ ОБНУЛЕНИЕ...';
 
     try {
-      let acc = null;
-      if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
-        acc = await onlineGet('/accounts/' + encodeURIComponent(key));
-      }
-      if (!acc && typeof loadAccounts === 'function') {
-        const localAccs = loadAccounts();
-        if (localAccs && localAccs[key]) acc = localAccs[key];
+      const accs = (typeof loadAccounts === 'function') ? loadAccounts() : {};
+      let cloud = null;
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePullAccount === 'function') {
+        try { cloud = await onlinePullAccount(key); } catch (err) {}
       }
 
-      if (!acc) return msg(`❌ Аккаунт «${rawNick}» не найден в базе!`);
+      const source = cloud || accs[key];
+      if (!source) {
+        if (typeof showToast === 'function') showToast(`❌ Аккаунт «${key}» не найден!`);
+        return;
+      }
 
-      const keepNick = (acc.snap && acc.snap.profile && acc.snap.profile.nick)
-        || (acc.profile && acc.profile.nick) || rawNick;
-
+      const realNick = source.nick || (source.snap && source.snap.profile && source.snap.profile.nick) || key;
       const fresh = (typeof getDefaultSave === 'function') ? getDefaultSave() : {
         coins: 250, rubies: 0, car: 'street', ownedCars: ['street'],
         unlockedLevel: 1, levelStars: {}, xp: 0, rankIdx: 0
       };
-      fresh.profile = { nick: keepNick };
+      fresh.profile = { nick: realNick };
       fresh.titleId = 'rookie';
       fresh.unlockedTitles = ['rookie'];
 
-      // Обновляем в обоих форматах (и acc.snap, и корень acc, сохраняя пароль)
-      if (acc.snap && typeof acc.snap === 'object') {
-        acc.snap = fresh;
-      } else {
-        const keepPass = acc.pass || acc.password || acc.hash || '';
-        acc = Object.assign({}, fresh);
-        if (keepPass) acc.pass = keepPass;
+      const now = Date.now();
+
+      // 1. Обновляем локальный аккаунт
+      if (accs[key]) {
+        accs[key].snap = fresh;
+        accs[key].updatedAt = now;
+        if (typeof storeAccounts === 'function') storeAccounts(accs);
       }
 
-      // 1. Перезаписываем весь узел аккаунта в облаке
+      // 2. Обновляем облако Firebase со свежей меткой updatedAt
       if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
-        await onlinePut('/accounts/' + encodeURIComponent(key), acc);
+        const updatedCloud = Object.assign({}, source, {
+          nick: realNick,
+          snap: fresh,
+          updatedAt: now
+        });
+        await onlinePut('/accounts/' + encodeURIComponent(key), updatedCloud);
       }
 
-      // 2. Перезаписываем в локальном списке аккаунтов
-      if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
-        const all = loadAccounts() || {};
-        all[key] = acc;
-        storeAccounts(all);
-      }
-
-      // 3. Если обнулили свой текущий открытый аккаунт — сбрасываем локальный сейв немедленно
+      // 3. Если обнулили свой открытый аккаунт — сбрасываем локальный сейв немедленно
       const curNick = (typeof getAccNick === 'function' && getAccNick()) || (typeof save === 'object' && save && save.profile && save.profile.nick) || '';
       if (curNick.toLowerCase() === key && typeof save === 'object' && save) {
         Object.keys(save).forEach(k => delete save[k]);
         Object.assign(save, fresh);
         if (typeof persist === 'function') persist();
-        if (typeof saveGame === 'function') saveGame();
         if (typeof updateMenuUI === 'function') updateMenuUI();
       }
 
-      const info = document.getElementById('admPInfo');
-      if (info) info.innerHTML = `✅ Прогресс игрока <b>${keepNick}</b> полностью обнулён!`;
-      msg(`🗑 Прогресс игрока «${keepNick}» обнулён!`);
+      if (typeof admPInfo === 'function') {
+        admPInfo(`✅ Прогресс игрока <b>${realNick}</b> полностью обнулён!`, '#7dffb0');
+      }
+      if (typeof showToast === 'function') showToast(`🗑 Прогресс игрока «${realNick}» обнулён!`);
     } catch (err) {
-      msg('❌ Ошибка при обнулении прогресса!');
+      if (typeof showToast === 'function') showToast('❌ Ошибка при обнулении прогресса!');
     } finally {
-      btn.disabled = false;
-      btn.textContent = origText;
+      rBtn.disabled = false;
+      rBtn.textContent = orig;
     }
-  }, true);
+  };
 })();
 } catch (e) {}
 </script>
