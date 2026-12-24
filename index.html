@@ -491,7 +491,7 @@
     <div style="border-top:1px dashed rgba(0,240,255,0.4); margin:14px 0 10px;"></div>
     <div style="font-size:13px; letter-spacing:1.5px; color:#00f0ff; text-align:center; margin-bottom:8px;">👤 ИГРОКИ — УПРАВЛЕНИЕ ПО НИКУ</div>
     <div class="toggle-row">
-      <input type="text" id="admPNick" placeholder="Ник игрока (напр. doma234)" autocomplete="off" style="flex:1; min-width:0;">
+      <input type="text" id="admPNick" placeholder="Ник игрока (например God123)" autocomplete="off" style="flex:1; min-width:0;">
       <button class="btn btn-dark" id="admPFind" style="width:auto; padding:8px 12px;">НАЙТИ</button>
     </div>
     <div id="admPInfo" style="font-size:12.5px; line-height:1.6; color:#9be7ff; text-align:center; margin:6px 0 10px; padding:8px; border:1px solid rgba(0,240,255,0.25); border-radius:10px;">Введи ник игрока и нажми «НАЙТИ»</div>
@@ -6053,7 +6053,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
   }, 500);
 })();
 </script>
-<!-- ===== НЕОНОВЫЙ БАНК (БЕЗОПАСНЫЙ МОДУЛЬ С ГАРАНТИЕЙ ДОСТАВКИ) ===== -->
+<!-- ===== НЕОНОВЫЙ БАНК FULL + ЗАЩИТА ОТ АНТИЧИТА ===== -->
 <script>
 try {
 (function() {
@@ -6067,6 +6067,42 @@ try {
     const v = localStorage.getItem(FEE_KEY);
     return v === null ? 5 : Math.max(0, Math.min(50, +v || 0));
   };
+  const isOnlineReady = () => (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function');
+
+  function allowBankIncome(amount) {
+    window._bankSafeIncomeUntil = Date.now() + 8000;
+    window._bankLastSafeAmount = (window._bankLastSafeAmount || 0) + Math.abs(Math.floor(+amount || 0));
+  }
+
+  function check100kUnlock() {
+    if (typeof save !== 'undefined' && save) {
+      if ((save.coins || 0) >= 100000) save.bank100kUnlocked = true;
+      return !!save.bank100kUnlocked || (save.coins || 0) >= 100000;
+    }
+    return false;
+  }
+
+  function addLog(text) {
+    let logs = [];
+    try { const p = JSON.parse(localStorage.getItem(LOG_KEY)); if (Array.isArray(p)) logs = p; } catch (e) {}
+    logs.unshift(text);
+    localStorage.setItem(LOG_KEY, JSON.stringify(logs.slice(0, 12)));
+  }
+
+  function updateDebtorBanner() {
+    let bar = document.getElementById('neonDebtorBanner');
+    if (typeof save !== 'undefined' && save && (save.coins || 0) < 0) {
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'neonDebtorBanner';
+        bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:linear-gradient(90deg,#990022,#ff0044);color:#fff;font-size:11px;font-weight:bold;text-align:center;padding:4px 8px;box-shadow:0 2px 8px rgba(255,0,68,0.6);pointer-events:none;';
+        document.body.appendChild(bar);
+      }
+      bar.textContent = `⚠️ СТАТУС: ДОЛЖНИК (${save.coins} 🪙) — Погасите минус для разблокировки переводов!`;
+    } else if (bar) {
+      bar.remove();
+    }
+  }
 
   function buildBank() {
     if (document.getElementById('neonBankMenu')) return;
@@ -6074,16 +6110,64 @@ try {
     d.id = 'neonBankMenu'; d.className = 'screen hidden';
     d.innerHTML = '<h2>💸 НЕОНОВЫЙ БАНК</h2>' +
       '<div class="stats-bar"><span id="bkC">🪙 0</span><span id="bkR">💎 0</span></div>' +
-      '<div class="profile-form" style="border:1.5px solid #00f0ff;border-radius:12px;padding:10px;">' +
+      '<div style="display:flex;gap:4px;width:100%;max-width:340px;margin-bottom:8px;">' +
+      '<button class="btn btn-gold" id="tabTransferBtn" style="flex:1;padding:7px 4px;font-size:11px;">🚀 ПЕРЕВОД</button>' +
+      '<button class="btn btn-dark" id="tabCreditBtn" style="flex:1;padding:7px 4px;font-size:11px;">💳 КРЕДИТЫ</button>' +
+      '<button class="btn btn-dark" id="tabSafeBtn" style="flex:1;padding:7px 4px;font-size:11px;">🔐 СЕЙФ</button></div>' +
+
+      '<div id="bkTabTransfer" class="profile-form" style="border:1.5px solid #00f0ff;border-radius:12px;padding:10px;">' +
       '<input id="bkTo" class="profile-input" maxlength="16" placeholder="Ник получателя">' +
       '<select id="bkCur" style="width:100%;padding:8px;margin:5px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
       '<option value="coins">🪙 Монеты</option><option value="rubies">💎 Рубины</option></select>' +
       '<input id="bkAmt" type="number" class="profile-input" min="1" placeholder="Сумма перевода">' +
       '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:5px 0;">Комиссия: 5%</div>' +
-      '<button class="btn btn-gold" id="bkSend">🚀 ПЕРЕВЕСТИ</button></div>' +
-      '<div id="bkLogs" style="width:100%;max-width:340px;margin-top:8px;font-size:11px;text-align:left;"></div>' +
+      '<button class="btn btn-gold" id="bkSend">🚀 ПЕРЕВЕСТИ</button>' +
+      '<div id="bkLogs" style="width:100%;margin-top:8px;font-size:11px;text-align:left;"></div></div>' +
+
+      '<div id="bkTabCredit" class="profile-form hidden" style="border:1.5px solid #ff007f;border-radius:12px;padding:10px;">' +
+      '<div style="font-size:12px;color:#00f0ff;font-weight:bold;margin-bottom:4px;">📤 ВЫДАТЬ КРЕДИТ (🪙)</div>' +
+      '<input id="crTo" class="profile-input" maxlength="16" placeholder="Ник заёмщика (от 100k)">' +
+      '<input id="crAmt" type="number" class="profile-input" min="100" placeholder="Сумма займа (монеты)">' +
+      '<div style="display:flex;gap:5px;margin:5px 0;">' +
+      '<select id="crPct" style="flex:1;padding:8px;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
+      '<option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option>' +
+      '<option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select>' +
+      '<select id="crHours" style="flex:1;padding:8px;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
+      '<option value="1">1 мин (тест)</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="30">30 минут</option>' +
+      '<option value="60">1 час</option><option value="720">12 часов</option><option value="1440" selected>24 часа</option><option value="2880">48 часов</option></select></div>' +
+      '<div id="crCalc" style="font-size:11px;color:#ffd166;margin-bottom:5px;">К возврату: 0 🪙</div>' +
+      '<button class="btn btn-gold" id="crOfferBtn">📝 ОТПРАВИТЬ ДОГОВОР</button>' +
+      '<div id="crLists" style="margin-top:8px;text-align:left;font-size:11px;max-height:230px;overflow-y:auto;"></div></div>' +
+
+      '<div id="bkTabSafe" class="profile-form hidden" style="border:1.5px solid #00ff88;border-radius:12px;padding:10px;">' +
+      '<div style="font-size:12px;color:#00ff88;font-weight:bold;margin-bottom:4px;">🔐 БАНКОВСКИЙ ВКЛАД (СЕЙФ)</div>' +
+      '<div id="safeStatusBox" style="font-size:11px;margin-bottom:6px;text-align:left;"></div>' +
+      '<div id="safeFormBox">' +
+      '<input id="safeAmt" type="number" class="profile-input" min="100" placeholder="Сумма вклада (от 100 🪙)">' +
+      '<select id="safePlan" style="width:100%;padding:8px;margin:5px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00ff88;">' +
+      '<option value="1:2">1 мин (тест) ➔ +2%</option>' +
+      '<option value="60:3">1 час ➔ +3%</option>' +
+      '<option value="720:6">12 часов ➔ +6%</option>' +
+      '<option value="1440:12" selected>24 часа ➔ +12%</option></select>' +
+      '<button class="btn btn-gold" id="safeOpenBtn">💰 ПОЛОЖИТЬ В СЕЙФ</button></div></div>' +
+
       '<button class="btn btn-dark" onclick="showScreen(\'mainMenu\')" style="margin-top:8px;">◀ В ГЛАВНОЕ МЕНЮ</button>';
     document.body.appendChild(d);
+
+    const switchTab = (tab) => {
+      document.getElementById('bkTabTransfer').classList.toggle('hidden', tab !== 'transfer');
+      document.getElementById('bkTabCredit').classList.toggle('hidden', tab !== 'credit');
+      document.getElementById('bkTabSafe').classList.toggle('hidden', tab !== 'safe');
+      document.getElementById('tabTransferBtn').className = tab === 'transfer' ? 'btn btn-gold' : 'btn btn-dark';
+      document.getElementById('tabCreditBtn').className = tab === 'credit' ? 'btn btn-gold' : 'btn btn-dark';
+      document.getElementById('tabSafeBtn').className = tab === 'safe' ? 'btn btn-gold' : 'btn btn-dark';
+      if (tab === 'transfer') refreshBank();
+      if (tab === 'credit') refreshCreditsUI();
+      if (tab === 'safe') refreshSafeUI();
+    };
+    document.getElementById('tabTransferBtn').onclick = () => switchTab('transfer');
+    document.getElementById('tabCreditBtn').onclick = () => switchTab('credit');
+    document.getElementById('tabSafeBtn').onclick = () => switchTab('safe');
 
     const upd = () => {
       const a = Math.max(0, Math.floor(+document.getElementById('bkAmt').value || 0));
@@ -6095,6 +6179,35 @@ try {
     document.getElementById('bkAmt').oninput = upd;
     document.getElementById('bkCur').onchange = upd;
 
+    const updCr = () => {
+      const a = Math.max(0, Math.floor(+document.getElementById('crAmt').value || 0));
+      const p = Math.max(5, Math.min(50, Math.floor(+document.getElementById('crPct').value || 20)));
+      const ret = a + Math.floor(a * p / 100);
+      document.getElementById('crCalc').textContent = `К возврату: ${ret} 🪙 (+${p}%)`;
+    };
+    document.getElementById('crAmt').oninput = updCr;
+    document.getElementById('crPct').onchange = updCr;
+
+    document.getElementById('safeOpenBtn').onclick = () => {
+      if (typeof save === 'undefined' || !save) return;
+      if ((save.coins || 0) < 0) return msg('❌ Нельзя открыть вклад с долгом!');
+      if (save.bankSafe && save.bankSafe.amount > 0) return msg('❌ У тебя уже открыт сейф!');
+      const amt = Math.floor(+document.getElementById('safeAmt').value || 0);
+      if (amt < 100 || (save.coins || 0) < amt) return msg('❌ Минимум 100 🪙 или недостаточно монет!');
+      const [minsStr, pctStr] = (document.getElementById('safePlan').value || '1440:12').split(':');
+      const mins = +minsStr || 1440;
+      const pct = +pctStr || 12;
+      const reward = amt + Math.floor(amt * pct / 100);
+
+      save.coins -= amt;
+      save.bankSafe = { amount: amt, reward: reward, pct: pct, dueAt: Date.now() + mins * 60000 };
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      document.getElementById('safeAmt').value = '';
+      refreshBank();
+      refreshSafeUI();
+      msg(`🔐 Вклад на ${amt} 🪙 открыт! Заберёшь ${reward} 🪙 (+${pct}%)`);
+    };
     let sending = false;
     document.getElementById('bkSend').onclick = async () => {
       if (sending) return;
@@ -6105,48 +6218,38 @@ try {
       const amt = Math.floor(+document.getElementById('bkAmt').value || 0);
 
       if (!me || me === 'Ник не задан') return msg('❌ Задай ник в Профиле!');
+      if ((save.coins || 0) < 0) return msg('❌ У тебя долг! Погаси минус на балансе.');
       if (!to || to.toLowerCase() === me.toLowerCase()) return msg('❌ Неверный ник получателя!');
-      if (typeof save === 'undefined' || !save || amt < 1 || (save[cur] || 0) < amt) {
-        return msg('❌ Неверная сумма или мало средств!');
-      }
+      if (typeof save === 'undefined' || !save || amt < 1 || (save[cur] || 0) < amt) return msg('❌ Неверная сумма или мало средств!');
 
       sending = true;
       const btn = document.getElementById('bkSend');
       if (btn) btn.disabled = true;
-
       try {
         const kLow = to.toLowerCase();
-        const isOnline = (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function');
+        const online = isOnlineReady();
         let acc = null;
-
-        if (isOnline) {
-          acc = await onlineGet('/accounts/' + encodeURIComponent(kLow));
-          if (!acc && to !== kLow) {
-            acc = await onlineGet('/accounts/' + encodeURIComponent(to));
-          }
+        if (online) {
+          acc = await onlineGet('/accounts/' + encodeURIComponent(kLow)) || (to !== kLow ? await onlineGet('/accounts/' + encodeURIComponent(to)) : null);
         }
         if (!acc && typeof loadAccounts === 'function') {
           const allLocal = loadAccounts() || {};
           acc = allLocal[kLow] || allLocal[to];
         }
-
-        if (!acc) {
-          return msg('❌ Игрок не найден в базе!');
-        }
+        if (!acc) return msg('❌ Игрок не найден в базе!');
 
         const fp = (save.isAdmin || me.toLowerCase() === 'ded123' || me.toLowerCase() === 'god123') ? 0 : getFee();
         const net = Math.max(1, amt - Math.floor(amt * fp / 100));
         const txId = 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
         const txData = { id: txId, from: me, to: to, cur: cur, amount: net, time: Date.now() };
 
-        if (isOnline) {
+        if (online) {
           const inboxPath = '/bank_inbox/' + encodeURIComponent(kLow);
           let curInbox = await onlineGet(inboxPath);
           if (!curInbox || typeof curInbox !== 'object') curInbox = {};
           curInbox[txId] = txData;
           await onlinePut(inboxPath, curInbox);
         }
-
         try {
           const localInbox = JSON.parse(localStorage.getItem(INBOX_LOCAL_KEY) || '{}') || {};
           if (!Array.isArray(localInbox[kLow])) localInbox[kLow] = [];
@@ -6158,26 +6261,317 @@ try {
         if (typeof persist === 'function') persist();
         if (typeof updateMenuUI === 'function') updateMenuUI();
 
-        let logs = [];
-        try { const p = JSON.parse(localStorage.getItem(LOG_KEY)); if (Array.isArray(p)) logs = p; } catch (e) {}
-        logs.unshift(`${me} ➔ ${to}: +${net} ${ic}`);
-        localStorage.setItem(LOG_KEY, JSON.stringify(logs.slice(0, 10)));
-
+        addLog(`${me} ➔ ${to}: +${net} ${ic}`);
         document.getElementById('bkAmt').value = '';
         refreshBank();
         msg(`✅ Перевод ${net} ${ic} для ${to} отправлен!`);
       } catch (e) {
-        console.error('Bank error:', e);
-        msg('❌ Ошибка сети при переводе! Деньги не списаны.');
+        msg('❌ Ошибка сети при переводе!');
       } finally {
         sending = false;
         if (btn) btn.disabled = false;
       }
     };
+
+    document.getElementById('crOfferBtn').onclick = async () => {
+      if (!isOnlineReady()) return msg('❌ Кредиты работают только при активной онлайн-базе!');
+      const me = myNick().trim();
+      const to = (document.getElementById('crTo').value || '').trim();
+      const amt = Math.floor(+document.getElementById('crAmt').value || 0);
+      const pct = Math.max(5, Math.min(50, Math.floor(+document.getElementById('crPct').value || 20)));
+      const mins = Math.max(1, Math.min(4320, Math.floor(+document.getElementById('crHours').value || 1440)));
+      const timeLabel = mins < 60 ? `${mins} мин.` : `${Math.round(mins / 60)} ч.`;
+
+      if (!me || me === 'Ник не задан') return msg('❌ Задай ник в Профиле!');
+      if ((save.coins || 0) < 0) return msg('❌ Нельзя выдавать кредиты с долгом!');
+      if (!to || to.toLowerCase() === me.toLowerCase()) return msg('❌ Укажи ник другого игрока!');
+      if (amt < 100 || (save.coins || 0) < amt) return msg('❌ Минимум 100 🪙 или недостаточно монет!');
+
+      const btn = document.getElementById('crOfferBtn');
+      btn.disabled = true;
+      try {
+        const kLow = to.toLowerCase();
+        let acc = await onlineGet('/accounts/' + encodeURIComponent(kLow));
+        if (!acc && to !== kLow) acc = await onlineGet('/accounts/' + encodeURIComponent(to));
+        if (!acc) return msg('❌ Игрок не найден!');
+
+        const s = (acc && typeof acc === 'object') ? (acc.save || acc.data || acc) : {};
+        const coinsVal = +(s.coins ?? acc.coins ?? s.balance ?? 0);
+        const isUnlocked = !!(s.bank100kUnlocked || acc.bank100kUnlocked || s.bankCreditUnlocked || acc.bankCreditUnlocked);
+        const isVip = kLow === 'god123' || kLow === 'ded123' || !!(s.isAdmin || acc.isAdmin);
+
+        if ((coinsVal < 0) || (s.coins < 0)) return msg('❌ У этого игрока уже есть неоплаченный минус!');
+        if (!isVip && !isUnlocked && coinsVal < 100000) {
+          return msg(`❌ Игрок ещё не достигал порога 100 000 🪙 (в базе: ${coinsVal})!`);
+        }
+
+        const targetCredits = await onlineGet('/bank_credits/' + encodeURIComponent(kLow)) || {};
+        const activeCount = Object.values(targetCredits).filter(x => x && (x.status === 'active' || x.status === 'pending')).length;
+        if (activeCount >= 2) return msg('❌ У игрока уже максимум кредитов/заявок (2 шт.)!');
+
+        const crId = 'cr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const returnAmt = amt + Math.floor(amt * pct / 100);
+        const offer = { id: crId, lender: me, borrower: to, amount: amt, returnAmount: returnAmt, pct: pct, mins: mins, timeLabel: timeLabel, status: 'pending', createdAt: Date.now() };
+
+        await onlinePut('/bank_credits/' + encodeURIComponent(kLow) + '/' + crId, offer);
+        await onlinePut('/bank_issued/' + encodeURIComponent(me.toLowerCase()) + '/' + crId, offer);
+
+        addLog(`📝 Кредит ${me} ➔ ${to}: ${amt} 🪙 (вернёт ${returnAmt} 🪙 за ${timeLabel})`);
+        document.getElementById('crAmt').value = '';
+        msg(`✅ Договор на ${amt} 🪙 (${timeLabel}) отправлен игроку ${to}!`);
+        refreshCreditsUI();
+      } catch (e) {
+        msg('❌ Ошибка отправки договора!');
+      } finally {
+        btn.disabled = false;
+      }
+    };
   }
+  function refreshSafeUI() {
+    const box = document.getElementById('safeStatusBox');
+    const form = document.getElementById('safeFormBox');
+    if (!box || !form || typeof save === 'undefined' || !save) return;
+
+    if (save.bankSafe && save.bankSafe.amount > 0) {
+      form.classList.add('hidden');
+      const leftMs = Math.max(0, save.bankSafe.dueAt - Date.now());
+      const ready = leftMs === 0;
+      const leftTxt = leftMs < 3600000 ? `${Math.ceil(leftMs / 60000)} мин.` : `~${Math.ceil(leftMs / 3600000)} ч.`;
+      box.innerHTML = `<div style="border:1px solid #00ff88;border-radius:8px;padding:8px;background:#0e241c;">` +
+        `<div>💰 Вложено: <b>${save.bankSafe.amount} 🪙</b></div>` +
+        `<div style="color:#00ff88;">Итоговая выплата: <b>${save.bankSafe.reward} 🪙</b> (+${save.bankSafe.pct}%)</div>` +
+        `<div style="color:#ffd166;margin:4px 0;">Статус: ${ready ? '✅ ГОТОВО К ВЫПЛАТЕ!' : '⏳ Осталось ' + leftTxt}</div>` +
+        `<button class="btn btn-gold" style="width:100%;padding:6px;font-size:11px;" onclick="window._claimSafe()">` +
+        (ready ? `💎 ЗАБРАТЬ ${save.bankSafe.reward} 🪙` : `⚠️ ЗАБРАТЬ ДОСРОЧНО (${save.bankSafe.amount} 🪙 без %)`) + `</button></div>`;
+    } else {
+      form.classList.remove('hidden');
+      box.innerHTML = '<div style="color:#7d8bb0;">У тебя пока нет активного вклада. Положи монеты под процент!</div>';
+    }
+  }
+
+  window._claimSafe = () => {
+    if (typeof save === 'undefined' || !save || !save.bankSafe) return;
+    const s = save.bankSafe;
+    const ready = Date.now() >= s.dueAt;
+    const payout = ready ? s.reward : s.amount;
+    allowBankIncome(payout);
+    save.coins = (save.coins || 0) + payout;
+    delete save.bankSafe;
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+    refreshBank();
+    refreshSafeUI();
+    msg(ready ? `🎉 Вклад закрыт! Получено +${payout} 🪙 с процентами!` : `🔐 Вклад закрыт досрочно: возвращено ${payout} 🪙`);
+  };
+
+  async function refreshCreditsUI() {
+    const box = document.getElementById('crLists');
+    if (!box) return;
+    if (!isOnlineReady()) { box.innerHTML = '<div style="color:#ff5555;">Нет подключения к онлайн-базе</div>'; return; }
+    const me = myNick().trim();
+    const kLow = me.toLowerCase();
+    box.innerHTML = '<div style="color:#7d8bb0;">Загрузка договоров...</div>';
+
+    try {
+      const myCreditsObj = await onlineGet('/bank_credits/' + encodeURIComponent(kLow)) || {};
+      const myIssuedObj = await onlineGet('/bank_issued/' + encodeURIComponent(kLow)) || {};
+      const list = Object.values(myCreditsObj).filter(Boolean);
+      const issuedList = Object.values(myIssuedObj).filter(Boolean);
+      const unlocked = check100kUnlock();
+
+      let html = `<div style="padding:5px;border-radius:6px;background:#121836;margin-bottom:6px;color:${unlocked ? '#00ff88' : '#ffaa00'};">` +
+        (unlocked ? '✅ Доступ к получению кредитов открыт (порог 100k пройден)' : '🔒 Брать кредиты можно после накопления 100 000 🪙') + '</div>';
+
+      if (list.length) {
+        html += '<div style="color:#ffd166;font-weight:bold;margin:4px 0;">📥 МОИ ЗАЯВКИ И ДОЛГИ:</div>';
+        for (const c of list) {
+          if (c.status === 'pending') {
+            const tLbl = c.timeLabel || (c.mins ? `${c.mins} мин.` : `${c.hours} ч.`);
+            html += `<div style="border:1px solid #ffd166;border-radius:8px;padding:6px;margin-bottom:6px;background:#161b33;">` +
+              `<div>📩 Заявка от <b>${c.lender}</b>: <b>${c.amount} 🪙</b></div>` +
+              `<div style="color:#ffd166;">Вернуть: <b>${c.returnAmount} 🪙</b> (+${c.pct}%) за ${tLbl}</div>` +
+              `<div style="display:flex;gap:5px;margin-top:5px;">` +
+              `<button class="btn btn-gold" style="padding:4px;font-size:11px;flex:1;" onclick="window._acceptCredit('${c.id}')">✅ ПРИНЯТЬ</button>` +
+              `<button class="btn btn-dark" style="padding:4px;font-size:11px;flex:1;" onclick="window._declineCredit('${c.id}')">❌ ОТКАЗ</button></div></div>`;
+          } else if (c.status === 'active') {
+            const leftMs = Math.max(0, c.dueAt - Date.now());
+            const leftTxt = leftMs < 3600000 ? `${Math.ceil(leftMs / 60000)} мин.` : `~${Math.ceil(leftMs / 3600000)} ч.`;
+            html += `<div style="border:1px solid #ff007f;border-radius:8px;padding:6px;margin-bottom:6px;background:#221024;">` +
+              `<div>⚠️ Долг игроку <b>${c.lender}</b>: <b>${c.returnAmount} 🪙</b></div>` +
+              `<div style="color:#ff88aa;">Осталось: ${leftTxt} (просрочка спишет в минус!)</div>` +
+              `<div style="display:flex;gap:5px;margin-top:5px;">` +
+              `<input id="payAmt_${c.id}" type="number" class="profile-input" min="1" max="${c.returnAmount}" value="${c.returnAmount}" placeholder="Сумма" style="flex:1;margin:0;padding:4px;font-size:11px;">` +
+              `<button class="btn btn-gold" style="padding:4px 8px;font-size:11px;flex:1;" onclick="window._repayCredit('${c.id}')">💸 ПОГАСИТЬ</button></div></div>`;
+          }
+        }
+      }
+
+      if (issuedList.length) {
+        html += '<div style="color:#00f0ff;font-weight:bold;margin:6px 0 4px;">📤 ВЫДАННЫЕ МНОЙ КРЕДИТЫ:</div>';
+        for (const ic of issuedList) {
+          const stTxt = ic.status === 'pending' ? '⏳ Ждёт ответа' : `🔥 Активен (осталось ${ic.returnAmount} 🪙)`;
+          html += `<div style="border:1px solid #00f0ff;border-radius:8px;padding:6px;margin-bottom:6px;background:#101c30;">` +
+            `<div>Заёмщик: <b>${ic.borrower}</b> • Выдано: <b>${ic.amount} 🪙</b></div>` +
+            `<div style="color:#00ff88;">${stTxt}</div>` +
+            (ic.status === 'pending' ? `<button class="btn btn-dark" style="padding:3px 6px;font-size:10px;width:100%;margin-top:4px;" onclick="window._cancelIssued('${ic.id}','${ic.borrower}')">❌ ОТОЗВАТЬ ЗАЯВКУ</button>` : '') +
+            `</div>`;
+        }
+      }
+
+      if (!list.length && !issuedList.length) {
+        html += '<div style="color:#7d8bb0;">Активных заявок и долгов нет</div>';
+      }
+      box.innerHTML = html;
+    } catch (e) {
+      box.innerHTML = '<div style="color:#ff5555;">Ошибка загрузки кредитов</div>';
+    }
+  }
+
+  window._cancelIssued = async (crId, borrower) => {
+    const meLow = myNick().trim().toLowerCase();
+    const bLow = borrower.toLowerCase();
+    const c = await onlineGet('/bank_credits/' + encodeURIComponent(bLow) + '/' + crId);
+    if (c && c.status !== 'pending') {
+      refreshCreditsUI();
+      return msg('❌ Заёмщик уже принял договор, отозвать нельзя!');
+    }
+    await onlinePut('/bank_credits/' + encodeURIComponent(bLow) + '/' + crId, null);
+    await onlinePut('/bank_issued/' + encodeURIComponent(meLow) + '/' + crId, null);
+    refreshCreditsUI();
+    msg('🗑️ Заявка отозвана');
+  };
+  window._acceptCredit = async (crId) => {
+    if (!check100kUnlock()) return msg('❌ Сначала накопи 100 000 🪙, чтобы брать кредиты!');
+    if ((save.coins || 0) < 0) return msg('❌ Сначала выведи баланс из минуса!');
+    const kLow = myNick().trim().toLowerCase();
+    const path = '/bank_credits/' + encodeURIComponent(kLow) + '/' + crId;
+    const c = await onlineGet(path);
+    if (!c || c.status !== 'pending') return msg('❌ Заявка уже неактуальна!');
+
+    const lenderKey = c.lender.toLowerCase();
+    let lenderAcc = await onlineGet('/accounts/' + encodeURIComponent(lenderKey));
+    if (!lenderAcc && c.lender !== lenderKey) lenderAcc = await onlineGet('/accounts/' + encodeURIComponent(c.lender));
+    const ls = (lenderAcc && typeof lenderAcc === 'object') ? (lenderAcc.save || lenderAcc.data || lenderAcc) : {};
+    const lenderCoins = +(ls.coins ?? (lenderAcc && lenderAcc.coins) ?? 0);
+
+    if (lenderCoins < c.amount) {
+      await onlinePut(path, null);
+      await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, null);
+      refreshCreditsUI();
+      return msg('❌ У кредитора недостаточно монет! Заявка отменена.');
+    }
+
+    const txId = 'cr_out_' + Date.now();
+    await onlinePut('/bank_inbox/' + encodeURIComponent(lenderKey) + '/' + txId, {
+      id: txId, from: c.borrower, to: c.lender, cur: 'coins', amount: -c.amount, isCreditDebit: true, time: Date.now()
+    });
+
+    const durationMs = c.mins ? (c.mins * 60000) : ((c.hours || 1) * 3600000);
+    const tLbl = c.timeLabel || (c.mins ? `${c.mins} мин.` : `${c.hours} ч.`);
+    c.status = 'active';
+    c.dueAt = Date.now() + durationMs;
+    await onlinePut(path, c);
+    await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, c);
+
+    allowBankIncome(c.amount);
+    save.coins = (save.coins || 0) + c.amount;
+    addLog(`✅ Взят кредит у ${c.lender}: +${c.amount} 🪙`);
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+    refreshBank();
+    refreshCreditsUI();
+    msg(`✅ Кредит +${c.amount} 🪙 получен! Верни ${c.returnAmount} 🪙 через ${tLbl}`);
+  };
+
+  window._declineCredit = async (crId) => {
+    const kLow = myNick().trim().toLowerCase();
+    const c = await onlineGet('/bank_credits/' + encodeURIComponent(kLow) + '/' + crId);
+    await onlinePut('/bank_credits/' + encodeURIComponent(kLow) + '/' + crId, null);
+    if (c && c.lender) await onlinePut('/bank_issued/' + encodeURIComponent(c.lender.toLowerCase()) + '/' + crId, null);
+    refreshCreditsUI();
+    msg('🗑️ Заявка отклонена');
+  };
+
+  window._repayCredit = async (crId) => {
+    const kLow = myNick().trim().toLowerCase();
+    const path = '/bank_credits/' + encodeURIComponent(kLow) + '/' + crId;
+    const c = await onlineGet(path);
+    if (!c || c.status !== 'active') return;
+
+    const inp = document.getElementById('payAmt_' + crId);
+    const rawAmt = inp ? Math.floor(+inp.value || 0) : c.returnAmount;
+    const payAmt = Math.min(c.returnAmount, rawAmt);
+
+    if (payAmt < 1) return msg('❌ Введи корректную сумму для погашения!');
+    if ((save.coins || 0) < payAmt) return msg(`❌ На балансе не хватает ${payAmt} 🪙!`);
+
+    save.coins -= payAmt;
+    c.returnAmount -= payAmt;
+    const lenderKey = c.lender.toLowerCase();
+
+    if (c.returnAmount <= 0) {
+      await onlinePut(path, null);
+      await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, null);
+      msg(`✅ Кредит перед ${c.lender} полностью погашен!`);
+    } else {
+      await onlinePut(path, c);
+      await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, c);
+      msg(`✅ Внесено ${payAmt} 🪙! Осталось вернуть: ${c.returnAmount} 🪙`);
+    }
+
+    const txId = 'cr_pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+    await onlinePut('/bank_inbox/' + encodeURIComponent(lenderKey) + '/' + txId, {
+      id: txId, from: c.borrower + ' (Выплата по кредиту)', to: c.lender, cur: 'coins', amount: payAmt, time: Date.now()
+    });
+
+    addLog(`💸 Выплата кредита ${c.lender}: -${payAmt} 🪙`);
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+    refreshBank();
+    refreshCreditsUI();
+  };
+  async function checkOverdueCredits() {
+    if (!isOnlineReady() || typeof save === 'undefined' || !save) return;
+    const me = myNick().trim();
+    if (!me || me === 'Ник не задан') return;
+    const kLow = me.toLowerCase();
+
+    try {
+      const myCreditsObj = await onlineGet('/bank_credits/' + encodeURIComponent(kLow));
+      if (!myCreditsObj || typeof myCreditsObj !== 'object') return;
+
+      let changed = false;
+      for (const [crId, c] of Object.entries(myCreditsObj)) {
+        if (c && c.status === 'active' && Date.now() >= c.dueAt) {
+          save.coins = (save.coins || 0) - c.returnAmount;
+          const lenderKey = c.lender.toLowerCase();
+          await onlinePut('/bank_credits/' + encodeURIComponent(kLow) + '/' + crId, null);
+          await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, null);
+
+          const txId = 'cr_force_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+          await onlinePut('/bank_inbox/' + encodeURIComponent(lenderKey) + '/' + txId, {
+            id: txId, from: me + ' (Взыскание долга)', to: c.lender, cur: 'coins', amount: c.returnAmount, time: Date.now()
+          });
+          addLog(`🚨 ПРОСРОЧКА! Списано ${c.returnAmount} 🪙 для ${c.lender}`);
+          changed = true;
+          msg(`🚨 ПРОСРОЧКА КРЕДИТА! Списано ${c.returnAmount} 🪙 в пользу ${c.lender}. Баланс: ${save.coins} 🪙`);
+        }
+      }
+      if (changed) {
+        updateDebtorBanner();
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        refreshBank();
+        refreshCreditsUI();
+      }
+    } catch (e) {}
+  }
+
   let checkingInbox = false;
   async function claimIncomingTransfers() {
     if (checkingInbox || typeof save === 'undefined' || !save) return;
+    check100kUnlock();
+    updateDebtorBanner();
     const me = myNick().trim();
     if (!me || me === 'Ник не задан') return;
     const kLow = me.toLowerCase();
@@ -6185,9 +6579,9 @@ try {
     checkingInbox = true;
     try {
       let receivedAny = false;
-      const isOnline = (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function');
+      const online = isOnlineReady();
 
-      if (isOnline) {
+      if (online) {
         const inboxPath = '/bank_inbox/' + encodeURIComponent(kLow);
         const inbox = await onlineGet(inboxPath);
         if (inbox && typeof inbox === 'object') {
@@ -6196,7 +6590,12 @@ try {
             await onlinePut(inboxPath, null);
             for (const key of keys) {
               const tx = inbox[key];
-              if (tx && (tx.cur === 'coins' || tx.cur === 'rubies') && tx.amount > 0) {
+              if (tx && tx.isCreditDebit && tx.amount < 0) {
+                save.coins = (save.coins || 0) + Math.floor(tx.amount);
+                receivedAny = true;
+                msg(`💳 Выдан кредит для ${tx.from}: ${tx.amount} 🪙`);
+              } else if (tx && (tx.cur === 'coins' || tx.cur === 'rubies') && tx.amount > 0) {
+                allowBankIncome(tx.amount);
                 save[tx.cur] = (save[tx.cur] || 0) + Math.floor(tx.amount);
                 receivedAny = true;
                 const ic = tx.cur === 'rubies' ? '💎' : '🪙';
@@ -6215,6 +6614,7 @@ try {
           localStorage.setItem(INBOX_LOCAL_KEY, JSON.stringify(localInbox));
           for (const tx of list) {
             if (tx && (tx.cur === 'coins' || tx.cur === 'rubies') && tx.amount > 0) {
+              allowBankIncome(tx.amount);
               save[tx.cur] = (save[tx.cur] || 0) + Math.floor(tx.amount);
               receivedAny = true;
               const ic = tx.cur === 'rubies' ? '💎' : '🪙';
@@ -6225,6 +6625,8 @@ try {
       } catch (e) {}
 
       if (receivedAny) {
+        check100kUnlock();
+        updateDebtorBanner();
         if (typeof persist === 'function') persist();
         if (typeof updateMenuUI === 'function') updateMenuUI();
         if (document.getElementById('neonBankMenu') && !document.getElementById('neonBankMenu').classList.contains('hidden')) {
@@ -6240,8 +6642,12 @@ try {
 
   function refreshBank() {
     buildBank();
+    check100kUnlock();
+    updateDebtorBanner();
     if (typeof save !== 'undefined' && save) {
-      document.getElementById('bkC').textContent = '🪙 ' + (save.coins || 0);
+      const cEl = document.getElementById('bkC');
+      cEl.textContent = '🪙 ' + (save.coins || 0);
+      cEl.style.color = (save.coins || 0) < 0 ? '#ff4444' : '';
       document.getElementById('bkR').textContent = '💎 ' + (save.rubies || 0);
     }
     let logs = [];
@@ -6253,6 +6659,7 @@ try {
 
   setInterval(() => {
     buildBank();
+    updateDebtorBanner();
     if (!document.getElementById('openBankMainBtn')) {
       const anchor = Array.from(document.querySelectorAll('#mainMenu button')).find(b => (b.textContent || '').includes('ДРУЗЬЯ') || (b.textContent || '').includes('ПРОФИЛЬ'));
       if (anchor) {
@@ -6266,7 +6673,10 @@ try {
     }
   }, 1000);
 
-  setInterval(claimIncomingTransfers, 4000);
+  setInterval(() => {
+    claimIncomingTransfers();
+    checkOverdueCredits();
+  }, 4000);
 })();
 } catch (err) { console.error(err); }
 </script>
@@ -6752,9 +7162,11 @@ try {
   }
 })();
 </script>
-<!-- === МОДУЛЬ 1 И 2: ОНЛАЙН-ТОП ИГРОКОВ И ПРОМОКОДЫ === -->
+<!-- === МОДУЛЬ 1 И 2: ОНЛАЙН-ТОП ИГРОКОВ (УР. /120) И ПРОМОКОДЫ === -->
 <script>
 (function() {
+  const MAX_CAMPAIGN_LVL = 120;
+
   // 1. Добавляем кнопки "🏆 ТОП ИГРОКОВ" и "🎁 ПРОМОКОДЫ" в главное меню
   const hallBtn = document.getElementById('hallBtn');
   if (hallBtn && !document.getElementById('topPlayersBtn')) {
@@ -6812,7 +7224,7 @@ try {
           flakes: fl,
           xp: Math.floor(Number(s.xp) || 0),
           endless: Math.floor(Number(s.bestEndless) || 0),
-          lvl: Number(s.unlockedLevel) || 1
+          lvl: Math.min(MAX_CAMPAIGN_LVL, Number(s.unlockedLevel) || 1)
         };
       });
 
@@ -6832,7 +7244,7 @@ try {
         const card = document.createElement('div');
         card.className = 'card';
         if (isMe) card.style.borderColor = '#ffd700';
-        card.innerHTML = `<div><b>${medal} ${escHtml(p.nick)}</b> ${isMe ? '<span style="color:#ffd700;font-size:11px;">(ТЫ)</span>' : ''}<br><span style="font-size:11px;color:#aaa;">Ур. ${p.lvl}/90</span></div><b style="color:#00f0ff;">${val}</b>`;
+        card.innerHTML = `<div><b>${medal} ${escHtml(p.nick)}</b> ${isMe ? '<span style="color:#ffd700;font-size:11px;">(ТЫ)</span>' : ''}<br><span style="font-size:11px;color:#aaa;">Ур. ${p.lvl}/${MAX_CAMPAIGN_LVL}</span></div><b style="color:#00f0ff;">${val}</b>`;
         list.appendChild(card);
       });
     } catch (e) {
@@ -6850,6 +7262,15 @@ try {
       loadLeaderboard();
     };
   });
+
+  // Авто-фикс надписей "Ур. X/90" -> "Ур. X/120" во всех вкладках Топ-10 (включая Онлайн и Друзья)
+  setInterval(() => {
+    document.querySelectorAll('span, div').forEach(el => {
+      if (el.children.length === 0 && el.textContent && /Ур\.\s*\d+\/90\b/.test(el.textContent)) {
+        el.textContent = el.textContent.replace(/\/90\b/g, '/' + MAX_CAMPAIGN_LVL);
+      }
+    });
+  }, 500);
 
   // 3. Экран Промокодов
   if (container && !document.getElementById('promoMenu')) {
@@ -6909,6 +7330,142 @@ try {
   };
 })();
 </script>
+<!-- ===== ВКЛАДКА «💠 ПО КОИНАМ» В ТОП-10 ИГРОКОВ (БЕЗ СТИРАНИЯ ШАПКИ) ===== -->
+<script>
+(function() {
+  function findSafeListContainer(openScreen) {
+    // Ищем самый глубокий (ближайший) общий родитель карточек игроков, который НЕ содержит заголовок "ТОП-10 ИГРОКОВ"
+    const urEls = Array.from(openScreen.querySelectorAll('*')).filter(el => el.children.length === 0 && el.textContent && el.textContent.trim().startsWith('Ур. '));
+    if (urEls.length > 0) {
+      let cur = urEls[0].parentElement;
+      while (cur && cur !== openScreen) {
+        const txt = cur.textContent || '';
+        // Поднимаемся вверх до контейнера списка, но останавливаемся ДО шапки с заголовком и кнопками
+        if (!txt.includes('ТОП-10 ИГРОКОВ') && !txt.includes('По рубинам') && !txt.includes('ГЛАВНОЕ МЕНЮ')) {
+          // Проверяем, что это именно список всех карточек (содержит все "Ур. "), а не одна карточка
+          const countUr = (txt.match(/Ур\.\s*\d+/g) || []).length;
+          if (countUr === urEls.length) {
+            return cur;
+          }
+        }
+        cur = cur.parentElement;
+      }
+    }
+    return null;
+  }
+
+  async function loadNCTop10(listEl) {
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="card" style="justify-content:center;">🔄 Загрузка рейтинга по Neon Coins...</div>';
+    if (typeof onlineReady !== 'function' || !onlineReady() || typeof onlineGet !== 'function') {
+      listEl.innerHTML = '<div class="card">🌐 Онлайн-база не подключена</div>';
+      return;
+    }
+    try {
+      const all = (await onlineGet('/accounts')) || {};
+      const myNick = (typeof getAccNick === 'function' ? getAccNick() : (save && save.profile && save.profile.nick) || '').toLowerCase();
+
+      const arr = Object.values(all).filter(a => a && a.nick && a.snap).map(a => {
+        const s = a.snap;
+        const isMe = a.nick.toLowerCase() === myNick;
+        const nc = isMe && typeof save === 'object' && save
+          ? Math.max(0, Math.floor(Number(save.neonCoins) || 0))
+          : Math.max(0, Math.floor(Number(s.neonCoins) || 0));
+        const lvl = Math.min(120, Number(s.unlockedLevel) || 1);
+        const prest = Number(s.prestige) || 0;
+        return { nick: a.nick, nc, lvl, prest, isMe };
+      });
+
+      arr.sort((a, b) => b.nc - a.nc);
+      const top10 = arr.slice(0, 10);
+
+      if (!top10.length) {
+        listEl.innerHTML = '<div class="card" style="justify-content:center;">Пока нет игроков в рейтинге</div>';
+        return;
+      }
+
+      listEl.innerHTML = '';
+      top10.forEach((p, idx) => {
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+        const borderCol = idx === 0 ? '#ff007f' : (idx === 1 ? '#d580ff' : (idx === 2 ? '#ffd700' : (p.isMe ? '#00ff88' : '#00f0ff')));
+        const safeNick = typeof escHtml === 'function' ? escHtml(p.nick) : p.nick;
+
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.cssText = `border:1.5px solid ${borderCol};margin-bottom:8px;`;
+        card.innerHTML = `
+          <div style="text-align:left;">
+            <b style="color:#fff;">${medal} ${safeNick}</b> ${p.isMe ? '<span style="color:#ffd700;font-size:11px;">(ТЫ)</span>' : ''} <span style="font-size:10px;padding:1px 5px;border-radius:4px;border:1px solid #ffd700;color:#ffd700;">✨ П-${p.prest}</span><br>
+            <span style="font-size:11px;color:#9beeff;">Ур. ${p.lvl}/120</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <b style="color:#00f0ff;font-size:15px;">${p.nc.toLocaleString('ru-RU')} 💠</b>
+            <button class="btn btn-gold" data-nc-like="${safeNick}" style="width:auto;padding:5px 8px;margin:0;font-size:12px;">👍</button>
+          </div>
+        `;
+
+        const likeBtn = card.querySelector('[data-nc-like]');
+        if (likeBtn) {
+          likeBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (window.RepSystemApp && typeof window.RepSystemApp.modifyRep === 'function') {
+              window.RepSystemApp.modifyRep(p.nick, 1, false);
+            }
+          };
+        }
+        listEl.appendChild(card);
+      });
+    } catch (e) {
+      listEl.innerHTML = '<div class="card" style="color:#ff8a94;">❌ Ошибка загрузки рейтинга NC</div>';
+    }
+  }
+
+  setInterval(() => {
+    const openScreen = document.querySelector('.screen:not(.hidden)');
+    if (!openScreen || !(openScreen.textContent || '').includes('ТОП-10 ИГРОКОВ')) return;
+
+    const rubBtn = Array.from(openScreen.querySelectorAll('button')).find(b => (b.textContent || '').includes('По рубинам'));
+    if (!rubBtn || !rubBtn.parentNode || document.getElementById('top10NCTabBtn')) return;
+
+    const ncBtn = document.createElement('button');
+    ncBtn.id = 'top10NCTabBtn';
+    ncBtn.className = rubBtn.className;
+    ncBtn.style.cssText = rubBtn.style.cssText;
+    ncBtn.innerHTML = '💠 По коинам';
+    rubBtn.parentNode.appendChild(ncBtn);
+
+    Array.from(openScreen.querySelectorAll('button')).forEach(b => {
+      if (b.id !== 'top10NCTabBtn' && (b.textContent || '').includes('По ')) {
+        b.addEventListener('click', () => {
+          ncBtn.classList.remove('active');
+          ncBtn.style.background = '';
+          ncBtn.style.color = '';
+        });
+      }
+    });
+
+    ncBtn.onclick = (e) => {
+      e.stopPropagation();
+      const listEl = findSafeListContainer(openScreen);
+      if (!listEl) return;
+
+      Array.from(openScreen.querySelectorAll('button')).forEach(b => {
+        if ((b.textContent || '').includes('По ')) {
+          b.classList.remove('active');
+          b.style.background = '';
+          b.style.color = '';
+        }
+      });
+      ncBtn.classList.add('active');
+      ncBtn.style.background = 'linear-gradient(90deg,#00ff88,#00b4d8)';
+      ncBtn.style.color = '#04101f';
+
+      loadNCTop10(listEl);
+    };
+  }, 500);
+})();
+</script>
+
 <!-- === МОДУЛЬ 4 И 5: НОВОГОДНИЙ САЛЮТ И ЗИМНИЕ КОНТРАКТЫ === -->
 <script>
 (function() {
@@ -9027,6 +9584,59 @@ try {
   });
 })();
 </script>
+<!-- ===== ЖЁСТКАЯ ЗАЩИТА ОТ ФАРМА НА СВОИХ ТРАССАХ ===== -->
+<script>
+(function() {
+  if (typeof save === 'undefined' || !save) return;
+
+  let blockLoot = false;
+
+  // Защищаем поля save от увеличения, пока активен режим своей трассы
+  ['coins', 'rubies', 'xp', 'npXp'].forEach(prop => {
+    let val = save[prop] || 0;
+    try {
+      Object.defineProperty(save, prop, {
+        configurable: true,
+        enumerable: true,
+        get() { return val; },
+        set(newVal) {
+          // Если включена защита и пытаются прибавить награду — игнорируем
+          if (blockLoot && typeof newVal === 'number' && newVal > val) {
+            return;
+          }
+          val = newVal;
+        }
+      });
+    } catch (e) {}
+  });
+
+  // Отслеживаем нажатие на запуск своей трассы или выход в меню
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const txt = (btn.textContent || '').toUpperCase();
+
+    // Нажали выход в главное меню или обычный старт игры -> включаем награды обратно
+    if (txt.includes('ГЛАВНОЕ МЕНЮ') || btn.id === 'playBtn') {
+      blockLoot = false;
+      return;
+    }
+
+    // Нажали запуск в конструкторе или в списке созданных трасс -> выключаем награды
+    const inBuilder = btn.closest('[id*="custom" i], [id*="track" i], [id*="builder" i], [id*="creator" i]');
+    if (
+      txt.includes('СОХРАНИТЬ И ЗАПУСТИТЬ') ||
+      (inBuilder && (txt.includes('ЗАПУСТИТЬ') || txt.includes('ИГРАТЬ') || txt.includes('СТАРТ') || txt.includes('▶')))
+    ) {
+      blockLoot = true;
+      if (typeof showToast === 'function') {
+        showToast('🛠️ Режим своей трассы: награды отключены');
+      }
+    }
+  }, true);
+})();
+</script>
+
 <script>
 (function(){
   if (typeof save === 'undefined' || !save) return;
@@ -9912,6 +10522,1348 @@ try {
   }, 1000);
 })();
 </script>
+<!-- === НЕОНОВАЯ РУЛЕТКА 4.0 (ЧИСТЫЙ SVG БЕЗ CANVAS): ЧАСТЬ 1 === -->
+<style>
+  #wheelCanvas, #wheelCanvasV2, #neonWheel3Canvas, #neonWheel3Wrap { display: none !important; }
+  #svgWheel4Box {
+    position: relative;
+    width: 268px;
+    height: 268px;
+    margin: 8px auto 12px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+  #svgWheel4Pointer {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 12px solid transparent;
+    border-right: 12px solid transparent;
+    border-top: 22px solid #ffd700;
+    filter: drop-shadow(0 0 8px #ffae00);
+    z-index: 10;
+  }
+  #svgWheel4Ring {
+    width: 264px;
+    height: 264px;
+    border-radius: 50%;
+    border: 4px solid #00f0ff;
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.55), inset 0 0 18px rgba(0, 240, 255, 0.35);
+    overflow: hidden;
+    position: relative;
+    background: #071226;
+  }
+  #svgWheel4Rotor {
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  #svgWheel4Hub {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ff2a85 0%, #6a0036 100%);
+    border: 3px solid #ffd700;
+    box-shadow: 0 0 14px rgba(255, 42, 133, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    z-index: 8;
+    pointer-events: none;
+  }
+  .wheel4-mult-bar { display: flex; gap: 6px; justify-content: center; margin: 6px auto 10px; max-width: 320px; }
+  .wheel4-mult-btn {
+    flex: 1; padding: 7px 6px; border-radius: 10px; border: 1.5px solid rgba(0, 240, 255, 0.35);
+    background: rgba(10, 20, 42, 0.85); color: #9beeff; font-weight: bold; font-size: 12px; cursor: pointer; transition: 0.2s;
+  }
+  .wheel4-mult-btn.active {
+    background: linear-gradient(90deg, #00f0ff, #0077ff); color: #02101f; border-color: #fff; box-shadow: 0 0 14px rgba(0, 240, 255, 0.7);
+  }
+</style>
+
+<script>
+window.NeonWheel4 = (function() {
+  const SEGS = [
+    { type: 'coins',   val: 1000, fill: '#12345c', stroke: '#00f0ff' },
+    { type: 'rubies',  val: 5,    fill: '#451454', stroke: '#ff4d94' },
+    { type: 'flakes',  val: 25,   fill: '#104654', stroke: '#66e0ff' },
+    { type: 'coins',   val: 3500, fill: '#163d5e', stroke: '#00ff88' },
+    { type: 'xp',      val: 500,  fill: '#2b2261', stroke: '#b388ff' },
+    { type: 'rubies',  val: 12,   fill: '#571442', stroke: '#ff007f' },
+    { type: 'coins',   val: 7500, fill: '#134552', stroke: '#00f0ff' },
+    { type: 'jackpot', val: 50,   fill: '#6e4908', stroke: '#ffd700' }
+  ];
+
+  let deg = 0;
+  let spinning = false;
+  let mult = 1;
+  let winIdx = -1;
+
+  function buildSVG() {
+    const cx = 150, cy = 150, r = 148;
+    const n = SEGS.length;
+    const step = 360 / n;
+    let paths = '';
+
+    for (let i = 0; i < n; i++) {
+      const s = SEGS[i];
+      const a1 = (i * step - 90) * Math.PI / 180;
+      const a2 = ((i + 1) * step - 90) * Math.PI / 180;
+      const x1 = cx + r * Math.cos(a1);
+      const y1 = cy + r * Math.sin(a1);
+      const x2 = cx + r * Math.cos(a2);
+      const y2 = cy + r * Math.sin(a2);
+      const midDeg = i * step + step / 2 - 90;
+      const isWin = (winIdx === i);
+
+      const txt = s.type === 'coins' ? `🪙 ${s.val * mult}` :
+                  s.type === 'rubies' ? `💎 ${s.val * mult}` :
+                  s.type === 'flakes' ? `❄️ ${s.val * mult}` :
+                  s.type === 'xp' ? `⭐ ${s.val * mult}` : `👑 ${s.val * mult}💎`;
+
+      paths += `<path d="M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${isWin ? '#ff9800' : s.fill}" stroke="${isWin ? '#ffffff' : s.stroke}" stroke-width="${isWin ? 3 : 1.5}"/>`;
+      paths += `<g transform="translate(${cx},${cy}) rotate(${midDeg})">
+        <text x="${r - 16}" y="4" fill="${isWin ? '#000' : '#fff'}" font-size="13" font-weight="bold" font-family="sans-serif" text-anchor="end">${txt}</text>
+      </g>`;
+    }
+
+    return `<svg viewBox="0 0 300 300" width="100%" height="100%" style="display:block;">${paths}</svg>`;
+  }
+
+  function ensureDOM() {
+    const anchor = document.getElementById('wheelResult') || document.getElementById('wheel4MultBar') || document.getElementById('spinWheel4Btn') || document.getElementById('spinWheelBtn');
+    if (!anchor || !anchor.parentNode) return;
+
+    // Убираем лишние старые стрелки ▼
+    Array.from(anchor.parentNode.children).forEach(el => {
+      if (el.id !== 'svgWheel4Box' && (el.textContent || '').trim() === '▼') {
+        el.style.display = 'none';
+      }
+    });
+
+    let box = document.getElementById('svgWheel4Box');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'svgWheel4Box';
+      box.innerHTML = `<div id="svgWheel4Pointer"></div><div id="svgWheel4Ring"><div id="svgWheel4Rotor">${buildSVG()}</div></div><div id="svgWheel4Hub">SPIN</div>`;
+      anchor.parentNode.insertBefore(box, anchor);
+    }
+  }
+
+  function refreshSVG() {
+    ensureDOM();
+    const rotor = document.getElementById('svgWheel4Rotor');
+    if (rotor) {
+      rotor.innerHTML = buildSVG();
+      rotor.style.transform = `rotate(${deg}deg)`;
+    }
+  }
+
+  function setAngleDeg(d) {
+    deg = d;
+    const rotor = document.getElementById('svgWheel4Rotor');
+    if (rotor) rotor.style.transform = `rotate(${deg}deg)`;
+  }
+
+  return {
+    SEGS,
+    getDeg: () => deg,
+    setAngleDeg,
+    isSpinning: () => spinning,
+    setSpinning: v => { spinning = v; },
+    getMult: () => mult,
+    setMult: v => { mult = v; refreshSVG(); },
+    setWinIdx: v => { winIdx = v; refreshSVG(); },
+    ensureDOM
+  };
+})();
+</script>
+<!-- === НЕОНОВАЯ РУЛЕТКА 4.0 (ЧИСТЫЙ SVG БЕЗ CANVAS): ЧАСТЬ 2 === -->
+<script>
+(function() {
+  const W = window.NeonWheel4;
+  if (!W) return;
+
+  function setupUI() {
+    const spinBtn = document.getElementById('spinWheelBtn');
+    if (!spinBtn || !spinBtn.parentNode) return;
+
+    // Удаляем старые панели ставок от предыдущих версий
+    ['wheelMultBar', 'wheel3MultBar'].forEach(id => {
+      const old = document.getElementById(id);
+      if (old) old.remove();
+    });
+
+    if (!document.getElementById('wheel4MultBar')) {
+      const bar = document.createElement('div');
+      bar.id = 'wheel4MultBar';
+      bar.className = 'wheel4-mult-bar';
+      bar.innerHTML = `
+        <button type="button" class="wheel4-mult-btn active" data-wmult="1">⚡ СТАВКА x1</button>
+        <button type="button" class="wheel4-mult-btn" data-wmult="3">🔥 СТАВКА x3</button>
+        <button type="button" class="wheel4-mult-btn" data-wmult="5">👑 СТАВКА x5</button>
+      `;
+      spinBtn.parentNode.insertBefore(bar, spinBtn);
+
+      bar.querySelectorAll('.wheel4-mult-btn').forEach(b => {
+        b.onclick = () => {
+          if (W.isSpinning()) return;
+          bar.querySelectorAll('.wheel4-mult-btn').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          W.setMult(Number(b.dataset.wmult) || 1);
+          updateBtn();
+        };
+      });
+    }
+
+    if (!document.getElementById('spinWheel4Btn')) {
+      spinBtn.style.display = 'none';
+      const old3 = document.getElementById('spinWheel3Btn');
+      if (old3) old3.remove();
+
+      const newBtn = document.createElement('button');
+      newBtn.id = 'spinWheel4Btn';
+      newBtn.className = spinBtn.className || 'btn btn-gold';
+      spinBtn.parentNode.insertBefore(newBtn, spinBtn);
+      newBtn.onclick = startSpin;
+    }
+  }
+
+  function updateBtn() {
+    const btn = document.getElementById('spinWheel4Btn');
+    if (!btn || W.isSpinning() || typeof save === 'undefined' || !save) return;
+    const mult = W.getMult();
+    const free = mult === 1 && Date.now() > (save.wheelFreeAt || 0);
+    const cost = (save.wheelSpinCost || 1000) * mult;
+    btn.textContent = free ? '🎡 КРУТИТЬ БЕСПЛАТНО (x1)' : `🎡 КРУТИТЬ x${mult} — 🪙 ${cost}`;
+  }
+
+  function startSpin() {
+    if (W.isSpinning() || typeof save === 'undefined' || !save) return;
+    const mult = W.getMult();
+    const free = mult === 1 && Date.now() > (save.wheelFreeAt || 0);
+    const cost = (save.wheelSpinCost || 1000) * mult;
+
+    if (!free) {
+      if ((save.coins || 0) < cost) {
+        if (typeof showToast === 'function') showToast(`⚠️ Нужно ${cost} 🪙 для спина x${mult}!`);
+        return;
+      }
+      save.coins -= cost;
+      save.wheelSpinCost = (save.wheelSpinCost || 1000) + 1000;
+    } else {
+      save.wheelFreeAt = Date.now() + 12 * 3600 * 1000;
+    }
+
+    W.setWinIdx(-1);
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+
+    W.setSpinning(true);
+    const resEl = document.getElementById('wheelResult');
+    if (resEl) resEl.textContent = '🎰 Крутим колесо...';
+
+    const segs = W.SEGS;
+    const n = segs.length;
+    const step = 360 / n;
+    const prizeIdx = Math.floor(Math.random() * n);
+    const jitter = (Math.random() - 0.5) * step * 0.55;
+    const targetMod = (360 - (prizeIdx + 0.5) * step + jitter + 360) % 360;
+
+    const curDeg = W.getDeg();
+    const curMod = ((curDeg % 360) + 360) % 360;
+    const delta = ((targetMod - curMod + 360) % 360) + 360 * 6;
+    const targetDeg = curDeg + delta;
+
+    const t0 = performance.now(), dur = 3800;
+    let lastTick = -1;
+
+    (function anim(t) {
+      const p = Math.min(1, (t - t0) / dur);
+      const ease = 1 - Math.pow(1 - p, 3.5);
+      const nowDeg = curDeg + delta * ease;
+      W.setAngleDeg(nowDeg);
+
+      const curSeg = Math.floor((((nowDeg % 360) + 360) % 360) / step);
+      if (curSeg !== lastTick) {
+        lastTick = curSeg;
+        if (typeof playTone === 'function') playTone(520 + p * 350, 'sine', 0.04);
+      }
+
+      if (p < 1) {
+        requestAnimationFrame(anim);
+      } else {
+        W.setSpinning(false);
+        W.setWinIdx(prizeIdx);
+
+        const s = segs[prizeIdx];
+        const winVal = s.val * mult;
+
+        if (s.type === 'coins') save.coins = (save.coins || 0) + winVal;
+        else if (s.type === 'rubies' || s.type === 'jackpot') {
+          save.rubies = (save.rubies || 0) + winVal;
+          if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + winVal;
+        } else if (s.type === 'flakes') {
+          if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] };
+          save.winterEvent.flakes = (save.winterEvent.flakes || 0) + winVal;
+        } else if (s.type === 'xp' && typeof addXp === 'function') {
+          addXp(winVal);
+        }
+
+        const labelOut = s.type === 'coins' ? `🪙 +${winVal}` :
+                         s.type === 'rubies' ? `💎 +${winVal}` :
+                         s.type === 'flakes' ? `❄️ +${winVal}` :
+                         s.type === 'xp' ? `⭐ +${winVal} XP` : `👑 ДЖЕКПОТ! 💎 +${winVal}`;
+
+        if (resEl) {
+          resEl.style.color = s.type === 'jackpot' ? '#ffd700' : '#00ff88';
+          resEl.textContent = `🎉 ВЫИГРЫШ (x${mult}): ${labelOut}`;
+        }
+
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        if (typeof syncAccount === 'function') syncAccount();
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if ((s.type === 'jackpot' || s.type === 'rubies') && typeof window.spawnNeonFirework === 'function') {
+          window.spawnNeonFirework(s.type === 'jackpot' ? 6 : 3);
+        }
+        updateBtn();
+      }
+    })(t0);
+  }
+
+  setInterval(() => {
+    W.ensureDOM();
+    setupUI();
+    updateBtn();
+  }, 300);
+})();
+</script>
+<!-- ===== МОДУЛЬ: НЕОН-БИРЖА (NEON COINS + VIP-МАГАЗИН) — ЧАСТЬ 1 ===== -->
+<div id="neonExchangeMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:98;overflow-y:auto;">
+  <h2>📈 НЕОН-БИРЖА (NC)</h2>
+  <div class="profile-card" style="padding:12px;margin-bottom:10px;border:1.5px solid #00f0ff;">
+    <div style="display:flex;justify-content:space-around;font-size:14px;font-weight:bold;margin-bottom:8px;">
+      <span id="ncMyCoins" style="color:#ffd166;">🪙 0</span>
+      <span id="ncMyBalance" style="color:#00f0ff;">💠 0 NC</span>
+    </div>
+    <div style="background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.35);border-radius:10px;padding:8px;margin-bottom:8px;">
+      <div style="font-size:12px;color:#9beeff;">Текущий курс 1 💠 NEON COIN:</div>
+      <div id="ncRateText" style="font-size:16px;font-weight:bold;color:#00ff88;margin:3px 0;">1 000 000 🪙 📈</div>
+      <div id="ncTimerText" style="font-size:11px;color:#ffd166;">Обновление курса через: 09:59</div>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:6px;">
+      <input id="ncBuyAmountInp" type="number" min="1" value="1" class="profile-input" style="margin:0;flex:1;" placeholder="Кол-во NC">
+      <button id="ncBuyBtn" class="btn btn-gold" style="margin:0;flex:1.4;font-size:12px;">💠 КУПИТЬ NC</button>
+    </div>
+    <button id="ncSellBtn" class="btn btn-ghost" style="margin:0;width:100%;font-size:11.5px;">💸 ПРОДАТЬ 1 NC (-15% комиссия)</button>
+  </div>
+
+  <h3 style="color:#ffd700;margin:4px 0 8px;font-size:15px;">👑 ЭКСКЛЮЗИВ ЗА NEON COINS</h3>
+  <div id="ncShopList" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+
+  <button class="btn btn-dark" onclick="document.getElementById('neonExchangeMenu').classList.add('hidden')">◀ В ГЛАВНОЕ МЕНЮ</button>
+</div>
+
+<script>
+window.NeonCoinApp = (function() {
+  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+  const sync = () => {
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+    if (typeof syncAccount === 'function') syncAccount();
+  };
+
+  // Плавающий курс меняется каждые 10 минут (600 000 мс) одинаково для всех игроков
+  function getMarketState() {
+    const slot = Math.floor(Date.now() / 600000);
+    const prevSlot = slot - 1;
+    const calcRate = (s) => {
+      const wave = Math.sin(s * 1.7) * 0.35 + Math.cos(s * 0.9) * 0.25; // от -0.6 до +0.6
+      return Math.round((1000000 * (1 + wave)) / 10000) * 10000; // от 400к до 1.6кк
+    };
+    const rate = Math.max(450000, Math.min(1600000, calcRate(slot)));
+    const prevRate = Math.max(450000, Math.min(1600000, calcRate(prevSlot)));
+    const leftSec = Math.max(1, Math.ceil(((slot + 1) * 600000 - Date.now()) / 1000));
+    return { rate, isUp: rate >= prevRate, leftSec };
+  }
+
+  const VIP_ITEMS = [
+    {
+      id: 'nc_title_magnate',
+      name: '👑 Титул «Крипто-Магнат»',
+      desc: 'Эксклюзивный золотой титул биржи',
+      cost: 15,
+      oneTime: true,
+      give: () => {
+        let ct = [];
+        try { ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || 'null') || []; } catch (e) {}
+        if (!ct.some(x => x.id === 'crypto_magnate')) {
+          ct.push({
+            id: 'crypto_magnate',
+            name: '👑 Крипто-Магнат',
+            grad: 'linear-gradient(90deg,#ffd700,#ff8c00,#00f0ff)',
+            hint: 'Куплено на Неон-Бирже за 15 NC'
+          });
+          try { localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct)); } catch (e) {}
+        }
+        save.titleId = 'crypto_magnate';
+      }
+    },
+    {
+      id: 'nc_forever_ghost',
+      name: '👻 Вечный Призрак (Навсегда)',
+      desc: 'Постоянный пропуск в режим Призрака',
+      cost: 25,
+      oneTime: true,
+      give: () => { save.ghostPass = true; }
+    },
+    {
+      id: 'nc_rubies_mega',
+      name: '💎 Мега-пак +150 Рубинов',
+      desc: 'Мгновенное пополнение рубинов',
+      cost: 10,
+      oneTime: false,
+      give: () => {
+        save.rubies = (save.rubies || 0) + 150;
+        if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + 150;
+      }
+    },
+    {
+      id: 'nc_xp_elite',
+      name: '🚀 Элитный опыт +15 000 XP',
+      desc: 'Мощный рывок к высшему рангу',
+      cost: 12,
+      oneTime: false,
+      give: () => {
+        if (typeof addXp === 'function') addXp(15000);
+        else save.xp = (save.xp || 0) + 15000;
+      }
+    },
+    {
+      id: 'nc_shield_24h',
+      name: '🛡️ Супер-Броня на 24 часа',
+      desc: 'Защита от столкновений на целые сутки',
+      cost: 8,
+      oneTime: false,
+      give: () => {
+        save.boosters = save.boosters || { coinsUntil: 0, xpUntil: 0, hpUntil: 0 };
+        save.boosters.hpUntil = Math.max(Date.now(), save.boosters.hpUntil || 0) + 24 * 3600 * 1000;
+      }
+    }
+  ];
+
+  return { msg, sync, getMarketState, VIP_ITEMS };
+})();
+</script>
+<!-- ===== МОДУЛЬ: НЕОН-БИРЖА 2.0 (ЧАСТЬ 1 ИЗ 3) ===== -->
+<div id="neonExchangeMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:98;overflow-y:auto;padding-bottom:24px;">
+  <h2>📈 НЕОН-БИРЖА 2.0 (NC)</h2>
+
+  <div class="profile-card" style="padding:12px;margin-bottom:10px;border:1.5px solid #00f0ff;width:100%;max-width:340px;">
+    <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:bold;margin-bottom:6px;">
+      <span id="ncMyCoins" style="color:#ffd166;">🪙 0</span>
+      <span id="ncMyBalance" style="color:#00f0ff;">💠 0 NC</span>
+    </div>
+    <div id="ncAvgBuyInfo" style="font-size:11px;color:#9beeff;margin-bottom:8px;text-align:left;">
+      Средняя цена покупки: — • Портфель: 0 🪙
+    </div>
+
+    <div style="background:rgba(0,240,255,0.07);border:1px solid rgba(0,240,255,0.35);border-radius:10px;padding:8px;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11.5px;color:#9beeff;">Курс 1 💠 NC:</span>
+        <span id="ncTimerText" style="font-size:11px;color:#ffd166;">⏳ 09:59</span>
+      </div>
+      <div id="ncRateText" style="font-size:17px;font-weight:bold;color:#00ff88;margin:2px 0;">1 000 000 🪙 📈</div>
+      <div id="ncSignalBadge" style="font-size:11px;font-weight:bold;padding:3px 6px;border-radius:6px;background:rgba(0,255,136,0.15);color:#00ff88;margin-top:4px;">
+        ⚖️ СПОКОЙНЫЙ РЫНОК
+      </div>
+      <div id="ncChartBox" style="margin-top:8px;background:#050b1a;border:1px solid #1a2c4e;border-radius:8px;padding:6px;"></div>
+    </div>
+
+    <div style="display:flex;gap:6px;margin-bottom:6px;">
+      <input id="ncBuyAmountInp" type="number" min="1" value="1" class="profile-input" style="margin:0;flex:1;" placeholder="NC">
+      <button id="ncMaxBuyBtn" class="btn btn-dark" style="margin:0;width:auto;padding:0 10px;font-size:11px;border:1px solid #00f0ff;color:#00f0ff;">MAX</button>
+      <button id="ncBuyBtn" class="btn btn-gold" style="margin:0;flex:1.6;font-size:11.5px;">💠 КУПИТЬ</button>
+    </div>
+
+    <div style="display:flex;gap:6px;">
+      <button id="ncSellBtn" class="btn btn-ghost" style="margin:0;flex:1.4;font-size:11px;">💸 ПРОДАТЬ 1 NC</button>
+      <button id="ncSellAllBtn" class="btn btn-danger" style="margin:0;flex:1;font-size:11px;">🔥 ПРОДАТЬ ВСЁ</button>
+    </div>
+  </div>
+
+  <h3 style="color:#ffd700;margin:4px 0 8px;font-size:15px;">👑 VIP-МАГАЗИН ЗА NEON COINS</h3>
+  <div id="ncShopList" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+
+  <button class="btn btn-dark" onclick="document.getElementById('neonExchangeMenu').classList.add('hidden')">◀ В ГЛАВНОЕ МЕНЮ</button>
+</div>
+
+<script>
+window.NeonCoinApp = (function() {
+  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+  const sync = () => {
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+    if (typeof syncAccount === 'function') syncAccount();
+  };
+
+  function calcRateForSlot(s) {
+    const wave = Math.sin(s * 1.7) * 0.35 + Math.cos(s * 0.9) * 0.25;
+    const raw = 1000000 * (1 + wave);
+    return Math.max(450000, Math.min(1600000, Math.round(raw / 10000) * 10000));
+  }
+
+  function getMarketState() {
+    const slot = Math.floor(Date.now() / 600000);
+    const rate = calcRateForSlot(slot);
+    const prevRate = calcRateForSlot(slot - 1);
+    const leftSec = Math.max(1, Math.ceil(((slot + 1) * 600000 - Date.now()) / 1000));
+    const history = [];
+    for (let i = 11; i >= 0; i--) history.push(calcRateForSlot(slot - i));
+    const minH = Math.min(...history), maxH = Math.max(...history);
+    const diffPct = prevRate > 0 ? (((rate - prevRate) / prevRate) * 100).toFixed(1) : '0.0';
+    return { rate, prevRate, isUp: rate >= prevRate, diffPct, leftSec, history, minH, maxH };
+  }
+
+  // Авто-проверка окончания временного Призрака (12 часов)
+  setInterval(() => {
+    if (typeof save !== 'undefined' && save && save.ghostUntil && Date.now() >= save.ghostUntil) {
+      save.ghostUntil = 0;
+      save.ghostPass = false;
+      sync();
+      msg('👻 Время действия Призрака (12 ч.) истекло!');
+    }
+  }, 5000);
+
+  const VIP_ITEMS = [
+    {
+      id: 'nc_title_legend_inv', name: '💎 Титул «Инвестор-Легенда»',
+      titlePreview: '💎 Инвестор-Легенда', titleGrad: 'linear-gradient(90deg,#00f0ff,#ff00ff,#ffd700)',
+      desc: 'Высший биржевой титул (как на аукционе)', cost: 30, oneTime: true,
+      give: () => {
+        let ct = [];
+        try { ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || 'null') || []; } catch (e) {}
+        if (!ct.some(x => x.id === 'investor_legend')) {
+          ct.push({ id: 'investor_legend', name: '💎 Инвестор-Легенда', grad: 'linear-gradient(90deg,#00f0ff,#ff00ff,#ffd700)', hint: 'Куплено на Неон-Бирже за 30 NC' });
+          try { localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct)); } catch (e) {}
+        }
+        save.titleId = 'investor_legend';
+      }
+    },
+    {
+      id: 'nc_ghost_12h', name: '👻 Режим Призрака (на 12 часов)',
+      desc: 'Пропуск призрака на 12 ч. (можно продлевать)', cost: 16, oneTime: false,
+      give: () => {
+        save.ghostPass = true;
+        save.ghostUntil = Math.max(Date.now(), save.ghostUntil || 0) + 12 * 3600 * 1000;
+      }
+    },
+    {
+      id: 'nc_coins_boost_24h', name: '⚡ Буст Монет x2 на 24 часа',
+      desc: 'Удваивает награды монетами на сутки', cost: 18, oneTime: false,
+      give: () => {
+        save.boosters = save.boosters || { coinsUntil: 0, xpUntil: 0, hpUntil: 0 };
+        save.boosters.coinsUntil = Math.max(Date.now(), save.boosters.coinsUntil || 0) + 24 * 3600 * 1000;
+      }
+    },
+    {
+      id: 'nc_title_magnate', name: '👑 Титул «Крипто-Магнат»',
+      titlePreview: '👑 Крипто-Магнат', titleGrad: 'linear-gradient(90deg,#ffd700,#ff8c00,#00f0ff)',
+      desc: 'Эксклюзивный золотой титул биржи', cost: 15, oneTime: true,
+      give: () => {
+        let ct = [];
+        try { ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || 'null') || []; } catch (e) {}
+        if (!ct.some(x => x.id === 'crypto_magnate')) {
+          ct.push({ id: 'crypto_magnate', name: '👑 Крипто-Магнат', grad: 'linear-gradient(90deg,#ffd700,#ff8c00,#00f0ff)', hint: 'Куплено на Неон-Бирже за 15 NC' });
+          try { localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct)); } catch (e) {}
+        }
+        save.titleId = 'crypto_magnate';
+      }
+    },
+    {
+      id: 'nc_xp_elite', name: '🚀 Элитный опыт +15 000 XP',
+      desc: 'Мощный рывок к высшему рангу', cost: 12, oneTime: false,
+      give: () => { if (typeof addXp === 'function') addXp(15000); else save.xp = (save.xp || 0) + 15000; }
+    },
+    {
+      id: 'nc_rubies_mega', name: '💎 Мега-пак +1 500 Рубинов',
+      desc: 'Крупный запас рубинов для магната', cost: 10, oneTime: false,
+      give: () => { save.rubies = (save.rubies || 0) + 1500; if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + 1500; }
+    },
+    {
+      id: 'nc_shield_24h', name: '🛡️ Супер-Броня на 24 часа',
+      desc: 'Защита от столкновений на целые сутки', cost: 8, oneTime: false,
+      give: () => {
+        save.boosters = save.boosters || { coinsUntil: 0, xpUntil: 0, hpUntil: 0 };
+        save.boosters.hpUntil = Math.max(Date.now(), save.boosters.hpUntil || 0) + 24 * 3600 * 1000;
+      }
+    }
+  ];
+
+  return { msg, sync, getMarketState, VIP_ITEMS };
+})();
+</script>
+<!-- ===== ВЫДАЧА ТИТУЛА АУКЦИОНА + ПОИСК NC (ЧАСТЬ 1 ИЗ 2) ===== -->
+<script>
+window.NeonNCAdminHelper = (function() {
+  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+
+  // 1. Авто-выдача выигранного на аукционе титула «👻 Фантом Неон-Сити»
+  if (typeof save === 'object' && save) {
+    const nick = (save.profile && save.profile.nick ? save.profile.nick : '').trim().toLowerCase();
+    if (nick === 'ded123' || save.isAdmin) {
+      let ct = [];
+      try { ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || 'null') || []; } catch (e) {}
+      if (!ct.some(x => x.id === 'phantom_neon_city' || (x.name || '').includes('Фантом Неон-Сити'))) {
+        ct.push({
+          id: 'phantom_neon_city',
+          name: '👻 Фантом Неон-Сити',
+          grad: 'linear-gradient(90deg,#8a2be2,#00f0ff,#ff00ff)',
+          hint: 'Выиграно на Живом Аукционе за 100 000 000 🪙'
+        });
+        try { localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct)); } catch (e) {}
+        save.titleId = 'phantom_neon_city';
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        if (typeof syncAccount === 'function') syncAccount();
+        msg('🎉 Титул «👻 Фантом Неон-Сити» добавлен в профиль!');
+      }
+    }
+  }
+
+  async function fetchPlayerNC(rawNick) {
+    const key = String(rawNick || '').trim().toLowerCase();
+    if (!key) return 0;
+    if (typeof save === 'object' && save && save.profile && (save.profile.nick || '').toLowerCase() === key) {
+      return Math.max(0, Math.floor(Number(save.neonCoins) || 0));
+    }
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+      try {
+        const rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+        if (rem && rem.snap) return Math.max(0, Math.floor(Number(rem.snap.neonCoins) || 0));
+      } catch (e) {}
+    }
+    if (typeof loadAccounts === 'function') {
+      const accs = loadAccounts() || {};
+      const fk = Object.keys(accs).find(k => k === key || (accs[k] && accs[k].snap && accs[k].snap.profile && (accs[k].snap.profile.nick || '').toLowerCase() === key));
+      if (fk && accs[fk] && accs[fk].snap) return Math.max(0, Math.floor(Number(accs[fk].snap.neonCoins) || 0));
+    }
+    return 0;
+  }
+
+  async function modifyPlayerNC(rawNick, delta) {
+    const nick = String(rawNick || '').trim();
+    if (!nick) return msg('❌ Введи ник игрока в поле выше в админке!');
+    const key = nick.toLowerCase();
+    let ok = false, total = 0;
+
+    if (typeof save === 'object' && save && save.profile && (save.profile.nick || '').toLowerCase() === key) {
+      save.neonCoins = Math.max(0, Math.floor((Number(save.neonCoins) || 0) + delta));
+      total = save.neonCoins;
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      if (typeof syncAccount === 'function') syncAccount();
+      ok = true;
+    }
+    if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+      const accs = loadAccounts() || {};
+      const fk = Object.keys(accs).find(k => k === key || (accs[k] && accs[k].snap && accs[k].snap.profile && (accs[k].snap.profile.nick || '').toLowerCase() === key));
+      if (fk && accs[fk] && accs[fk].snap) {
+        accs[fk].snap.neonCoins = Math.max(0, Math.floor((Number(accs[fk].snap.neonCoins) || 0) + delta));
+        total = accs[fk].snap.neonCoins; storeAccounts(accs); ok = true;
+      }
+    }
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function') {
+      try {
+        let targetKey = key;
+        let rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+        if (!rem && nick !== key) {
+          rem = await onlineGet('/accounts/' + encodeURIComponent(nick));
+          if (rem) targetKey = nick;
+        }
+        if (rem && rem.snap) {
+          rem.snap.neonCoins = Math.max(0, Math.floor((Number(rem.snap.neonCoins) || 0) + delta));
+          total = rem.snap.neonCoins; await onlinePut('/accounts/' + encodeURIComponent(targetKey), rem); ok = true;
+        }
+      } catch (e) {}
+    }
+
+    if (ok) {
+      if (typeof playTone === 'function') playTone(delta > 0 ? 800 : 240, 'triangle', 0.16);
+      msg(delta > 0 ? `💠 Игроку ${nick} выдано +${delta} NC (Всего: ${total} NC)!` : `❌ У игрока ${nick} забрано ${Math.abs(delta)} NC (Осталось: ${total} NC)!`);
+    } else {
+      msg(`❌ Игрок «${nick}» не найден в базе.`);
+    }
+  }
+
+  return { msg, fetchPlayerNC, modifyPlayerNC };
+})();
+</script>
+<!-- ===== НЕОН-БИРЖА 2.0: ЧАСТЬ 1 ИЗ 4 ===== -->
+<div id="neonExchangeMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:98;overflow-y:auto;padding-bottom:24px;background:var(--bg-main,#060918);">
+  <h2>📈 НЕОН-БИРЖА 2.0 (NC)</h2>
+
+  <div class="profile-card" style="padding:12px;margin-bottom:10px;border:1.5px solid #00f0ff;width:100%;max-width:340px;">
+    <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:bold;margin-bottom:6px;">
+      <span id="ncMyCoins" style="color:#ffd166;">🪙 0</span>
+      <span id="ncMyBalance" style="color:#00f0ff;">💠 0 NC</span>
+    </div>
+    <div id="ncAvgBuyInfo" style="font-size:11px;color:#9beeff;margin-bottom:8px;text-align:left;">
+      Средняя цена покупки: — • Портфель: 0 🪙
+    </div>
+
+    <div style="background:rgba(0,240,255,0.07);border:1px solid rgba(0,240,255,0.35);border-radius:10px;padding:8px;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11.5px;color:#9beeff;">Курс 1 💠 NC:</span>
+        <span id="ncTimerText" style="font-size:11px;color:#ffd166;">⏳ 09:59</span>
+      </div>
+      <div id="ncRateText" style="font-size:17px;font-weight:bold;color:#00ff88;margin:2px 0;">1 000 000 🪙 📈</div>
+      <div id="ncSignalBadge" style="font-size:11px;font-weight:bold;padding:3px 6px;border-radius:6px;background:rgba(0,255,136,0.15);color:#00ff88;margin-top:4px;">
+        ⚖️ СПОКОЙНЫЙ РЫНОК
+      </div>
+      <div id="ncChartBox" style="margin-top:8px;background:#050b1a;border:1px solid #1a2c4e;border-radius:8px;padding:6px;"></div>
+    </div>
+
+    <div style="display:flex;gap:6px;margin-bottom:6px;">
+      <input id="ncBuyAmountInp" type="number" min="1" value="1" class="profile-input" style="margin:0;flex:1;" placeholder="NC">
+      <button id="ncMaxBuyBtn" class="btn btn-dark" style="margin:0;width:auto;padding:0 10px;font-size:11px;border:1px solid #00f0ff;color:#00f0ff;">MAX</button>
+      <button id="ncBuyBtn" class="btn btn-gold" style="margin:0;flex:1.6;font-size:11.5px;">💠 КУПИТЬ</button>
+    </div>
+
+    <div style="display:flex;gap:6px;">
+      <button id="ncSellBtn" class="btn btn-ghost" style="margin:0;flex:1.4;font-size:11px;">💸 ПРОДАТЬ 1 NC</button>
+      <button id="ncSellAllBtn" class="btn btn-danger" style="margin:0;flex:1;font-size:11px;">🔥 ПРОДАТЬ ВСЁ</button>
+    </div>
+  </div>
+
+  <h3 style="color:#ffd700;margin:4px 0 2px;font-size:15px;">👑 VIP-МАГАЗИН ЗА NEON COINS</h3>
+  <div id="ncShopTimerText" style="font-size:11.5px;color:#ffd166;margin-bottom:8px;">⏳ Смена витрины: 2д 23:59:59</div>
+  <div id="ncShopList" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+
+  <button class="btn btn-dark" onclick="document.getElementById('neonExchangeMenu').classList.add('hidden')">◀ В ГЛАВНОЕ МЕНЮ</button>
+</div>
+
+<script>
+window.NeonCoinApp = (function() {
+  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+  const sync = () => {
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+    if (typeof syncAccount === 'function') syncAccount();
+  };
+
+  function calcRateForSlot(s) {
+    const wave = Math.sin(s * 1.7) * 0.35 + Math.cos(s * 0.9) * 0.25;
+    const raw = 1000000 * (1 + wave);
+    return Math.max(450000, Math.min(1600000, Math.round(raw / 10000) * 10000));
+  }
+
+  function getMarketState() {
+    const slot = Math.floor(Date.now() / 600000);
+    const rate = calcRateForSlot(slot);
+    const prevRate = calcRateForSlot(slot - 1);
+    const leftSec = Math.max(1, Math.ceil(((slot + 1) * 600000 - Date.now()) / 1000));
+    const history = [];
+    for (let i = 11; i >= 0; i--) history.push(calcRateForSlot(slot - i));
+    const minH = Math.min(...history), maxH = Math.max(...history);
+    const diffPct = prevRate > 0 ? (((rate - prevRate) / prevRate) * 100).toFixed(1) : '0.0';
+    return { rate, prevRate, isUp: rate >= prevRate, diffPct, leftSec, history, minH, maxH };
+  }
+
+  setInterval(() => {
+    if (typeof save !== 'undefined' && save && save.ghostUntil && Date.now() >= save.ghostUntil) {
+      save.ghostUntil = 0;
+      save.ghostPass = false;
+      sync();
+      msg('👻 Время действия Призрака (12 ч.) истекло!');
+    }
+  }, 5000);
+
+  function grantCustomTitle(id, name, grad, hint) {
+    let ct = [];
+    try { ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || 'null') || []; } catch (e) {}
+    if (!Array.isArray(ct)) ct = [];
+    if (!ct.some(x => x && x.id === id)) {
+      ct.push({ id, name, grad, hint, unlocked: true });
+      try { localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct)); } catch (e) {}
+    }
+    if (typeof save === 'object' && save) save.titleId = id;
+  }
+
+  const VIP_TITLES = [
+    { id: 'nc_t_oligarch', name: '🎩 Титул «Биржевой Олигарх»', titlePreview: '🎩 Биржевой Олигарх', titleGrad: 'linear-gradient(90deg,#ffd700,#ff007f,#8a2be2)', desc: 'Лимитированный титул витрины', cost: 35, isTitle: true, give: () => grantCustomTitle('nc_oligarch', '🎩 Биржевой Олигарх', 'linear-gradient(90deg,#ffd700,#ff007f,#8a2be2)', 'Эксклюзив Неон-Биржи (35 NC)') },
+    { id: 'nc_t_legend', name: '💎 Титул «Инвестор-Легенда»', titlePreview: '💎 Инвестор-Легенда', titleGrad: 'linear-gradient(90deg,#00f0ff,#ff00ff,#ffd700)', desc: 'Высший биржевой титул', cost: 30, isTitle: true, give: () => grantCustomTitle('investor_legend', '💎 Инвестор-Легенда', 'linear-gradient(90deg,#00f0ff,#ff00ff,#ffd700)', 'Эксклюзив Неон-Биржи (30 NC)') },
+    { id: 'nc_t_tothemoon', name: '🚀 Титул «Туземун Неона»', titlePreview: '🚀 Туземун Неона', titleGrad: 'linear-gradient(90deg,#00ff88,#00f0ff,#7b2cbf)', desc: 'Редкий титул роста курса', cost: 25, isTitle: true, give: () => grantCustomTitle('nc_tothemoon', '🚀 Туземун Неона', 'linear-gradient(90deg,#00ff88,#00f0ff,#7b2cbf)', 'Эксклюзив Неон-Биржи (25 NC)') },
+    { id: 'nc_t_shark', name: '🦈 Титул «Акула Уолл-Стрит»', titlePreview: '🦈 Акула Уолл-Стрит', titleGrad: 'linear-gradient(90deg,#0077ff,#00f0ff,#ffffff)', desc: 'Для грозы ночных торгов', cost: 22, isTitle: true, give: () => grantCustomTitle('nc_shark', '🦈 Акула Уолл-Стрит', 'linear-gradient(90deg,#0077ff,#00f0ff,#ffffff)', 'Эксклюзив Неон-Биржи (22 NC)') },
+    { id: 'nc_t_wolf', name: '⚡ Титул «Волк Неон-Сити»', titlePreview: '⚡ Волк Неон-Сити', titleGrad: 'linear-gradient(90deg,#ff4d4d,#ffae00,#ffd700)', desc: 'Лимитированный лот на 3 дня', cost: 20, isTitle: true, give: () => grantCustomTitle('nc_wolf', '⚡ Волк Неон-Сити', 'linear-gradient(90deg,#ff4d4d,#ffae00,#ffd700)', 'Эксклюзив Неон-Биржи (20 NC)') },
+    { id: 'nc_t_magnate', name: '👑 Титул «Крипто-Магнат»', titlePreview: '👑 Крипто-Магнат', titleGrad: 'linear-gradient(90deg,#ffd700,#ff8c00,#00f0ff)', desc: 'Золотой титул биржи', cost: 15, isTitle: true, give: () => grantCustomTitle('crypto_magnate', '👑 Крипто-Магнат', 'linear-gradient(90deg,#ffd700,#ff8c00,#00f0ff)', 'Эксклюзив Неон-Биржи (15 NC)') }
+  ];
+
+  const VIP_GOODS = [
+    { id: 'nc_ghost_12h', name: '👻 Режим Призрака (12 ч.)', desc: 'Пропуск призрака на 12 часов', cost: 16, give: () => { save.ghostPass = true; save.ghostUntil = Math.max(Date.now(), save.ghostUntil || 0) + 12 * 3600 * 1000; } },
+    { id: 'nc_coins_boost_24h', name: '⚡ Буст Монет x2 (24 ч.)', desc: 'Удваивает награды монетами на сутки', cost: 18, give: () => { save.boosters = save.boosters || { coinsUntil: 0, xpUntil: 0, hpUntil: 0 }; save.boosters.coinsUntil = Math.max(Date.now(), save.boosters.coinsUntil || 0) + 24 * 3600 * 1000; } },
+    { id: 'nc_xp_elite', name: '🚀 Элитный опыт +15 000 XP', desc: 'Мощный рывок к высшему рангу', cost: 12, give: () => { if (typeof addXp === 'function') addXp(15000); else save.xp = (save.xp || 0) + 15000; } },
+    { id: 'nc_rubies_mega', name: '💎 Мега-пак +1 500 Рубинов', desc: 'Крупный запас рубинов для магната', cost: 10, give: () => { save.rubies = (save.rubies || 0) + 1500; if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + 1500; } },
+    { id: 'nc_shield_24h', name: '🛡️ Супер-Броня (24 ч.)', desc: 'Защита от столкновений на сутки', cost: 8, give: () => { save.boosters = save.boosters || { coinsUntil: 0, xpUntil: 0, hpUntil: 0 }; save.boosters.hpUntil = Math.max(Date.now(), save.boosters.hpUntil || 0) + 24 * 3600 * 1000; } }
+  ];
+
+  const ALL_VIP_POOL = [...VIP_TITLES, ...VIP_GOODS];
+
+  return { msg, sync, getMarketState, VIP_TITLES, VIP_GOODS, ALL_VIP_POOL };
+})();
+</script>
+<!-- ===== НЕОН-БИРЖА 2.0: ЧАСТЬ 2 ИЗ 4 ===== -->
+<script>
+window.NeonCoinUI = (function() {
+  const App = window.NeonCoinApp;
+  if (!App) return null;
+
+  const THREE_DAYS_MS = 3 * 24 * 3600 * 1000;
+
+  function ensureSaveFields() {
+    if (typeof save === 'undefined' || !save) return false;
+    if (typeof save.neonCoins !== 'number' || isNaN(save.neonCoins)) save.neonCoins = 0;
+    if (typeof save.ncSpentTotal !== 'number' || isNaN(save.ncSpentTotal)) save.ncSpentTotal = 0;
+    if (!Array.isArray(save.ncOwnedTitles)) save.ncOwnedTitles = [];
+    if (!save.ncShop || typeof save.ncShop !== 'object') save.ncShop = { until: 0, items: [], bought: [] };
+    if (!Array.isArray(save.ncShop.items)) save.ncShop.items = [];
+    if (!Array.isArray(save.ncShop.bought)) save.ncShop.bought = [];
+    return true;
+  }
+
+  function rotateShop(forceNotify) {
+    if (!ensureSaveFields()) return;
+    const availTitles = App.VIP_TITLES.filter(t => !save.ncOwnedTitles.includes(t.id));
+    const titlePool = availTitles.length > 0 ? availTitles : App.VIP_TITLES;
+    const pickedTitle = titlePool[Math.floor(Math.random() * titlePool.length)];
+    const pickedGoods = App.VIP_GOODS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+
+    save.ncShop = {
+      until: Date.now() + THREE_DAYS_MS,
+      items: [pickedTitle.id, ...pickedGoods.map(g => g.id)],
+      bought: []
+    };
+    App.sync();
+    if (forceNotify) App.msg('🔄 Витрина VIP-магазина Неон-Биржи обновлена!');
+  }
+
+  function checkShopRotation() {
+    if (!ensureSaveFields()) return;
+    const now = Date.now();
+    if (!save.ncShop.until || now >= save.ncShop.until || save.ncShop.items.length === 0) {
+      rotateShop(false);
+      return;
+    }
+    if (save.ncShop.items.every(id => save.ncShop.bought.includes(id))) {
+      rotateShop(true);
+    }
+  }
+
+  function fmtDuration(sec) {
+    const d = Math.floor(sec / 86400);
+    const h = String(Math.floor((sec % 86400) / 3600)).padStart(2, '0');
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return d > 0 ? `${d}д ${h}:${m}:${s}` : `${h}:${m}:${s}`;
+  }
+
+  function renderChartSVG(st) {
+    const h = st.history, w = 280, ht = 68, pad = 8;
+    const min = Math.min(...h) - 30000, max = Math.max(...h) + 30000;
+    const span = Math.max(1, max - min);
+    const pts = h.map((val, idx) => {
+      const x = pad + (idx / (h.length - 1)) * (w - pad * 2);
+      const y = ht - pad - ((val - min) / span) * (ht - pad * 2);
+      return { x: x.toFixed(1), y: y.toFixed(1) };
+    });
+    const linePts = pts.map(p => `${p.x},${p.y}`).join(' ');
+    const areaPts = `${pts[0].x},${ht} ${linePts} ${pts[pts.length - 1].x},${ht}`;
+    const strokeCol = st.isUp ? '#00ff88' : '#ff4d79';
+    const circles = pts.map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="${i === pts.length - 1 ? 3.8 : 2.2}" fill="${i === pts.length - 1 ? '#ffd700' : strokeCol}" />`).join('');
+
+    return `
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:#7de0ff;margin-bottom:2px;">
+        <span>Мин: ${(st.minH / 1000).toFixed(0)}k 🪙</span>
+        <span>График за 2 часа</span>
+        <span>Макс: ${(st.maxH / 1000).toFixed(0)}k 🪙</span>
+      </div>
+      <svg viewBox="0 0 ${w} ${ht}" style="width:100%;height:68px;display:block;">
+        <polygon points="${areaPts}" fill="${st.isUp ? 'rgba(0,255,136,0.14)' : 'rgba(255,77,121,0.14)'}" />
+        <polyline fill="none" stroke="${strokeCol}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
+        ${circles}
+      </svg>`;
+  }
+
+  function renderExchangeMenu() {
+    if (!ensureSaveFields()) return;
+    checkShopRotation();
+
+    const st = App.getMarketState();
+    const myC = document.getElementById('ncMyCoins');
+    const myN = document.getElementById('ncMyBalance');
+    const avgEl = document.getElementById('ncAvgBuyInfo');
+    const rTxt = document.getElementById('ncRateText');
+    const tTxt = document.getElementById('ncTimerText');
+    const sigEl = document.getElementById('ncSignalBadge');
+    const chartBox = document.getElementById('ncChartBox');
+    const shopTimer = document.getElementById('ncShopTimerText');
+
+    if (myC) myC.textContent = `🪙 ${Math.floor(save.coins || 0).toLocaleString('ru-RU')}`;
+    if (myN) myN.textContent = `💠 ${save.neonCoins} NC`;
+
+    if (shopTimer) {
+      const leftShopSec = Math.max(0, Math.ceil(((save.ncShop.until || 0) - Date.now()) / 1000));
+      shopTimer.textContent = `⏳ Смена витрины: ${fmtDuration(leftShopSec)}`;
+    }
+
+    if (avgEl) {
+      if (save.neonCoins > 0 && save.ncSpentTotal > 0) {
+        const avg = Math.round(save.ncSpentTotal / save.neonCoins);
+        const pnl = Math.floor(st.rate * 0.85) * save.neonCoins - save.ncSpentTotal;
+        const pnlStr = pnl >= 0 ? `<span style="color:#00ff88;">+${pnl.toLocaleString('ru-RU')} 🪙</span>` : `<span style="color:#ff6680;">${pnl.toLocaleString('ru-RU')} 🪙</span>`;
+        avgEl.innerHTML = `Ср. вход: <b>${avg.toLocaleString('ru-RU')} 🪙</b> • Профит: ${pnlStr}`;
+      } else {
+        avgEl.textContent = 'Портфель пуст • Лови низкий курс на графике!';
+      }
+    }
+
+    if (rTxt) {
+      const sign = Number(st.diffPct) >= 0 ? '+' : '';
+      rTxt.style.color = st.isUp ? '#00ff88' : '#ff6680';
+      rTxt.textContent = `${st.rate.toLocaleString('ru-RU')} 🪙 (${sign}${st.diffPct}%) ${st.isUp ? '📈' : '📉'}`;
+    }
+
+    if (sigEl) {
+      if (st.rate <= 650000) {
+        sigEl.style.background = 'rgba(0,255,136,0.18)'; sigEl.style.color = '#00ff88';
+        sigEl.textContent = '🔥 ДНО РЫНКА — ВЫГОДНЕЕ ВСЕГО ПОКУПАТЬ!';
+      } else if (st.rate >= 1350000) {
+        sigEl.style.background = 'rgba(255,215,0,0.2)'; sigEl.style.color = '#ffd700';
+        sigEl.textContent = '🚀 ПИК ЦЕНЫ — ОТЛИЧНЫЙ МОМЕНТ ПРОДАВАТЬ!';
+      } else {
+        sigEl.style.background = 'rgba(0,240,255,0.12)'; sigEl.style.color = '#9beeff';
+        sigEl.textContent = '⚖️ СПОКОЙНЫЙ РЫНОК — СЛЕДИ ЗА ТРЕНДОМ';
+      }
+    }
+
+    if (tTxt) {
+      const m = String(Math.floor(st.leftSec / 60)).padStart(2, '0');
+      const s = String(st.leftSec % 60).padStart(2, '0');
+      tTxt.textContent = `⏳ ${m}:${s}`;
+    }
+
+    if (chartBox && chartBox.dataset.lastRate !== String(st.rate)) {
+      chartBox.dataset.lastRate = String(st.rate);
+      chartBox.innerHTML = renderChartSVG(st);
+    }
+
+    const buyBtn = document.getElementById('ncBuyBtn');
+    const inp = document.getElementById('ncBuyAmountInp');
+    const qty = Math.max(1, Math.floor(Number(inp ? inp.value : 1) || 1));
+    if (buyBtn) buyBtn.textContent = `💠 КУПИТЬ ${qty} (${(qty * st.rate).toLocaleString('ru-RU')} 🪙)`;
+
+    const sellBtn = document.getElementById('ncSellBtn');
+    if (sellBtn) sellBtn.textContent = `💸 ПРОДАТЬ 1 (${Math.floor(st.rate * 0.85).toLocaleString('ru-RU')} 🪙)`;
+
+    const sellAllBtn = document.getElementById('ncSellAllBtn');
+    if (sellAllBtn) {
+      const totalSell = Math.floor(st.rate * 0.85) * save.neonCoins;
+      sellAllBtn.textContent = save.neonCoins > 0 ? `🔥 ВСЁ (${totalSell.toLocaleString('ru-RU')})` : '🔥 ПРОДАТЬ ВСЁ';
+    }
+
+    const list = document.getElementById('ncShopList');
+    if (!list) return;
+    list.innerHTML = '';
+
+    save.ncShop.items.forEach(id => {
+      const item = App.ALL_VIP_POOL.find(x => x.id === id);
+      if (!item) return;
+      const soldOut = save.ncShop.bought.includes(item.id) || (item.isTitle && save.ncOwnedTitles.includes(item.id));
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.margin = '0';
+      card.style.borderColor = soldOut ? '#2a3048' : (item.titlePreview ? '#ffd700' : '#00f0ff');
+
+      const previewHTML = item.titlePreview
+        ? `<div style="display:inline-block;margin:4px 0 3px;padding:3px 10px;border-radius:999px;background:${item.titleGrad};color:#060a18;font-weight:900;font-size:12px;box-shadow:0 0 12px rgba(0,240,255,0.6);">${item.titlePreview}</div><br>`
+        : '';
+
+      card.innerHTML = `
+        <div style="text-align:left;">
+          <b style="color:${soldOut ? '#8899aa' : '#fff'};">${item.name}</b><br>
+          ${previewHTML}
+          <span style="font-size:11px;color:#9beeff;">${item.desc}</span><br>
+          <span style="font-size:12px;color:#ffd700;font-weight:bold;">Цена: 💠 ${item.cost} NC</span>
+        </div>`;
+
+      const b = document.createElement('button');
+      b.className = soldOut ? 'btn btn-dark' : 'btn btn-gold';
+      b.style.cssText = 'width:auto;padding:7px 12px;margin:0;font-size:11.5px;white-space:nowrap;';
+      if (soldOut) { b.disabled = true; b.textContent = 'КУПЛЕНО'; }
+      else {
+        b.textContent = 'ЗАБРАТЬ';
+        b.onclick = () => {
+          if (save.neonCoins < item.cost) return App.msg(`❌ Нужно 💠 ${item.cost} NC!`);
+          const avgCost = save.neonCoins > 0 ? (save.ncSpentTotal / save.neonCoins) : 0;
+          save.neonCoins -= item.cost;
+          save.ncSpentTotal = Math.max(0, Math.round(save.ncSpentTotal - avgCost * item.cost));
+          if (!save.ncShop.bought.includes(item.id)) save.ncShop.bought.push(item.id);
+          if (item.isTitle && !save.ncOwnedTitles.includes(item.id)) save.ncOwnedTitles.push(item.id);
+          item.give();
+          App.sync();
+          renderExchangeMenu();
+          if (typeof playTone === 'function') playTone(820, 'triangle', 0.2);
+          App.msg(`🎉 Получено: ${item.name}!`);
+        };
+      }
+      card.appendChild(b);
+      list.appendChild(card);
+    });
+  }
+
+  return { ensureSaveFields, rotateShop, renderExchangeMenu };
+})();
+</script>
+<!-- ===== НЕОН-БИРЖА 2.0: ЧАСТЬ 3 ИЗ 4 ===== -->
+<script>
+(function() {
+  const App = window.NeonCoinApp;
+  const UI = window.NeonCoinUI;
+  if (!App || !UI) return;
+
+  // Живой спрос и предложение (покупки толкают цену вверх, продажи — вниз)
+  const IMPACT_LOCAL_KEY = 'neonDrift_ncMarketImpact_v1';
+  let serverImpact = 0;
+
+  function getLocalImpact() {
+    try {
+      const data = JSON.parse(localStorage.getItem(IMPACT_LOCAL_KEY) || 'null');
+      if (!data || typeof data.val !== 'number') return 0;
+      const elapsedSlots = Math.max(0, (Date.now() - (data.ts || Date.now())) / 600000);
+      return Math.round(data.val * Math.pow(0.9, elapsedSlots));
+    } catch (e) { return 0; }
+  }
+
+  function saveLocalImpact(val) {
+    const clamped = Math.max(-300000, Math.min(500000, Math.round(val / 5000) * 5000));
+    serverImpact = clamped;
+    try { localStorage.setItem(IMPACT_LOCAL_KEY, JSON.stringify({ val: clamped, ts: Date.now() })); } catch (e) {}
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+      onlinePut('/market/ncImpact', { val: clamped, ts: Date.now() }).catch(() => {});
+    }
+  }
+
+  async function syncMarketImpact() {
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+      try {
+        const rem = await onlineGet('/market/ncImpact');
+        if (rem && typeof rem.val === 'number') {
+          const elapsedSlots = Math.max(0, (Date.now() - (rem.ts || Date.now())) / 600000);
+          serverImpact = Math.round(rem.val * Math.pow(0.9, elapsedSlots));
+          localStorage.setItem(IMPACT_LOCAL_KEY, JSON.stringify({ val: serverImpact, ts: Date.now() }));
+        }
+      } catch (e) {}
+    } else {
+      serverImpact = getLocalImpact();
+    }
+  }
+  serverImpact = getLocalImpact();
+  setInterval(syncMarketImpact, 6000);
+
+  const origGetMarketState = App.getMarketState;
+  App.getMarketState = function() {
+    const st = origGetMarketState();
+    const imp = serverImpact || getLocalImpact();
+    const newRate = Math.max(400000, Math.min(2000000, Math.round((st.rate + imp) / 5000) * 5000));
+    const newHistory = st.history.slice();
+    newHistory[newHistory.length - 1] = newRate;
+    const minH = Math.min(...newHistory), maxH = Math.max(...newHistory);
+    const diffPct = st.prevRate > 0 ? (((newRate - st.prevRate) / st.prevRate) * 100).toFixed(1) : '0.0';
+    return { ...st, rate: newRate, isUp: newRate >= st.prevRate, diffPct, history: newHistory, minH, maxH };
+  };
+
+  function bindExchangeButtons() {
+    const buyBtn = document.getElementById('ncBuyBtn');
+    const maxBtn = document.getElementById('ncMaxBuyBtn');
+    const sellBtn = document.getElementById('ncSellBtn');
+    const sellAllBtn = document.getElementById('ncSellAllBtn');
+    const inp = document.getElementById('ncBuyAmountInp');
+
+    if (inp && !inp.dataset.ncBound) { inp.dataset.ncBound = '1'; inp.oninput = UI.renderExchangeMenu; }
+
+    if (maxBtn && !maxBtn.dataset.ncBound) {
+      maxBtn.dataset.ncBound = '1';
+      maxBtn.onclick = () => {
+        if (!UI.ensureSaveFields()) return;
+        const st = App.getMarketState();
+        if (inp) inp.value = Math.max(1, Math.floor((save.coins || 0) / st.rate));
+        UI.renderExchangeMenu();
+      };
+    }
+
+    if (buyBtn && !buyBtn.dataset.ncBound) {
+      buyBtn.dataset.ncBound = '1';
+      buyBtn.onclick = () => {
+        if (!UI.ensureSaveFields()) return;
+        const qty = Math.max(1, Math.floor(Number(inp ? inp.value : 1) || 1));
+        const st = App.getMarketState();
+        const totalCost = qty * st.rate;
+        if ((save.coins || 0) < totalCost) return App.msg(`❌ Нужно ${totalCost.toLocaleString('ru-RU')} 🪙`);
+        save.coins -= totalCost;
+        save.neonCoins += qty;
+        save.ncSpentTotal += totalCost;
+        saveLocalImpact((serverImpact || getLocalImpact()) + qty * 15000);
+        App.sync();
+        UI.renderExchangeMenu();
+        if (typeof playTone === 'function') playTone(760, 'sine', 0.15);
+        App.msg(`💠 Куплено ${qty} NC за ${totalCost.toLocaleString('ru-RU')} 🪙!`);
+      };
+    }
+
+    if (sellBtn && !sellBtn.dataset.ncBound) {
+      sellBtn.dataset.ncBound = '1';
+      sellBtn.onclick = () => {
+        if (!UI.ensureSaveFields() || save.neonCoins < 1) return App.msg('❌ Нет 💠 NC для продажи!');
+        const st = App.getMarketState();
+        const gain = Math.floor(st.rate * 0.85);
+        const avgCost = save.ncSpentTotal / save.neonCoins;
+        save.neonCoins -= 1;
+        save.ncSpentTotal = Math.max(0, Math.round(save.ncSpentTotal - avgCost));
+        save.coins = (save.coins || 0) + gain;
+        saveLocalImpact((serverImpact || getLocalImpact()) - 15000);
+        App.sync();
+        UI.renderExchangeMenu();
+        if (typeof playTone === 'function') playTone(620, 'sine', 0.15);
+        App.msg(`💸 Продано 1 NC за ${gain.toLocaleString('ru-RU')} 🪙!`);
+      };
+    }
+
+    if (sellAllBtn && !sellAllBtn.dataset.ncBound) {
+      sellAllBtn.dataset.ncBound = '1';
+      sellAllBtn.onclick = () => {
+        if (!UI.ensureSaveFields() || save.neonCoins < 1) return App.msg('❌ Нет 💠 NC для продажи!');
+        const st = App.getMarketState();
+        const count = save.neonCoins;
+        const gain = Math.floor(st.rate * 0.85) * count;
+        save.neonCoins = 0;
+        save.ncSpentTotal = 0;
+        save.coins = (save.coins || 0) + gain;
+        saveLocalImpact((serverImpact || getLocalImpact()) - count * 15000);
+        App.sync();
+        UI.renderExchangeMenu();
+        if (typeof playTone === 'function') playTone(680, 'triangle', 0.18);
+        App.msg(`🔥 Проданы все ${count} NC за ${gain.toLocaleString('ru-RU')} 🪙!`);
+      };
+    }
+  }
+
+  setInterval(() => {
+    bindExchangeButtons();
+    if (!document.getElementById('openNeonExchangeBtn')) {
+      const anchor = document.getElementById('openBankMainBtn') ||
+                     Array.from(document.querySelectorAll('#mainMenu button')).find(b => (b.textContent || '').includes('МАГАЗИН'));
+      if (anchor) {
+        const btn = document.createElement('button');
+        btn.id = 'openNeonExchangeBtn';
+        btn.className = 'btn btn-ghost';
+        btn.style.cssText = 'border-color:#00f0ff;color:#00f0ff;';
+        btn.textContent = '📈 НЕОН-БИРЖА (NEON COINS)';
+        btn.onclick = () => {
+          UI.renderExchangeMenu();
+          const m = document.getElementById('neonExchangeMenu');
+          if (m) m.classList.remove('hidden');
+        };
+        anchor.insertAdjacentElement('afterend', btn);
+      }
+    }
+    const menu = document.getElementById('neonExchangeMenu');
+    if (menu && !menu.classList.contains('hidden')) UI.renderExchangeMenu();
+  }, 1000);
+})();
+</script>
+<!-- ===== НЕОН-БИРЖА 2.0: ЧАСТЬ 4 ИЗ 4 (ПОИСК И АДМИН-ПАНЕЛЬ) ===== -->
+<script>
+(function() {
+  const App = window.NeonCoinApp;
+  if (!App) return;
+
+  async function fetchPlayerNC(rawNick) {
+    const key = String(rawNick || '').trim().toLowerCase();
+    if (!key) return 0;
+    if (typeof save === 'object' && save && save.profile && (save.profile.nick || '').toLowerCase() === key) {
+      return Math.max(0, Math.floor(Number(save.neonCoins) || 0));
+    }
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+      try {
+        const rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+        if (rem && rem.snap) return Math.max(0, Math.floor(Number(rem.snap.neonCoins) || 0));
+      } catch (e) {}
+    }
+    if (typeof loadAccounts === 'function') {
+      const accs = loadAccounts() || {};
+      const fk = Object.keys(accs).find(k => k === key || (accs[k] && accs[k].snap && accs[k].snap.profile && (accs[k].snap.profile.nick || '').toLowerCase() === key));
+      if (fk && accs[fk] && accs[fk].snap) return Math.max(0, Math.floor(Number(accs[fk].snap.neonCoins) || 0));
+    }
+    return 0;
+  }
+
+  async function modifyPlayerNC(rawNick, delta) {
+    const nick = String(rawNick || '').trim();
+    if (!nick) return App.msg('❌ Введи ник игрока в поле выше в админке!');
+    const key = nick.toLowerCase();
+    let ok = false, total = 0;
+
+    if (typeof save === 'object' && save && save.profile && (save.profile.nick || '').toLowerCase() === key) {
+      save.neonCoins = Math.max(0, Math.floor((Number(save.neonCoins) || 0) + delta));
+      total = save.neonCoins; App.sync(); ok = true;
+    }
+    if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+      const accs = loadAccounts() || {};
+      const fk = Object.keys(accs).find(k => k === key || (accs[k] && accs[k].snap && accs[k].snap.profile && (accs[k].snap.profile.nick || '').toLowerCase() === key));
+      if (fk && accs[fk] && accs[fk].snap) {
+        accs[fk].snap.neonCoins = Math.max(0, Math.floor((Number(accs[fk].snap.neonCoins) || 0) + delta));
+        total = accs[fk].snap.neonCoins; storeAccounts(accs); ok = true;
+      }
+    }
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function') {
+      try {
+        let targetKey = key;
+        let rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+        if (!rem && nick !== key) { rem = await onlineGet('/accounts/' + encodeURIComponent(nick)); if (rem) targetKey = nick; }
+        if (rem && rem.snap) {
+          rem.snap.neonCoins = Math.max(0, Math.floor((Number(rem.snap.neonCoins) || 0) + delta));
+          total = rem.snap.neonCoins; await onlinePut('/accounts/' + encodeURIComponent(targetKey), rem); ok = true;
+        }
+      } catch (e) {}
+    }
+
+    if (ok) {
+      if (typeof playTone === 'function') playTone(delta > 0 ? 800 : 240, 'triangle', 0.16);
+      App.msg(delta > 0 ? `💠 Игроку ${nick} выдано +${delta} NC (Всего: ${total} NC)!` : `❌ У игрока ${nick} забрано ${Math.abs(delta)} NC (Осталось: ${total} NC)!`);
+    } else {
+      App.msg(`❌ Игрок «${nick}» не найден в базе.`);
+    }
+  }
+
+  let lastNCProfileNick = '';
+  async function enhanceProfileWithNC() {
+    const screens = Array.from(document.querySelectorAll('.screen:not(.hidden)'));
+    const viewer = screens.find(s => (s.textContent || '').includes('ПРОФИЛЬ ИГРОКА') && (s.textContent || '').includes('ЗАКРЫТЬ ПРОФИЛЬ'));
+    if (!viewer) { lastNCProfileNick = ''; return; }
+    const card = viewer.querySelector('.profile-card') || viewer.querySelector('div');
+    if (!card) return;
+    const mCoin = (card.textContent || '').match(/([A-Za-zА-Яа-яЁё0-9_-]{2,20})\s*🪙/);
+    const targetNick = mCoin ? mCoin[1].trim() : '';
+    if (!targetNick) return;
+
+    let ncBadge = document.getElementById('viewedPlayerNCBadge');
+    if (!ncBadge) {
+      ncBadge = document.createElement('div');
+      ncBadge.id = 'viewedPlayerNCBadge';
+      ncBadge.style.cssText = 'margin:6px 0 2px;padding:6px 12px;background:rgba(0,240,255,0.1);border:1px solid #00f0ff;border-radius:8px;font-size:13px;font-weight:bold;color:#00f0ff;text-align:center;';
+      const repRow = document.getElementById('viewedPlayerRepRow');
+      const closeBtn = Array.from(viewer.querySelectorAll('button')).find(b => (b.textContent || '').includes('ЗАКРЫТЬ ПРОФИЛЬ'));
+      if (repRow && repRow.parentNode) repRow.parentNode.insertBefore(ncBadge, repRow);
+      else if (closeBtn && closeBtn.parentNode) closeBtn.parentNode.insertBefore(ncBadge, closeBtn);
+      else card.appendChild(ncBadge);
+    }
+
+    if (lastNCProfileNick !== targetNick.toLowerCase()) {
+      lastNCProfileNick = targetNick.toLowerCase();
+      ncBadge.textContent = '💠 NEON COINS: Загрузка...';
+      const nc = await fetchPlayerNC(targetNick);
+      ncBadge.innerHTML = `💠 NEON COINS: <span style="color:#ffd700;">${nc.toLocaleString('ru-RU')} NC</span>`;
+    }
+  }
+
+  function injectAdminNCUniversal() {
+    if (document.getElementById('admNCControls')) return;
+    const travBox = document.getElementById('admTravelerBox');
+    const openScreen = document.querySelector('.screen:not(.hidden)');
+    const isAdminOpen = openScreen && (openScreen.textContent || '').includes('СОЗДАТЬ ТИТУЛ');
+    const anchor = travBox || (isAdminOpen ? Array.from(openScreen.querySelectorAll('button')).find(b => b.textContent.trim() === 'ЗАКРЫТЬ') : null);
+    if (!anchor || !anchor.parentNode) return;
+
+    const box = document.createElement('div');
+    box.id = 'admNCControls';
+    box.style.cssText = 'width:100%;max-width:340px;background:rgba(0,240,255,0.1);border:1.5px solid #00f0ff;border-radius:10px;padding:10px;margin:8px 0;text-align:center;';
+    box.innerHTML = `
+      <div style="font-size:12.5px;font-weight:bold;color:#00f0ff;margin-bottom:6px;">💠 УПРАВЛЕНИЕ NEON COINS (БИРЖА)</div>
+      <input type="number" id="admNCAmountInp" min="1" value="10" placeholder="Кол-во NC" style="width:100%;margin-bottom:6px;padding:6px;border-radius:6px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <button class="btn btn-gold" id="admGiveSelfNC" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">💠 ВЫДАТЬ СЕБЕ</button>
+        <button class="btn btn-pink" id="admGivePlNC" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">💠 ВЫДАТЬ ИГРОКУ</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <button class="btn btn-danger" id="admRevSelfNC" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">❌ ЗАБРАТЬ У СЕБЯ</button>
+        <button class="btn btn-danger" id="admRevPlNC" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">❌ ЗАБРАТЬ У ИГРОКА</button>
+      </div>
+      <button class="btn btn-ghost" id="admRefreshNCShopBtn" style="width:100%;padding:7px;font-size:11.5px;margin:0;border-color:#ffd700;color:#ffd700;">🔄 ОБНОВИТЬ VIP-МАГАЗИН NC</button>`;
+    anchor.parentNode.insertBefore(box, anchor);
+
+    const getN = () => {
+      const el = document.getElementById('admPNick') || (openScreen ? openScreen.querySelector('input[placeholder*="ник" i], input[placeholder*="игрок" i]') : null);
+      return el ? el.value.trim() : '';
+    };
+    const getAmt = () => Math.max(1, Math.floor(Number(document.getElementById('admNCAmountInp').value) || 1));
+
+    document.getElementById('admGiveSelfNC').onclick = () => {
+      const a = getAmt(); save.neonCoins = Math.max(0, (Number(save.neonCoins) || 0) + a); App.sync();
+      App.msg(`💠 Себе выдано +${a} NC (Всего: ${save.neonCoins} NC)!`);
+    };
+    document.getElementById('admGivePlNC').onclick = () => modifyPlayerNC(getN(), getAmt());
+    document.getElementById('admRevSelfNC').onclick = () => {
+      const a = getAmt(); save.neonCoins = Math.max(0, (Number(save.neonCoins) || 0) - a); App.sync();
+      App.msg(`❌ У себя забрано ${a} NC (Осталось: ${save.neonCoins} NC)!`);
+    };
+    document.getElementById('admRevPlNC').onclick = () => modifyPlayerNC(getN(), -getAmt());
+    document.getElementById('admRefreshNCShopBtn').onclick = () => {
+      if (window.NeonCoinUI && typeof window.NeonCoinUI.rotateShop === 'function') {
+        window.NeonCoinUI.rotateShop(true);
+        window.NeonCoinUI.renderExchangeMenu();
+      }
+    };
+  }
+
+  setInterval(() => { injectAdminNCUniversal(); enhanceProfileWithNC(); }, 600);
+})();
+</script>
+<!-- ===== ЖИВОЙ КУРС И ТОЧНЫЙ ТАЙМЕР ВИТРИНЫ С СЕКУНДАМИ НА КНОПКЕ ===== -->
+<script>
+setInterval(() => {
+  const btn = document.getElementById('openNeonExchangeBtn');
+  if (!btn || !window.NeonCoinApp) return;
+  const st = window.NeonCoinApp.getMarketState();
+  const kPrice = Math.round(st.rate / 1000) + 'k';
+  const arrow = st.isUp ? '📈' : '📉';
+  let shopStr = '';
+  if (typeof save === 'object' && save && save.ncShop && save.ncShop.until) {
+    const sec = Math.max(0, Math.ceil((save.ncShop.until - Date.now()) / 1000));
+    const d = Math.floor(sec / 86400);
+    const h = String(Math.floor((sec % 86400) / 3600)).padStart(2, '0');
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    shopStr = d > 0 ? ` • 🛍 ${d}д ${h}:${m}:${s}` : ` • 🛍 ${h}:${m}:${s}`;
+  }
+  btn.textContent = `📈 БИРЖА: ${kPrice} 🪙 ${arrow}${shopStr}`;
+}, 1000);
+</script>
+
 <script>
 (function(){
   const PK = 'neonDriftAdminPromos';
@@ -18791,24 +20743,21 @@ window.ProfileFramesApp = (function() {
   requestAnimationFrame(tougeLoop);
 })();
 </script>
-<!-- === v2.2 МОДУЛЬ №3 (ФИКС ДЮПА): НЕОНОВЫЙ ОБМЕННИК РЕСУРСОВ === -->
+<!-- === v2.4 МОДУЛЬ №3 (БЕЗ ДЮПА + БАЛАНС ОПЫТА): НЕОНОВЫЙ ОБМЕННИК РЕСУРСОВ === -->
 <script>
 (function() {
-  // Сбалансированные курсы с комиссией банка: круговой обмен (дюп) математически невозможен
+  // Честные курсы без дюпа и лёгкой накрутки ранга:
+  // 100 💎 -> 100 000 🪙, обратно 100 000 🪙 -> 80 💎 (-20% за круг)
+  // Опыт: 50 000 🪙 -> 1 200 XP
   const OFFERS = [
-    { id: 'c_to_r1', from: 'coins',  cost: 10000,  to: 'rubies', give: 5,     label: '🪙 10 000 → 💎 5',      tag: 'Базовый (2000/💎)' },
-    { id: 'c_to_r2', from: 'coins',  cost: 40000,  to: 'rubies', give: 22,    label: '🪙 40 000 → 💎 22',     tag: 'Выгода +10%' },
-    { id: 'c_to_r3', from: 'coins',  cost: 100000, to: 'rubies', give: 60,    label: '🪙 100 000 → 💎 60',    tag: 'Опт +20%' },
-    { id: 'r_to_c1', from: 'rubies', cost: 10,     to: 'coins',  give: 8000,  label: '💎 10 → 🪙 8 000',      tag: 'Обратный курс (800/💎)' },
-    { id: 'c_to_xp', from: 'coins',  cost: 5000,   to: 'xp',     give: 1200,  label: '🪙 5 000 → ⭐ 1 200 XP', tag: 'Буст ранга' }
+    { id: 'r_to_c_100', from: 'rubies', cost: 100,    to: 'coins',  give: 100000, label: '💎 100 → 🪙 100 000',    tag: 'Курс 1 💎 = 1 000 🪙', noHot: true },
+    { id: 'c_to_r_100', from: 'coins',  cost: 100000, to: 'rubies', give: 80,     label: '🪙 100 000 → 💎 80',     tag: 'Обратный курс (-20%)',  noHot: true },
+    { id: 'r_to_c_10',  from: 'rubies', cost: 10,     to: 'coins',  give: 10000,  label: '💎 10 → 🪙 10 000',      tag: 'Мелкий обмен (1000/💎)', noHot: true },
+    { id: 'c_to_r_10',  from: 'coins',  cost: 10000,  to: 'rubies', give: 8,      label: '🪙 10 000 → 💎 8',       tag: 'Обратный курс (-20%)',  noHot: true },
+    { id: 'c_to_xp',    from: 'coins',  cost: 50000,  to: 'xp',     give: 1200,   label: '🪙 50 000 → ⭐ 1 200 XP', tag: 'Элитный буст ранга',    noHot: true }
   ];
 
   let exchangeLock = false;
-
-  function getHotOfferId() {
-    const daySeed = Math.floor(Date.now() / 86400000);
-    return OFFERS[daySeed % OFFERS.length].id;
-  }
 
   function refreshDisplays() {
     if (typeof save !== 'object' || !save) return;
@@ -18823,7 +20772,6 @@ window.ProfileFramesApp = (function() {
     const box = document.getElementById('exchangeBody');
     if (!box || typeof save !== 'object' || !save) return;
 
-    const hotId = getHotOfferId();
     const curCoins = Math.floor(save.coins || 0);
     const curRubies = Math.floor(save.rubies || 0);
 
@@ -18833,15 +20781,11 @@ window.ProfileFramesApp = (function() {
       </div>
       <div style="display:flex;flex-direction:column;gap:7px;">
         ${OFFERS.map((of, idx) => {
-          const isHot = of.id === hotId;
-          const finalGive = isHot ? Math.round(of.give * 1.15) : of.give;
-          const badge = isHot ? '🔥 КУРС ДНЯ +15%' : of.tag;
-          const border = isHot ? '1.5px solid #ffd700' : '1px solid var(--border-col)';
           return `
-            <div style="background:var(--card-bg);border:${border};border-radius:10px;padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;">
+            <div style="background:var(--card-bg);border:1px solid var(--border-col);border-radius:10px;padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;">
               <div>
-                <div style="font-size:13px;font-weight:bold;color:${isHot ? '#ffd700' : '#fff'};">${of.label}${isHot ? ' (Итого: ' + finalGive + ')' : ''}</div>
-                <div style="font-size:11px;color:${isHot ? '#00ff88' : '#7de0ff'};">${badge}</div>
+                <div style="font-size:13px;font-weight:bold;color:#fff;">${of.label}</div>
+                <div style="font-size:11px;color:#7de0ff;">${of.tag}</div>
               </div>
               <button data-ex-idx="${idx}" style="padding:7px 11px;border:none;border-radius:8px;background:linear-gradient(90deg,#00f0ff,#0066ff);color:#000;font-weight:bold;font-size:11.5px;cursor:pointer;white-space:nowrap;">ОБМЕН</button>
             </div>`;
@@ -18863,13 +20807,12 @@ window.ProfileFramesApp = (function() {
         }
 
         exchangeLock = true;
-        setTimeout(() => { exchangeLock = false; }, 250);
+        setTimeout(() => { exchangeLock = false; }, 350);
 
         if (of.from === 'coins') save.coins = Math.max(0, (save.coins || 0) - of.cost);
         else save.rubies = Math.max(0, (save.rubies || 0) - of.cost);
 
-        const isHot = of.id === getHotOfferId();
-        const amount = isHot ? Math.round(of.give * 1.15) : of.give;
+        const amount = of.give;
 
         if (of.to === 'rubies') {
           save.rubies = (save.rubies || 0) + amount;
@@ -18940,6 +20883,7 @@ window.ProfileFramesApp = (function() {
   setInterval(mountExchangeUI, 800);
 })();
 </script>
+
 <!-- === ЗНАЧКИ «УНИКАЛЬНОЕ» И «ВРЕМЕННОЕ» ДЛЯ ЗИМНЕЙ ТЕМЫ === -->
 <style>
   .theme-chip[data-theme="winter"] {
@@ -19769,6 +21713,7 @@ window.EconomyAuditApp = (function() {
 <!-- === 🤖 БОТ-МОДЕРАТОР PRO: ПУНКТЫ 1.1–4.3, АНТИ-ДЮП, АНТИ-ПЕРЕВОД ЧАСОВ, ДУЭЛИ И АДМИН-ЧАТ === -->
 <script>
 (function() {
+  // === ЧАСТЬ 1 из 6: КОНСТАНТЫ И СЛОВАРИ ФИЛЬТРА ===
   const BAN_CACHE_KEY = 'neonDrift_localBans_v22';
   const MOD_CACHE_KEY = 'neonDrift_chatMod_v1';
   const ADMIN_NICKS = ['ded123'];
@@ -19813,7 +21758,7 @@ window.EconomyAuditApp = (function() {
   ];
 
   const AD_PATTERNS = ['http://', 'https://', 't.me/', 'vk.com', 'discord.gg', '.ru', '.com', '.net', 'www.'];
-
+  // === ЧАСТЬ 2 из 6: ПРОВЕРКА ТЕКСТА, НИКОВ, ВАРНОВ И УВЕДОМЛЕНИЯ ===
   function normalizeForFilter(text) {
     const map = {
       'a': 'а', 'e': 'е', 'o': 'о', 'p': 'р', 'c': 'с', 'y': 'у', 'x': 'х',
@@ -19825,7 +21770,7 @@ window.EconomyAuditApp = (function() {
     }
     let replaced = '';
     for (let i = 0; i < s.length; i++) {
-      const ch = s[i];
+      const ch = s.charAt(i);
       replaced += map[ch] || ch;
     }
     const collapsed = replaced.replace(/[^а-яё]/g, '');
@@ -19907,6 +21852,7 @@ window.EconomyAuditApp = (function() {
       setTimeout(() => { if (box) box.style.display = 'none'; }, 260);
     }, 6000);
   }
+  // === ЧАСТЬ 3 из 6: ОБНУЛЕНИЕ, ИЗЪЯТИЕ ЛУТА И ФИКС МИГАНИЯ РАЗБАНА ===
   function resetDataObject(target) {
     if (!target || typeof target !== 'object') return;
     target.coins = 0;
@@ -19921,10 +21867,10 @@ window.EconomyAuditApp = (function() {
     if ('streak' in target) target.streak = 0;
     if ('wins' in target) target.wins = 0;
     if ('cases' in target) target.cases = 0;
-    if (Array.isArray(target.cars)) target.cars = [target.cars[0] || 'default'];
-    if (Array.isArray(target.unlockedCars)) target.unlockedCars = [target.unlockedCars[0] || 'default'];
-    if (Array.isArray(target.skins)) target.skins = [];
-    if (Array.isArray(target.unlockedSkins)) target.unlockedSkins = [];
+    if (Array.isArray(target.cars)) target.cars = new Array(target.cars[0] || 'default');
+    if (Array.isArray(target.unlockedCars)) target.unlockedCars = new Array(target.unlockedCars[0] || 'default');
+    if (Array.isArray(target.skins)) target.skins = new Array();
+    if (Array.isArray(target.unlockedSkins)) target.unlockedSkins = new Array();
     if (typeof target.upgrades === 'object' && target.upgrades) target.upgrades = {};
   }
 
@@ -20025,6 +21971,8 @@ window.EconomyAuditApp = (function() {
     }
   }
 
+  let lastBanSyncCheck = 0;
+
   async function fixExpiredBanFlicker() {
     const nick = getBotTargetNick();
     if (!nick) return;
@@ -20033,14 +21981,20 @@ window.EconomyAuditApp = (function() {
     try {
       const cache = JSON.parse(localStorage.getItem(BAN_CACHE_KEY) || '{}') || {};
       const info = cache[key];
-      if (info && info.banned && info.until && info.until > 0 && Date.now() >= info.until) {
-        delete cache[key];
-        localStorage.setItem(BAN_CACHE_KEY, JSON.stringify(cache));
+      const isExpired = info && info.banned && info.until && info.until > 0 && Date.now() >= info.until;
+      const isNotBannedInCache = !info || !info.banned;
+
+      if (isExpired || (isNotBannedInCache && typeof save === 'object' && save && save.isBanned)) {
+        if (info) {
+          delete cache[key];
+          localStorage.setItem(BAN_CACHE_KEY, JSON.stringify(cache));
+        }
 
         if (typeof save === 'object' && save) {
           save.isBanned = false;
           save.banReason = '';
           save.banUntil = 0;
+          if (typeof saveGame === 'function') saveGame();
         }
 
         if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
@@ -20061,13 +22015,33 @@ window.EconomyAuditApp = (function() {
         const ov = document.getElementById('banBlockOverlay');
         if (ov) ov.remove();
 
-        if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+        if (isExpired && typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
           await onlinePut('/bans/' + encodeURIComponent(key), null);
+        }
+      }
+
+      const now = Date.now();
+      if (info && info.banned && (now - lastBanSyncCheck > 3000)) {
+        lastBanSyncCheck = now;
+        if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+          const remoteBan = await onlineGet('/bans/' + encodeURIComponent(key));
+          if (!remoteBan || !remoteBan.banned) {
+            delete cache[key];
+            localStorage.setItem(BAN_CACHE_KEY, JSON.stringify(cache));
+            if (typeof save === 'object' && save) {
+              save.isBanned = false;
+              save.banReason = '';
+              save.banUntil = 0;
+              if (typeof saveGame === 'function') saveGame();
+            }
+            const ov = document.getElementById('banBlockOverlay');
+            if (ov) ov.remove();
+          }
         }
       }
     } catch (e) {}
   }
-
+  // === ЧАСТЬ 4 из 6: ВЫДАЧА БАНОВ, МУТОВ И АДМИН-КОМАНДЫ ===
   async function applyBanToKey(key, ruleCode, durationMs, durationLabel, reasonText) {
     const fullReason = `[🤖 Бот-Модератор • Пункт ${ruleCode}] ${reasonText}`;
     const until = durationMs > 0 ? (Date.now() + durationMs) : 0;
@@ -20142,6 +22116,7 @@ window.EconomyAuditApp = (function() {
 
     await applyBanToKey(key, ruleCode, durationMs, durationLabel, reasonText);
   }
+
   async function botIssueWarnAndMute(ruleCode, muteMinutes, reasonText) {
     if (isPlayerAdmin()) return;
     const nick = getBotTargetNick();
@@ -20185,7 +22160,7 @@ window.EconomyAuditApp = (function() {
     if (!trimmed.startsWith('/')) return false;
 
     const parts = trimmed.split(/\s+/);
-    const cmd = parts[0].toLowerCase();
+    const cmd = (parts[0] || '').toLowerCase();
     const targetNick = (parts[1] || '').trim();
     const key = targetNick.toLowerCase();
 
@@ -20307,6 +22282,7 @@ window.EconomyAuditApp = (function() {
 
     return false;
   }
+  // === ЧАСТЬ 5 из 6: ЧАТ-МОДЕРАЦИЯ, ВКЛАДКА ЧАТА И ОЧИСТКА ===
   let lastMsgText = '';
   let repeatCount = 0;
 
@@ -20438,23 +22414,16 @@ window.EconomyAuditApp = (function() {
 
       row.addEventListener('touchstart', (e) => {
         moved = false;
-        if (e.touches && e.touches[0]) startY = e.touches[0].clientY;
+        const t = e.touches && e.touches.item(0);
+        if (t) startY = t.clientY;
       }, { passive: true });
 
       row.addEventListener('touchmove', (e) => {
-        if (e.touches && e.touches[0] && Math.abs(e.touches[0].clientY - startY) > 8) {
+        const t = e.touches && e.touches.item(0);
+        if (t && Math.abs(t.clientY - startY) > 6) {
           moved = true;
         }
       }, { passive: true });
-
-      row.addEventListener('touchend', (e) => {
-        if (moved) return;
-        e.preventDefault();
-        e.stopPropagation();
-        inp.value = row.getAttribute('data-cmd') + ' ';
-        inp.focus();
-        hideCommandSuggestBox();
-      });
 
       row.addEventListener('click', (e) => {
         if (moved) return;
@@ -20518,28 +22487,21 @@ window.EconomyAuditApp = (function() {
         if (e.key === 'Enter' || e.keyCode === 13) blockAction(e);
       }, true);
 
-      inp.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter' || e.keyCode === 13) blockAction(e);
-      }, true);
-
       const parent = inp.parentElement;
       if (parent) {
         const sendBtn = parent.querySelector('button');
-        if (sendBtn && !sendBtn.dataset.botHooked) {
-          sendBtn.dataset.botHooked = '1';
-          ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(evt => {
-            sendBtn.addEventListener(evt, blockAction, true);
-          });
+        if (sendBtn) {
+          sendBtn.addEventListener('click', blockAction, true);
         }
       }
     });
   }
-  let checkedDomMessages = new Set();
+
+  const checkedDomMessages = new Set();
   function scanChatDomForViolations() {
     if (isPlayerAdmin()) return;
     const myNick = getBotTargetNick();
     if (!myNick) return;
-
     const chatBox = document.getElementById('chatMessagesBox') || document.getElementById('chatMessages') || document.getElementById('globalChatBox');
     if (!chatBox) return;
 
@@ -20557,18 +22519,16 @@ window.EconomyAuditApp = (function() {
   }
 
   function fixOnlineTabsTouch() {
-    const tabNames = ['👥 Друзья', '💬 Чат', '🏆 Топ-10'];
-    const allEls = Array.from(document.querySelectorAll('#socialHub button, button, div'));
+    const tabNames = new Array('👥 Друзья', '💬 Чат', '🏆 Топ-10');
+    const allEls = Array.from(document.querySelectorAll('#socialHub button, button, div, span'));
     allEls.forEach(el => {
       const txt = (el.innerText || '').trim();
-      if (tabNames.includes(txt) && el.children.length === 0 && !el.dataset.touchFixed) {
+      if (tabNames.includes(txt) && !el.dataset.touchFixed) {
         el.dataset.touchFixed = '1';
         el.style.touchAction = 'manipulation';
         el.style.cursor = 'pointer';
-        el.addEventListener('touchend', (e) => {
-          e.preventDefault();
-          el.click();
-        }, { passive: false });
+        el.style.position = 'relative';
+        el.style.zIndex = '50';
       }
     });
   }
@@ -20594,33 +22554,66 @@ window.EconomyAuditApp = (function() {
       };
     }
   }
-
+  // === ЧАСТЬ 6 из 6: АНТИЧИТ, АНТИ-ДЮП И ЗАВЕРШЕНИЕ СКРИПТА ===
   let lastCoins = null;
   let lastRubies = null;
   let lastScore = null;
   let lastLevel = null;
   let lastWins = null;
-  let lastWinPerf = 0;
+  let lastBankCoins = null;
+  let lastBankRubies = null;
+  let lastCheckedNick = '';
+
+  let legitCoinsAllowance = 0;
+  let legitRubiesAllowance = 0;
+  let bankBypassUntil = 0;
+
+  window.ndAllowLegitGain = function(coinsDelta, rubiesDelta) {
+    if (coinsDelta > 0) legitCoinsAllowance += Number(coinsDelta) || 0;
+    if (rubiesDelta > 0) legitRubiesAllowance += Number(rubiesDelta) || 0;
+    bankBypassUntil = Date.now() + 3000;
+  };
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn) return;
+    const txt = (btn.innerText || '').toLowerCase();
+    if (
+      txt.includes('снять') ||
+      txt.includes('забрать') ||
+      txt.includes('получить') ||
+      txt.includes('вывести') ||
+      txt.includes('перевести') ||
+      txt.includes('принять') ||
+      txt.includes('обналичить')
+    ) {
+      bankBypassUntil = Date.now() + 3000;
+    }
+  }, true);
 
   let safeCoinsSnapshot = 0;
   let safeRubiesSnapshot = 0;
   let windowStart = Date.now();
   let windowCoinsEarned = 0;
   let windowRubiesEarned = 0;
-  let gainEventsTimestamps = [];
 
   let baseEpoch = Date.now();
   let basePerf = performance.now();
 
-  let clickTimestamps = [];
+  document.addEventListener('visibilitychange', () => {
+    baseEpoch = Date.now();
+    basePerf = performance.now();
+  });
+
+  let clickTimestamps = new Array();
   document.addEventListener('pointerdown', () => {
     if (isPlayerAdmin()) return;
     const now = Date.now();
     clickTimestamps.push(now);
     clickTimestamps = clickTimestamps.filter(t => now - t <= 1000);
-    if (clickTimestamps.length >= 20) {
-      clickTimestamps = [];
-      botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', 'Обнаружен автокликер (более 20 кликов/сек) • Прогресс обнулён');
+    if (clickTimestamps.length >= 28) {
+      clickTimestamps = new Array();
+      botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', 'Обнаружен автокликер (более 28 кликов/сек) • Прогресс обнулён');
     }
   }, true);
 
@@ -20631,6 +22624,8 @@ window.EconomyAuditApp = (function() {
     lastLevel = 1;
     windowCoinsEarned = 0;
     windowRubiesEarned = 0;
+    legitCoinsAllowance = 0;
+    legitRubiesAllowance = 0;
     botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', `${reason} • Прогресс обнулён`);
   }
 
@@ -20639,7 +22634,6 @@ window.EconomyAuditApp = (function() {
     const sr = safeRubiesSnapshot;
     lastCoins = sc;
     lastRubies = sr;
-    gainEventsTimestamps = [];
     botIssueAutoBan('2.2', 45 * 60 * 1000, '45 мин.', `${reason} • Полученное изъято`, { safeCoins: sc, safeRubies: sr });
   }
 
@@ -20653,23 +22647,41 @@ window.EconomyAuditApp = (function() {
 
     if (isPlayerAdmin()) return;
 
+    const now = Date.now();
     const nick = getBotTargetNick();
+    const lowerNick = nick.toLowerCase();
+
     if (nick) {
-      const lowerNick = nick.toLowerCase();
       if (containsBadWord(nick) || AD_PATTERNS.some(p => lowerNick.includes(p))) {
         botIssueAutoBan('3.1', 45 * 60 * 1000, '45 мин.', 'Запрещённый или оскорбительный никнейм');
         return;
       }
     }
 
-    const elapsedWall = Date.now() - baseEpoch;
+    if (lowerNick !== lastCheckedNick) {
+      lastCheckedNick = lowerNick;
+      lastCoins = null;
+      lastRubies = null;
+      lastScore = null;
+      lastLevel = null;
+      lastWins = null;
+      lastBankCoins = null;
+      lastBankRubies = null;
+      windowStart = now;
+      windowCoinsEarned = 0;
+      windowRubiesEarned = 0;
+    }
+
+    const elapsedWall = now - baseEpoch;
     const elapsedPerf = performance.now() - basePerf;
-    if (Math.abs(elapsedWall - elapsedPerf) > 60000) {
-      baseEpoch = Date.now();
+    if (!document.hidden && Math.abs(elapsedWall - elapsedPerf) > 300000) {
+      baseEpoch = now;
       basePerf = performance.now();
       triggerBugBan('Обнаружен перевод системного времени для обхода таймеров');
       return;
     }
+    baseEpoch = now;
+    basePerf = performance.now();
 
     if (typeof save === 'object' && save) {
       const curCoins = Number(save.coins || 0);
@@ -20678,47 +22690,72 @@ window.EconomyAuditApp = (function() {
       const curLevel = Number(save.level || 1);
       const curWins = Number(save.wins || save.winStreak || 0);
 
+      const curBankCoins = Number(save.bankCoins || (save.bank && save.bank.coins) || save.depositCoins || 0);
+      const curBankRubies = Number(save.bankRubies || (save.bank && save.bank.rubies) || save.depositRubies || 0);
+
       if (curCoins < 0 || curRubies < 0 || Number.isNaN(curCoins) || Number.isNaN(curRubies)) {
         triggerCheatWipe('Обнаружено некорректное значение валюты (Anti-Cheat)');
         return;
       }
 
-      if (lastCoins !== null && (curCoins - lastCoins) > 500000) {
-        triggerCheatWipe('Обнаружена резкая накрутка монет (Anti-Cheat)');
-        return;
+      const isRacingNow = Boolean(
+        (typeof gameState === 'string' && (gameState === 'playing' || gameState === 'race' || gameState === 'game')) ||
+        (typeof isPlaying !== 'undefined' && isPlaying) ||
+        (typeof running !== 'undefined' && running)
+      );
+
+      if (!isRacingNow || now < bankBypassUntil) {
+        lastCoins = curCoins;
+        lastRubies = curRubies;
+        safeCoinsSnapshot = curCoins;
+        safeRubiesSnapshot = curRubies;
       }
-      if (lastRubies !== null && (curRubies - lastRubies) > 5000) {
-        triggerCheatWipe('Обнаружена резкая накрутка рубинов (Anti-Cheat)');
-        return;
+
+      if (isRacingNow && lastCoins !== null && curCoins > lastCoins) {
+        let deltaCoins = curCoins - lastCoins;
+
+        if (lastBankCoins !== null && curBankCoins < lastBankCoins) {
+          const withdrawn = lastBankCoins - curBankCoins;
+          deltaCoins = Math.max(0, deltaCoins - withdrawn);
+        }
+
+        if (legitCoinsAllowance > 0) {
+          const used = Math.min(deltaCoins, legitCoinsAllowance);
+          deltaCoins -= used;
+          legitCoinsAllowance -= used;
+        }
+
+        if (deltaCoins > 5000000) {
+          triggerCheatWipe('Обнаружена резкая накрутка монет (Anti-Cheat)');
+          return;
+        }
+        windowCoinsEarned += deltaCoins;
       }
-      if (lastScore !== null && (curScore - lastScore) > 35000) {
+
+      if (isRacingNow && lastRubies !== null && curRubies > lastRubies) {
+        let deltaRubies = curRubies - lastRubies;
+
+        if (lastBankRubies !== null && curBankRubies < lastBankRubies) {
+          const withdrawnR = lastBankRubies - curBankRubies;
+          deltaRubies = Math.max(0, deltaRubies - withdrawnR);
+        }
+
+        if (legitRubiesAllowance > 0) {
+          const usedR = Math.min(deltaRubies, legitRubiesAllowance);
+          deltaRubies -= usedR;
+          legitRubiesAllowance -= usedR;
+        }
+
+        if (deltaRubies > 50000) {
+          triggerCheatWipe('Обнаружена резкая накрутка рубинов (Anti-Cheat)');
+          return;
+        }
+        windowRubiesEarned += deltaRubies;
+      }
+
+      if (lastScore !== null && (curScore - lastScore) > 100000) {
         triggerCheatWipe('Обнаружен взлом скорости / очков заезда (SpeedHack)');
         return;
-      }
-      if (lastLevel !== null && (curLevel - lastLevel) > 10) {
-        triggerCheatWipe('Обнаружена накрутка уровня (Anti-Cheat)');
-        return;
-      }
-
-      if (lastWins !== null && curWins > lastWins) {
-        const nowPerf = performance.now();
-        if (lastWinPerf > 0 && (nowPerf - lastWinPerf) < 4000) {
-          lastWins = curWins;
-          lastWinPerf = nowPerf;
-          botIssueAutoBan('2.3', 60 * 60 * 1000, '60 мин.', 'Подозрительно быстрая серия побед / слив дуэлей • Серия сброшена');
-          return;
-        }
-        lastWinPerf = nowPerf;
-      }
-
-      const now = Date.now();
-      if ((lastCoins !== null && curCoins > lastCoins) || (lastRubies !== null && curRubies > lastRubies)) {
-        gainEventsTimestamps.push(now);
-        gainEventsTimestamps = gainEventsTimestamps.filter(t => now - t <= 3000);
-        if (gainEventsTimestamps.length >= 5) {
-          triggerBugBan('Обнаружен дюп валюты / многократное срабатывание награды');
-          return;
-        }
       }
 
       if (now - windowStart > 10000) {
@@ -20728,14 +22765,11 @@ window.EconomyAuditApp = (function() {
         safeCoinsSnapshot = curCoins;
         safeRubiesSnapshot = curRubies;
       } else {
-        if (lastCoins !== null && curCoins > lastCoins) windowCoinsEarned += (curCoins - lastCoins);
-        if (lastRubies !== null && curRubies > lastRubies) windowRubiesEarned += (curRubies - lastRubies);
-
-        if (windowCoinsEarned > 1500000) {
+        if (windowCoinsEarned > 10000000) {
           triggerCheatWipe('Превышен лимит заработка монет за 10 сек (Anti-Cheat)');
           return;
         }
-        if (windowRubiesEarned > 15000) {
+        if (windowRubiesEarned > 50000) {
           triggerCheatWipe('Превышен лимит заработка рубинов за 10 сек (Anti-Cheat)');
           return;
         }
@@ -20746,6 +22780,8 @@ window.EconomyAuditApp = (function() {
       lastScore = curScore;
       lastLevel = curLevel;
       lastWins = curWins;
+      lastBankCoins = curBankCoins;
+      lastBankRubies = curBankRubies;
     }
   }
 
@@ -20891,7 +22927,7 @@ window.RepSystemApp = (function() {
       }
       liked[key] = true;
       saveLikedMap(liked);
-      delta = 1; // Обычный игрок всегда ставит ровно +1 лайк
+      delta = 1;
     }
 
     let ok = false, total = 0;
@@ -20949,12 +22985,21 @@ window.RepSystemApp = (function() {
     const viewer = screens.find(s => (s.textContent || '').includes('ПРОФИЛЬ ИГРОКА') && (s.textContent || '').includes('ЗАКРЫТЬ ПРОФИЛЬ'));
     if (!viewer) { lastInspectedNick = ''; return; }
 
-    // Находим ник просматриваемого игрока (первое слово перед монетами 🪙)
     const card = viewer.querySelector('.profile-card') || viewer.querySelector('div');
     if (!card) return;
     const rawTxt = card.textContent || '';
-    const m = rawTxt.match(/([A-Za-zА-Яа-яЁё0-9_-]{2,20})\s*🪙/);
-    const targetNick = m ? m[1].trim() : '';
+
+    // Ищем ник: сначала слово прямо перед монетой 🪙, либо слово перед двоеточием (кроме служебных слов)
+    let targetNick = '';
+    const mCoin = rawTxt.match(/([A-Za-zА-Яа-яЁё0-9_-]{2,20})\s*🪙/);
+    if (mCoin) {
+      targetNick = mCoin[1].trim();
+    } else {
+      const mColon = rawTxt.match(/([A-Za-zА-Яа-яЁё0-9_-]{2,20})\s*:/);
+      if (mColon && !['Престиж', 'Серия', 'Монеты', 'Рубины', 'Скинов', 'Побед', 'Поражений'].includes(mColon[1])) {
+        targetNick = mColon[1].trim();
+      }
+    }
     if (!targetNick) return;
 
     let repRow = document.getElementById('viewedPlayerRepRow');
@@ -21067,6 +23112,7 @@ window.RepSystemApp = (function() {
   }, 600);
 })();
 </script>
+
 <!-- === ФИКС КНОПОК ПРЕСТИЖА В АДМИН-ПАНЕЛИ (+1 И -1) === -->
 <script>
 (function() {
@@ -23048,7 +25094,7 @@ window.WinterSeason2App = (function() {
   const S2_UNIQUE_SKINS = [
     { id: 's2_frost_ghost', name: '❄️ Ледяной Призрак',   color: '#7ce8ff', rarity: 'Сезон 2 • Эксклюзив', price: 150, currency: 's2' },
     { id: 's2_aurora',      name: '🌌 Северное Сияние',   color: '#00ffaa', rarity: 'Сезон 2 • Мифический', price: 250, currency: 's2' },
-    { id: 's2_abs_zero',    name: '👑 Абсолютный Ноль',   color: '#b8f5ff', rarity: 'Сезон 2 • Легенда',    price: 400, currency: 's2' }
+    { id: 's2_abs_zero',    name: '?? Абсолютный Ноль',   color: '#b8f5ff', rarity: 'Сезон 2 • Легенда',    price: 400, currency: 's2' }
   ];
 
   function injectS2Skins() {
@@ -26046,273 +28092,7 @@ window.NY2027Assets = {
   }, 1000);
 })();
 </script>
-<!-- === НЕОНОВАЯ РУЛЕТКА 2.0: ЧАСТЬ 1 (ГРАФИКА И СЕКТОРА) === -->
-<style>
-  .wheel-mult-bar { display: flex; gap: 6px; justify-content: center; margin: 6px auto 10px; max-width: 320px; }
-  .wheel-mult-btn {
-    flex: 1; padding: 7px 6px; border-radius: 10px; border: 1.5px solid rgba(0, 240, 255, 0.35);
-    background: rgba(10, 20, 42, 0.85); color: #9beeff; font-weight: bold; font-size: 12px; cursor: pointer; transition: 0.2s;
-  }
-  .wheel-mult-btn.active {
-    background: linear-gradient(90deg, #00f0ff, #0077ff); color: #02101f; border-color: #fff; box-shadow: 0 0 14px rgba(0, 240, 255, 0.7);
-  }
-</style>
 
-<script>
-(function() {
-  window.WHEEL_V2_SEGS = [
-    { type: 'coins',   val: 1000, label: '🪙 1 000',     c1: '#0c2340', c2: '#153b66', accent: '#00f0ff' },
-    { type: 'rubies',  val: 5,    label: '💎 5',         c1: '#2b0d36', c2: '#4a155c', accent: '#ff4d94' },
-    { type: 'flakes',  val: 25,   label: '❄️ 25',        c1: '#0a2e38', c2: '#124c5c', accent: '#66e0ff' },
-    { type: 'coins',   val: 3500, label: '🪙 3 500',     c1: '#10283d', c2: '#1b4569', accent: '#00ff88' },
-    { type: 'xp',      val: 500,  label: '⭐ 500 XP',    c1: '#1d1842', c2: '#31286e', accent: '#b388ff' },
-    { type: 'rubies',  val: 12,   label: '💎 12',        c1: '#360d2a', c2: '#5e1648', accent: '#ff007f' },
-    { type: 'coins',   val: 7500, label: '🪙 7 500',     c1: '#0c2b33', c2: '#164d5c', accent: '#00f0ff' },
-    { type: 'jackpot', val: 50,   label: '👑 50 💎',     c1: '#422c05', c2: '#7a520a', accent: '#ffd700' }
-  ];
-
-  window.wheelV2Mult = 1;
-  window.wheelV2WinIdx = -1;
-
-  window.drawWheel = function() {
-    const cv = document.getElementById('wheelCanvas');
-    if (!cv) return;
-    const ctx = cv.getContext('2d');
-    const w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
-    const R = Math.min(cx, cy) - 10;
-    const segs = window.WHEEL_V2_SEGS;
-    const n = segs.length;
-    const arc = (Math.PI * 2) / n;
-    const ang0 = typeof wheelAngle === 'number' ? wheelAngle : 0;
-
-    ctx.clearRect(0, 0, w, h);
-
-    // 1. Внешнее неоновое свечение обода
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
-    ctx.fillStyle = '#071226';
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#00f0ff';
-    ctx.stroke();
-    ctx.restore();
-
-    // 2. Отрисовка 8 градиентных секторов
-    for (let i = 0; i < n; i++) {
-      const s = segs[i];
-      const aStart = ang0 + i * arc - Math.PI / 2;
-      const aEnd = aStart + arc;
-      const isWin = (window.wheelV2WinIdx === i);
-
-      const grad = ctx.createRadialGradient(cx, cy, 18, cx, cy, R);
-      grad.addColorStop(0, isWin ? '#ffd700' : s.c1);
-      grad.addColorStop(1, isWin ? '#ff6d00' : s.c2);
-
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, R, aStart, aEnd);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.lineWidth = isWin ? 3 : 1.5;
-      ctx.strokeStyle = isWin ? '#ffffff' : s.accent;
-      ctx.stroke();
-
-      // Текст приза вдоль сектора
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(aStart + arc / 2);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = isWin ? '#000' : '#ffffff';
-      ctx.font = 'bold 12px sans-serif';
-      const mult = window.wheelV2Mult || 1;
-      const valTxt = s.type === 'coins' ? `🪙 ${s.val * mult}` :
-                     s.type === 'rubies' ? `💎 ${s.val * mult}` :
-                     s.type === 'flakes' ? `❄️ ${s.val * mult}` :
-                     s.type === 'xp' ? `⭐ ${s.val * mult}` : `👑 ${s.val * mult}💎`;
-      ctx.fillText(valTxt, R - 14, 4);
-      ctx.restore();
-    }
-
-    // 3. 16 мигающих лампочек по ободу колеса
-    const tick = Math.floor(Date.now() / 220);
-    for (let b = 0; b < 16; b++) {
-      const ba = (Math.PI * 2 * b) / 16 + ang0 * 0.5;
-      const bx = cx + Math.cos(ba) * (R + 3);
-      const by = cy + Math.sin(ba) * (R + 3);
-      const lit = (b + tick) % 2 === 0;
-      ctx.beginPath();
-      ctx.arc(bx, by, lit ? 3.2 : 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = lit ? '#ffd700' : '#00f0ff';
-      ctx.fill();
-    }
-
-    // 4. Центральный неоновый медальон SPIN
-    const cGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 30);
-    cGrad.addColorStop(0, '#ff2a85');
-    cGrad.addColorStop(1, '#6a0036');
-    ctx.beginPath();
-    ctx.arc(cx, cy, 29, 0, Math.PI * 2);
-    ctx.fillStyle = cGrad;
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#ffd700';
-    ctx.stroke();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('SPIN', cx, cy);
-  };
-})();
-</script>
-<!-- === НЕОНОВАЯ РУЛЕТКА 2.0: ЧАСТЬ 2 (МНОЖИТЕЛЬ И ЛОГИКА КРУТКИ) === -->
-<script>
-(function() {
-  function injectWheelMultiplierUI() {
-    const wheelMenu = document.getElementById('wheelMenu');
-    const spinBtn = document.getElementById('spinWheelBtn');
-    if (!wheelMenu || !spinBtn || document.getElementById('wheelMultBar')) return;
-
-    const bar = document.createElement('div');
-    bar.id = 'wheelMultBar';
-    bar.className = 'wheel-mult-bar';
-    bar.innerHTML = `
-      <button type="button" class="wheel-mult-btn active" data-wmult="1">⚡ СТАВКА x1</button>
-      <button type="button" class="wheel-mult-btn" data-wmult="3">🔥 СТАВКА x3</button>
-      <button type="button" class="wheel-mult-btn" data-wmult="5">👑 СТАВКА x5</button>
-    `;
-    wheelMenu.insertBefore(bar, spinBtn);
-
-    bar.querySelectorAll('.wheel-mult-btn').forEach(b => {
-      b.onclick = () => {
-        if (typeof wheelSpinning !== 'undefined' && wheelSpinning) return;
-        bar.querySelectorAll('.wheel-mult-btn').forEach(x => x.classList.remove('active'));
-        b.classList.add('active');
-        window.wheelV2Mult = Number(b.dataset.wmult) || 1;
-        if (window.updateWheelBtn) window.updateWheelBtn();
-        if (window.drawWheel) window.drawWheel();
-      };
-    });
-  }
-
-  window.updateWheelBtn = function() {
-    const btn = document.getElementById('spinWheelBtn');
-    if (!btn || (typeof wheelSpinning !== 'undefined' && wheelSpinning)) return;
-    const mult = window.wheelV2Mult || 1;
-    const free = mult === 1 && Date.now() > (save.wheelFreeAt || 0);
-    const cost = (save.wheelSpinCost || 1000) * mult;
-    btn.textContent = free ? '🎡 КРУТИТЬ БЕСПЛАТНО (x1)' : `🎡 КРУТИТЬ x${mult} — 🪙 ${cost}`;
-  };
-
-  function hookSpinButton() {
-    const btn = document.getElementById('spinWheelBtn');
-    if (!btn || btn.dataset.v2Spin) return;
-    btn.dataset.v2Spin = '1';
-
-    btn.onclick = () => {
-      if (typeof wheelSpinning !== 'undefined' && wheelSpinning) return;
-      const mult = window.wheelV2Mult || 1;
-      const free = mult === 1 && Date.now() > (save.wheelFreeAt || 0);
-      const cost = (save.wheelSpinCost || 1000) * mult;
-
-      if (!free) {
-        if ((save.coins || 0) < cost) {
-          if (typeof showToast === 'function') showToast(`⚠️ Нужно ${cost} 🪙 для спина x${mult}!`);
-          return;
-        }
-        save.coins -= cost;
-        save.wheelSpinCost = (save.wheelSpinCost || 1000) + 1000;
-      } else {
-        save.wheelFreeAt = Date.now() + 12 * 3600 * 1000;
-      }
-
-      window.wheelV2WinIdx = -1;
-      if (typeof persist === 'function') persist();
-      if (typeof updateMenuUI === 'function') updateMenuUI();
-
-      wheelSpinning = true;
-      const resEl = document.getElementById('wheelResult');
-      if (resEl) resEl.textContent = '🎰 Крутим колесо...';
-
-      const segs = window.WHEEL_V2_SEGS;
-      const prizeIdx = Math.floor(Math.random() * segs.length);
-      const segAngle = (2 * Math.PI) / segs.length;
-      const jitter = (Math.random() - 0.5) * segAngle * 0.55;
-      const base = -(prizeIdx + 0.5) * segAngle + jitter;
-      const targetAngle = base + Math.ceil((wheelAngle - base) / (2 * Math.PI) + 6) * 2 * Math.PI;
-
-      const start = wheelAngle, t0 = performance.now(), dur = 3800;
-      let lastTickIdx = -1;
-
-      (function anim(t) {
-        const p = Math.min(1, (t - t0) / dur);
-        const ease = 1 - Math.pow(1 - p, 3.5);
-        wheelAngle = start + (targetAngle - start) * ease;
-        if (window.drawWheel) window.drawWheel();
-
-        // Звук тиканья при пересечении каждого сектора
-        const curSeg = Math.floor(((wheelAngle % (Math.PI * 2)) + Math.PI * 2) / segAngle);
-        if (curSeg !== lastTickIdx) {
-          lastTickIdx = curSeg;
-          if (typeof playTone === 'function') playTone(520 + p * 350, 'sine', 0.04);
-        }
-
-        if (p < 1) {
-          requestAnimationFrame(anim);
-        } else {
-          wheelSpinning = false;
-          window.wheelV2WinIdx = prizeIdx;
-          if (window.drawWheel) window.drawWheel();
-
-          const s = segs[prizeIdx];
-          const winVal = s.val * mult;
-
-          if (s.type === 'coins') save.coins = (save.coins || 0) + winVal;
-          else if (s.type === 'rubies' || s.type === 'jackpot') {
-            save.rubies = (save.rubies || 0) + winVal;
-            if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + winVal;
-          } else if (s.type === 'flakes') {
-            if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] };
-            save.winterEvent.flakes = (save.winterEvent.flakes || 0) + winVal;
-          } else if (s.type === 'xp' && typeof addXp === 'function') {
-            addXp(winVal);
-          }
-
-          const labelOut = s.type === 'coins' ? `🪙 +${winVal}` :
-                           s.type === 'rubies' ? `💎 +${winVal}` :
-                           s.type === 'flakes' ? `❄️ +${winVal}` :
-                           s.type === 'xp' ? `⭐ +${winVal} XP` : `👑 ДЖЕКПОТ! 💎 +${winVal}`;
-
-          if (resEl) {
-            resEl.style.color = s.type === 'jackpot' ? '#ffd700' : '#00ff88';
-            resEl.textContent = `🎉 ВЫИГРЫШ (x${mult}): ${labelOut}`;
-          }
-
-          if (typeof persist === 'function') persist();
-          if (typeof updateMenuUI === 'function') updateMenuUI();
-          if (typeof syncAccount === 'function') syncAccount();
-          if (typeof sfxFinish === 'function') sfxFinish();
-          if ((s.type === 'jackpot' || s.type === 'rubies') && typeof window.spawnNeonFirework === 'function') {
-            window.spawnNeonFirework(s.type === 'jackpot' ? 6 : 3);
-          }
-          window.updateWheelBtn();
-        }
-      })(t0);
-    };
-  }
-
-  setInterval(() => {
-    injectWheelMultiplierUI();
-    hookSpinButton();
-    const wm = document.getElementById('wheelMenu');
-    if (wm && !wm.classList.contains('hidden') && window.drawWheel) window.drawWheel();
-  }, 300);
-})();
-</script>
 <!-- === УВЕЛИЧЕНИЕ ЭКРАНА ЗАГРУЗКИ "НЕОНОВЫЙ ДРИФТ" НА +2 СЕКУНДЫ === -->
 <script>
 (function() {
