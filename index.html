@@ -27799,7 +27799,7 @@ html, body {
     </div>
 </div>
 
-<!-- === 🤖 БОТ-МОДЕРАТОР, МУТЫ, ВАРНЫ (3/3 = БАН) И АНТИЧИТ === -->
+<!-- === 🤖 БОТ-МОДЕРАТОР, МУТЫ, ВАРНЫ (3/3 = БАН), ОБНУЛЕНИЕ И АНТИЧИТ === -->
 <script>
 (function() {
   const BAN_CACHE_KEY = 'neonDrift_localBans_v22';
@@ -27881,6 +27881,89 @@ html, body {
       setTimeout(() => { if (box) box.style.display = 'none'; }, 260);
     }, 5500);
   }
+
+  function resetDataObject(target) {
+    if (!target || typeof target !== 'object') return;
+    target.coins = 0;
+    if ('rubies' in target) target.rubies = 0;
+    if ('gems' in target) target.gems = 0;
+    if ('level' in target) target.level = 1;
+    if ('xp' in target) target.xp = 0;
+    if ('bestScore' in target) target.bestScore = 0;
+    if ('record' in target) target.record = 0;
+    if ('highScore' in target) target.highScore = 0;
+    if ('winStreak' in target) target.winStreak = 0;
+    if ('streak' in target) target.streak = 0;
+    if ('wins' in target) target.wins = 0;
+    if ('cases' in target) target.cases = 0;
+    if (Array.isArray(target.cars)) target.cars = [target.cars[0] || 'default'];
+    if (Array.isArray(target.unlockedCars)) target.unlockedCars = [target.unlockedCars[0] || 'default'];
+    if (Array.isArray(target.skins)) target.skins = [];
+    if (Array.isArray(target.unlockedSkins)) target.unlockedSkins = [];
+    if (typeof target.upgrades === 'object' && target.upgrades) target.upgrades = {};
+  }
+
+  async function wipePlayerProgress(key) {
+    if (typeof save === 'object' && save) {
+      resetDataObject(save);
+      if (typeof saveGame === 'function') saveGame();
+    }
+
+    if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+      const accs = loadAccounts() || {};
+      const fk = Object.keys(accs).find(k => k === key || (accs[k]?.snap?.profile?.nick || '').toLowerCase() === key);
+      if (fk && accs[fk]) {
+        resetDataObject(accs[fk]);
+        if (accs[fk].snap) resetDataObject(accs[fk].snap);
+        storeAccounts(accs);
+      }
+    }
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function' && typeof onlineGet === 'function') {
+      try {
+        const rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+        if (rem) {
+          resetDataObject(rem);
+          if (rem.snap) resetDataObject(rem.snap);
+          await onlinePut('/accounts/' + encodeURIComponent(key), rem);
+        }
+      } catch (e) {}
+    }
+  }
+
+  async function resetPlayerStreakOnly(key) {
+    const clearStreak = (obj) => {
+      if (!obj || typeof obj !== 'object') return;
+      if ('winStreak' in obj) obj.winStreak = 0;
+      if ('streak' in obj) obj.streak = 0;
+    };
+
+    if (typeof save === 'object' && save) {
+      clearStreak(save);
+      if (typeof saveGame === 'function') saveGame();
+    }
+
+    if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+      const accs = loadAccounts() || {};
+      const fk = Object.keys(accs).find(k => k === key || (accs[k]?.snap?.profile?.nick || '').toLowerCase() === key);
+      if (fk && accs[fk]) {
+        clearStreak(accs[fk]);
+        if (accs[fk].snap) clearStreak(accs[fk].snap);
+        storeAccounts(accs);
+      }
+    }
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function' && typeof onlineGet === 'function') {
+      try {
+        const rem = await onlineGet('/accounts/' + encodeURIComponent(key));
+        if (rem) {
+          clearStreak(rem);
+          if (rem.snap) clearStreak(rem.snap);
+          await onlinePut('/accounts/' + encodeURIComponent(key), rem);
+        }
+      } catch (e) {}
+    }
+  }
   async function fixExpiredBanFlicker() {
     const nick = getBotTargetNick();
     if (!nick) return;
@@ -27931,11 +28014,22 @@ html, body {
     const fullReason = `[🤖 Бот-Модератор • Пункт ${ruleCode}] ${reasonText}`;
 
     if (!nick) {
+      if (ruleCode === '2.1' && typeof save === 'object' && save) {
+        resetDataObject(save);
+        if (typeof saveGame === 'function') saveGame();
+      }
       alert(`🤖 БОТ-МОДЕРАТОР:\nНарушение правил (Пункт ${ruleCode})!\n${reasonText}`);
       return;
     }
 
     const key = nick.toLowerCase();
+
+    if (ruleCode === '2.1') {
+      await wipePlayerProgress(key);
+    } else if (ruleCode === '2.3') {
+      await resetPlayerStreakOnly(key);
+    }
+
     const until = durationMs > 0 ? (Date.now() + durationMs) : 0;
     const banObj = { banned: true, reason: fullReason, until, label: durationLabel, at: Date.now() };
 
@@ -28210,16 +28304,15 @@ html, body {
       const curRubies = Number(save.rubies || save.gems || 0);
 
       if (lastCoins !== null && (curCoins - lastCoins) > 500000) {
-        save.coins = lastCoins;
-        if (typeof saveGame === 'function') saveGame();
-        botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', 'Обнаружена накрутка монет (Anti-Cheat)');
+        lastCoins = 0;
+        lastRubies = 0;
+        botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', 'Обнаружена накрутка монет (Anti-Cheat) • Прогресс обнулён');
         return;
       }
       if (lastRubies !== null && (curRubies - lastRubies) > 5000) {
-        if ('rubies' in save) save.rubies = lastRubies;
-        if ('gems' in save) save.gems = lastRubies;
-        if (typeof saveGame === 'function') saveGame();
-        botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', 'Обнаружена накрутка рубинов (Anti-Cheat)');
+        lastCoins = 0;
+        lastRubies = 0;
+        botIssueAutoBan('2.1', 7 * 86400 * 1000, '7 дн.', 'Обнаружена накрутка рубинов (Anti-Cheat) • Прогресс обнулён');
         return;
       }
 
