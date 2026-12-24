@@ -9710,6 +9710,26 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
   const setCT = (arr) => { try { localStorage.setItem(CT_KEY, JSON.stringify(arr)); } catch(e) {} };
   const msg = (t) => (typeof showToast === 'function' ? showToast(t) : alert(t));
 
+  // Проверка: открыт ли конкретный титул ИМЕННО у текущего аккаунта
+  function hasPersonalTitle(id) {
+    if (typeof save === 'undefined' || !save) return false;
+    if (save.titleId === id) return true; // если титул уже надет на аккаунте
+    const pools = [save.unlockedTitles, save.titles, save.customTitles, save.ownedTitles];
+    for (const p of pools) {
+      if (Array.isArray(p) && p.includes(id)) return true;
+      if (p && typeof p === 'object' && !Array.isArray(p) && p[id]) return true;
+    }
+    return false;
+  }
+
+  // Выдача титула в личное сохранение текущего игрока
+  function grantPersonalTitle(id) {
+    if (typeof save === 'undefined' || !save) return;
+    if (!Array.isArray(save.unlockedTitles)) save.unlockedTitles = [];
+    if (!save.unlockedTitles.includes(id)) save.unlockedTitles.push(id);
+    if (typeof persist === 'function') persist();
+  }
+
   function renderCustomTitlesAdmin() {
     const list = document.getElementById('admCustomTitlesList');
     if (!list) return;
@@ -9725,8 +9745,11 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       del.onclick = () => {
         const next = getCT().filter(x => x.id !== t.id);
         setCT(next);
-        if (typeof save !== 'undefined' && save && save.titleId === t.id) {
-          save.titleId = 'rookie';
+        if (typeof save !== 'undefined' && save) {
+          if (save.titleId === t.id) save.titleId = 'rookie';
+          if (Array.isArray(save.unlockedTitles)) {
+            save.unlockedTitles = save.unlockedTitles.filter(x => x !== t.id);
+          }
           if (typeof persist === 'function') persist();
         }
         renderCustomTitlesAdmin();
@@ -9764,10 +9787,12 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
         const newTitle = { id: 'custom_' + Date.now(), name, grad: GRADS[gIdx].val, hint };
         arr.push(newTitle);
         setCT(arr);
+        // Выдаём созданный титул ТОЛЬКО тебе (аккаунту, который его создал)
+        grantPersonalTitle(newTitle.id);
         document.getElementById('admCTName').value = '';
         document.getElementById('admCTHint').value = '';
         renderCustomTitlesAdmin();
-        msg('✨ Титул «' + name + '» создан!');
+        msg('✨ Титул «' + name + '» создан и выдан тебе!');
       };
       renderCustomTitlesAdmin();
     }
@@ -9784,10 +9809,25 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       });
     });
 
-    // 3. Добавляем свои титулы в Профиль игрока для выбора
+    // 3. Показываем в Профиле ТОЛЬКО те кастомные титулы, которые открыты у текущего аккаунта
     const tList = document.getElementById('titlesList');
     if (tList && typeof save !== 'undefined' && save) {
+      // Удаляем из списка карточки чужих титулов при смене аккаунта
+      tList.querySelectorAll('[data-ctid]').forEach(el => {
+        if (!hasPersonalTitle(el.dataset.ctid)) el.remove();
+      });
+
       customList.forEach(ct => {
+        // Если титул НЕ выдан этому аккаунту — пропускаем его!
+        if (!hasPersonalTitle(ct.id)) return;
+
+        // Фиксируем титул в личном списке save.unlockedTitles, чтобы не потерялся при снятии
+        if (!Array.isArray(save.unlockedTitles)) save.unlockedTitles = [];
+        if (!save.unlockedTitles.includes(ct.id)) {
+          save.unlockedTitles.push(ct.id);
+          if (typeof persist === 'function') persist();
+        }
+
         if (tList.querySelector(`[data-ctid="${ct.id}"]`)) return;
         const active = save.titleId === ct.id;
         const row = document.createElement('div');
@@ -9809,7 +9849,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       });
 
       // Если надет свой титул — отображаем его под ником в Профиле
-      const activeCustom = customList.find(x => x.id === save.titleId);
+      const activeCustom = customList.find(x => x.id === save.titleId && hasPersonalTitle(x.id));
       const pNick = document.getElementById('profileNickDisplay');
       if (activeCustom && pNick && !pNick.innerHTML.includes(activeCustom.name)) {
         const baseNick = (save.profile && save.profile.nick) ? save.profile.nick : 'Ник не задан';
@@ -9819,6 +9859,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
   }, 1000);
 })();
 </script>
+
 <!-- ===== МОДУЛЬ: ПРОСМОТР И УДАЛЕНИЕ ВСЕХ ПРОМОКОДОВ И ТИТУЛОВ ===== -->
 <script>
 (function(){
@@ -25478,6 +25519,7 @@ setInterval(() => {
   }, 650);
 })();
 </script>
+
 <!-- === ФИКС АДМИНКИ (ЧАСТЬ 3/3): ВЫДАЧА ТИТУЛОВ ПО НИКУ === -->
 <script>
 (function() {
@@ -25498,17 +25540,6 @@ setInterval(() => {
     let custom = [];
     try { custom = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || '[]'); } catch (e) {}
     return [...custom, ...BASE_TITLES];
-  }
-
-  // Подтягиваем кастомный титул из сейва игрока, если админ выдал его через облако
-  if (typeof save === 'object' && save && save.grantedCustomTitle && save.grantedCustomTitle.id) {
-    try {
-      const ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || '[]');
-      if (!ct.some(x => x.id === save.grantedCustomTitle.id)) {
-        ct.push(save.grantedCustomTitle);
-        localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct));
-      }
-    } catch (e) {}
   }
 
   setInterval(() => {
@@ -25537,7 +25568,11 @@ setInterval(() => {
           if (!Array.isArray(s.unlockedTitles)) s.unlockedTitles = [];
           if (!s.unlockedTitles.includes(tId)) s.unlockedTitles.push(tId);
           s.titleId = tId;
-          if (tObj && tId.startsWith('custom_')) s.grantedCustomTitle = tObj;
+          if (tObj && (tId.startsWith('custom_') || tId.startsWith('np_'))) {
+            if (!Array.isArray(s.grantedCustomTitles)) s.grantedCustomTitles = [];
+            if (!s.grantedCustomTitles.some(x => x.id === tId)) s.grantedCustomTitles.push(tObj);
+            s.grantedCustomTitle = tObj;
+          }
           return '🏷 Выдан титул «' + (tObj ? tObj.name : tId) + '»';
         }, '');
       };
@@ -25547,6 +25582,7 @@ setInterval(() => {
         const tId = sel ? sel.value : '';
         window.updatePlayerData(getNick(), s => {
           if (Array.isArray(s.unlockedTitles)) s.unlockedTitles = s.unlockedTitles.filter(x => x !== tId);
+          if (Array.isArray(s.grantedCustomTitles)) s.grantedCustomTitles = s.grantedCustomTitles.filter(x => x.id !== tId);
           if (s.titleId === tId) s.titleId = 'rookie';
           if (s.grantedCustomTitle && s.grantedCustomTitle.id === tId) delete s.grantedCustomTitle;
           return '🗑 Титул снят с игрока';
@@ -25557,15 +25593,19 @@ setInterval(() => {
     const qSel = document.getElementById('admQuickTitleSel');
     if (qSel) {
       const allT = getAllTitles();
-      if (qSel.options.length !== allT.length) {
-        const cur = qSel.value;
-        qSel.innerHTML = allT.map(t => '<option value="' + t.id + '">' + t.name + '</option>').join('');
-        if (cur) qSel.value = cur;
-      }
+      allT.forEach(t => {
+        if (!qSel.querySelector(`option[value="${t.id}"]`)) {
+          const opt = document.createElement('option');
+          opt.value = t.id;
+          opt.textContent = t.name;
+          qSel.appendChild(opt);
+        }
+      });
     }
-  }, 650);
+  }, 1000);
 })();
 </script>
+
 <!-- === СТРАХОВКА ОТ БЕСКОНЕЧНОЙ ЗАГРУЗКИ === -->
 <script>
 (function() {
@@ -28573,6 +28613,7 @@ html, body {
   }, 600);
 })();
 </script>
+
 <!-- === ⭐ ЕДИНЫЙ СТАБИЛЬНЫЙ ФИКС (БЕЗ МИГАНИЯ) === -->
 <script>
 (function() {
@@ -28590,7 +28631,6 @@ html, body {
     return s.includes(' ') ? s.split(/\s+/)[0].trim() : s;
   }
 
-  // Загружаем роли и титулы из облака раз в 6 секунд
   async function syncCloudOnce() {
     if (typeof onlineReady !== 'function' || !onlineReady() || typeof onlineGet !== 'function') return;
     try {
@@ -28611,7 +28651,6 @@ html, body {
     } catch (e) {}
   }
 
-  // Однократное обновление ранга только при смене ника в окне поиска (без циклов и мигания)
   let lastInspectedNick = '';
   function checkInspectOnce() {
     const modal = document.getElementById('playerInspectModal');
@@ -28627,12 +28666,10 @@ html, body {
     if (!nick) return;
     const key = nick.toLowerCase();
 
-    // Если уже отрисовали для этого игрока и плашка на месте — ничего не трогаем!
     const existing = document.getElementById('ndFinalInspectRole');
     if (lastInspectedNick === key && existing) return;
     lastInspectedNick = key;
 
-    // Убираем любые старые плашки ролей внутри модалки
     modal.querySelectorAll('.nd-role-badge').forEach(el => {
       if (el.id !== 'ndFinalInspectRole') el.remove();
     });
@@ -28648,7 +28685,6 @@ html, body {
     badge.innerHTML = `<span class="nd-role-badge ${role.grad || 'nd-grad-blue'}" style="font-size:13px;padding:5px 15px;">${role.title}</span>`;
   }
 
-  // Включаем русскую клавиатуру на всех текстовых полях
   function fixRuKeyboard() {
     document.querySelectorAll('input').forEach(inp => {
       if (inp.type === 'number' || inp.type === 'password' || inp.type === 'checkbox') return;
@@ -28656,16 +28692,43 @@ html, body {
       if (inp.getAttribute('inputmode') !== 'text') inp.setAttribute('inputmode', 'text');
     });
   }
+
+  function isTitleOwnedByPlayer(id) {
+    if (typeof save !== 'object' || !save) return false;
+    if (save.titleId === id) return true;
+    if (save.customTitle && save.customTitle.id === id) return true;
+    if (save.grantedCustomTitle && save.grantedCustomTitle.id === id) return true;
+    if (Array.isArray(save.grantedCustomTitles) && save.grantedCustomTitles.some(x => x && x.id === id)) return true;
+    if (Array.isArray(save.unlockedTitles) && save.unlockedTitles.includes(id)) return true;
+    if (Array.isArray(save.titles) && save.titles.includes(id)) return true;
+    return false;
+  }
   function renderCustomTitlesOnce() {
     let custom = [];
     try { custom = JSON.parse(localStorage.getItem(TITLES_KEY) || '[]') || []; } catch (e) {}
-    if (!custom.length) return;
+
+    const map = {};
+    custom.forEach(t => { if (t && t.id) map[t.id] = t; });
+    if (typeof save === 'object' && save) {
+      if (save.customTitle && save.customTitle.id) map[save.customTitle.id] = save.customTitle;
+      if (save.grantedCustomTitle && save.grantedCustomTitle.id) map[save.grantedCustomTitle.id] = save.grantedCustomTitle;
+      if (Array.isArray(save.grantedCustomTitles)) {
+        save.grantedCustomTitles.forEach(t => { if (t && t.id) map[t.id] = t; });
+      }
+    }
+
+    const ownedCustom = Object.values(map).filter(ct => isTitleOwnedByPlayer(ct.id));
 
     const headers = Array.from(document.querySelectorAll('div, h2, h3, span'));
     const titleHeader = headers.find(el => el.children.length === 0 && (el.textContent || '').trim().includes('ВЫБОР ТИТУЛА'));
     if (!titleHeader || !titleHeader.parentElement) return;
 
     let box = document.getElementById('ndCustomTitlesBox');
+    if (!ownedCustom.length) {
+      if (box) box.remove();
+      return;
+    }
+
     if (!box) {
       box = document.createElement('div');
       box.id = 'ndCustomTitlesBox';
@@ -28673,18 +28736,19 @@ html, body {
       titleHeader.insertAdjacentElement('afterend', box);
     }
 
-    const activeId = localStorage.getItem('neonDrift_activeCustomId') || '';
-    const sig = custom.map(c => c.id + ':' + (activeId === c.id ? '1' : '0')).join('|');
+    const activeId = (typeof save === 'object' && save && save.titleId) ? save.titleId : '';
+    const nick = (typeof save === 'object' && save && save.profile && save.profile.nick) ? save.profile.nick : '';
+    const sig = nick + '|' + ownedCustom.map(c => c.id + ':' + (activeId === c.id ? '1' : '0')).join('|');
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
 
-    box.innerHTML = custom.map(ct => {
+    box.innerHTML = ownedCustom.map(ct => {
       const eq = activeId === ct.id;
       return `
         <div style="background:rgba(0,255,136,0.08);border:1.5px solid #00ff88;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <div style="text-align:left;flex:1;">
             <span class="neon-title-badge is-active" style="background:${ct.grad || 'linear-gradient(90deg,#ff0044,#ffd700,#00f0ff)'};display:inline-block;margin-bottom:4px;">${ct.name}</span>
-            <div style="font-size:11.5px;color:#ffd166;">📌 ${ct.desc || 'Эксклюзивный титул'}</div>
+            <div style="font-size:11.5px;color:#ffd166;">📌 ${ct.desc || ct.hint || 'Эксклюзивный титул'}</div>
             <div style="font-size:11.5px;color:#00ff88;font-weight:bold;">✅ Открыто</div>
           </div>
           <button data-nd-equip="${ct.id}" ${eq ? 'disabled' : ''} style="background:${eq ? '#37474f' : '#00e676'};color:${eq ? '#b0bec5' : '#04120a'};border:none;border-radius:8px;padding:8px 14px;font-weight:900;font-size:12px;cursor:${eq ? 'default' : 'pointer'};">
@@ -28697,12 +28761,14 @@ html, body {
     box.querySelectorAll('[data-nd-equip]').forEach(btn => {
       btn.onclick = () => {
         const id = btn.getAttribute('data-nd-equip');
-        const chosen = custom.find(c => c.id === id);
+        const chosen = ownedCustom.find(c => c.id === id);
         if (!chosen) return;
-        localStorage.setItem('neonDrift_activeCustomId', chosen.id);
         if (typeof save === 'object' && save) {
           save.titleId = chosen.id;
           save.customTitle = chosen;
+          if (!Array.isArray(save.unlockedTitles)) save.unlockedTitles = [];
+          if (!save.unlockedTitles.includes(chosen.id)) save.unlockedTitles.push(chosen.id);
+          if (typeof persist === 'function') persist();
           if (typeof saveGame === 'function') saveGame();
         }
         box.dataset.sig = '';
@@ -28775,6 +28841,7 @@ html, body {
   }, 500);
 })();
 </script>
+
 <!-- === 👑 БЛОК: МГНОВЕННАЯ ПОДМЕНА ТИТУЛА БЕЗ МИГАНИЯ + ВЫБОР СТАНДАРТНЫХ === -->
 <script>
 (function() {
