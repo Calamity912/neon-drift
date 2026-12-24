@@ -4647,6 +4647,1413 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
   };
 })();
 </script>
+
+<!-- === УНИКАЛЬНОЕ ЗВАНИЕ «ХРАНИТЕЛЬ ГОРИЗОНТА» (ВСЕ ЭКРАНЫ + МГНОВЕННО) === -->
+<style>
+  @keyframes ndHorizonShift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  .nd-horizon-rank-text {
+    background: linear-gradient(90deg, #b829ff, #00f0ff, #ff2a85, #7b2cbf, #00f0ff);
+    background-size: 300% 300%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    filter: drop-shadow(0 0 8px rgba(184, 41, 255, 0.75));
+    animation: ndHorizonShift 9s ease-in-out infinite;
+    display: inline-block;
+  }
+  .nd-unique-tag {
+    display: inline-block;
+    margin-top: 2px;
+    padding: 1px 7px;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 0.8px;
+    color: #f3d9ff;
+    background: linear-gradient(90deg, rgba(184, 41, 255, 0.35), rgba(0, 240, 255, 0.25));
+    border: 1px solid rgba(213, 128, 255, 0.75);
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(184, 41, 255, 0.45);
+  }
+</style>
+
+<script>
+(function() {
+  const TARGET_XP = 100000;
+  let busy = false;
+
+  function upgradeLegendInDom() {
+    if (busy) return;
+    busy = true;
+    try {
+      const myXp = (typeof save !== 'undefined' && save) ? Number(save.xp || 0) : 0;
+
+      // 1. Главное меню (#rankLine)
+      const rl = document.getElementById('rankLine');
+      if (rl && myXp >= TARGET_XP && !rl.querySelector('.nd-horizon-rank-text')) {
+        const p = Number(save.prestige || 0);
+        const prefix = p > 0 ? `✨ П-${p} | ` : '';
+        rl.innerHTML = `${prefix}<span class="nd-horizon-rank-text">🔮 ХРАНИТЕЛЬ ГОРИЗОНТА</span> <span style="color:#9be7ff;font-size:11px;">(${myXp.toLocaleString()} XP)</span><br><span class="nd-unique-tag">✦ УНИКАЛЬНОЕ ЗВАНИЕ ✦</span>`;
+      }
+
+      // 2. Универсальный поиск по всем открытым окнам (Профиль игрока и Админ-панель)
+      const candidates = document.querySelectorAll('.rank-card, .profile-card, .card, div, span, b');
+      for (let i = 0; i < candidates.length; i++) {
+        const el = candidates[i];
+        // Пропускаем крупные контейнеры с формами/кнопками, берём только карточки с текстом ранга
+        if (el.querySelector('input, button, select') || el.querySelector('.nd-horizon-rank-text')) continue;
+        const txt = el.textContent || '';
+        if (!txt.includes('Абсолютная Легенда') || !txt.includes('XP')) continue;
+
+        const xpMatch = txt.match(/(\d[\d\s]*)\s*XP/i);
+        const cardXp = xpMatch ? Number(xpMatch[1].replace(/\s+/g, '')) : myXp;
+        if (cardXp >= TARGET_XP) {
+          // Убираем старую картинку короны (если она есть перед текстом) и заменяем текст ранга
+          el.innerHTML = el.innerHTML.replace(
+            /(?:<img[^>]*>\s*|👑\s*)?Абсолютная\s+Легенда/gi,
+            '<span class="nd-horizon-rank-text">🔮 ХРАНИТЕЛЬ ГОРИЗОНТА</span> <span class="nd-unique-tag">✦ УНИКАЛЬНОЕ ✦</span>'
+          );
+        }
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  // Мгновенный запуск при каждом изменении DOM (0 мс)
+  upgradeLegendInDom();
+  const obs = new MutationObserver(upgradeLegendInDom);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  } else {
+    document.addEventListener('DOMContentLoaded', () => {
+      upgradeLegendInDom();
+      obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+  }
+
+  if (typeof updateMenuUI === 'function') {
+    const _origUI = updateMenuUI;
+    updateMenuUI = function() {
+      _origUI.apply(this, arguments);
+      upgradeLegendInDom();
+    };
+  }
+
+  // Кнопки теста в Админ-панели
+  setInterval(() => {
+    if (document.getElementById('admHorizonXpBox')) return;
+    const fullResetBtn = document.getElementById('admResetAllBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('ПОЛНЫЙ СБРОС'));
+    if (!fullResetBtn || !fullResetBtn.parentNode) return;
+
+    const box = document.createElement('div');
+    box.id = 'admHorizonXpBox';
+    box.style.cssText = 'border:1px solid rgba(184,41,255,0.55);background:rgba(24,10,48,0.78);border-radius:12px;padding:10px;margin:8px 0;text-align:center;';
+    box.innerHTML = `
+      <div style="font-size:12px;color:#e0aaff;font-weight:bold;margin-bottom:6px;">🔮 ТЕСТ УНИКАЛЬНОГО ЗВАНИЯ (100K XP)</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-gold" id="admGive100kXpBtn" style="flex:1;font-size:11.5px;padding:7px;">🔮 +100 000 XP</button>
+        <button class="btn btn-dark" id="admResetXpZeroBtn" style="flex:1;font-size:11.5px;padding:7px;">🔄 СБРОСИТЬ XP</button>
+      </div>
+    `;
+    fullResetBtn.parentNode.insertBefore(box, fullResetBtn);
+
+    document.getElementById('admGive100kXpBtn').onclick = () => {
+      if (typeof save === 'undefined' || !save) return;
+      save.xp = (Number(save.xp) || 0) + 100000;
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      upgradeLegendInDom();
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof launchFireworks === 'function') launchFireworks(5);
+      if (typeof showToast === 'function') showToast('🔮 Получено уникальное звание: ХРАНИТЕЛЬ ГОРИЗОНТА!');
+    };
+
+    document.getElementById('admResetXpZeroBtn').onclick = () => {
+      if (typeof save === 'undefined' || !save) return;
+      save.xp = 0;
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      if (typeof showToast === 'function') showToast('🔄 Опыт (XP) сброшен в 0!');
+    };
+  }, 500);
+})();
+</script>
+<!-- === БИТВА ЗА РАЙОНЫ НЕОН-СИТИ (КАРТА ТЕРРИТОРИЙ + ЛИМИТЫ СЕЙФОВ) === -->
+<style>
+  #ndDistrictsModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    z-index: 2147483635;
+    background: rgba(4, 7, 18, 0.96);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 14px;
+    overflow-y: auto;
+    box-sizing: border-box;
+    color: #fff;
+  }
+  .nd-dist-header {
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+  .nd-dist-stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    max-width: 380px;
+    background: rgba(12, 24, 52, 0.9);
+    border: 1px solid rgba(0, 240, 255, 0.4);
+    border-radius: 12px;
+    padding: 9px 12px;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    box-sizing: border-box;
+  }
+  .nd-sector-card {
+    width: 100%;
+    max-width: 380px;
+    background: linear-gradient(145deg, rgba(16, 26, 56, 0.94), rgba(7, 12, 28, 0.96));
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 9px;
+    text-align: left;
+    box-sizing: border-box;
+  }
+  .nd-sector-card.mine {
+    border-color: #00ff88;
+    box-shadow: 0 0 16px rgba(0, 255, 136, 0.22);
+  }
+  .nd-sector-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+  }
+</style>
+
+<div id="ndDistrictsModal">
+  <div class="nd-dist-header">
+    <div style="font-size:11.5px;color:#00f0ff;letter-spacing:1px;font-weight:bold;">🌐 ГЛОБАЛЬНАЯ КАРТА ТЕРРИТОРИЙ</div>
+    <h2 style="margin:3px 0 4px;font-size:20px;color:#fff;">🗺️ РАЙОНЫ НЕОН-СИТИ</h2>
+    <div style="font-size:12px;color:#b8c7e8;">Захватывай сектора и собирай прибыль до заполнения сейфа!</div>
+  </div>
+
+  <div class="nd-dist-stats">
+    <div>⚡ Влияние: <b id="ndMyInfVal" style="color:#00f0ff;">0</b></div>
+    <div>💰 В сейфах: <b id="ndVaultIncomeVal" style="color:#ffd166;">0 🪙</b></div>
+  </div>
+
+  <button class="btn btn-gold" id="ndClaimDistrictIncomeBtn" style="width:100%;max-width:380px;margin-bottom:10px;padding:9px;font-size:13px;">
+    💰 ЗАБРАТЬ ИЗ ВСЕХ СЕЙФОВ
+  </button>
+
+  <div id="ndSectorsList" style="width:100%;max-width:380px;"></div>
+
+  <button class="btn btn-dark" id="ndCloseDistrictsBtn" style="width:100%;max-width:380px;margin-top:6px;">
+    ◀ В ГЛАВНОЕ МЕНЮ
+  </button>
+</div>
+
+<script>
+(function() {
+  const DIST_LOCAL_KEY = 'nd_city_districts_v2';
+  const DIST_INF_KEY = 'nd_player_influence_v2';
+
+  const SECTORS = [
+    { id: 'center', name: '🏙️ Неоновый Центр', coinRate: 500, rubyRate: 0, maxCoins: 15000, maxRubies: 0, basePower: 300 },
+    { id: 'port', name: '⚓ Кибер-Порт', coinRate: 800, rubyRate: 0, maxCoins: 25000, maxRubies: 0, basePower: 700 },
+    { id: 'factory', name: '🏭 Промзона Титан', coinRate: 1200, rubyRate: 1, maxCoins: 40000, maxRubies: 35, basePower: 1400 },
+    { id: 'towers', name: '🏢 Башни Синдиката', coinRate: 1800, rubyRate: 2, maxCoins: 65000, maxRubies: 60, basePower: 2500 },
+    { id: 'horizon', name: '🛣️ Кольцо Горизонта', coinRate: 2500, rubyRate: 3, maxCoins: 100000, maxRubies: 100, basePower: 4500 }
+  ];
+
+  function getMyNick() {
+    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick();
+    if (typeof save !== 'undefined' && save && save.profile && save.profile.nick) return save.profile.nick;
+    return 'Игрок';
+  }
+
+  function getInfluence() {
+    return Number(localStorage.getItem(DIST_INF_KEY) || 0);
+  }
+  function setInfluence(val) {
+    localStorage.setItem(DIST_INF_KEY, String(Math.max(0, Math.floor(val))));
+  }
+
+  function loadDistricts() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(DIST_LOCAL_KEY) || 'null');
+      if (raw && typeof raw === 'object') return raw;
+    } catch (e) {}
+    const init = {};
+    SECTORS.forEach(s => {
+      init[s.id] = { owner: 'Свободен', power: s.basePower, lastCollect: Date.now() };
+    });
+    localStorage.setItem(DIST_LOCAL_KEY, JSON.stringify(init));
+    return init;
+  }
+
+  async function saveDistricts(data) {
+    localStorage.setItem(DIST_LOCAL_KEY, JSON.stringify(data));
+    try {
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+        await onlinePut('/cityDistrictsV2', data);
+      }
+    } catch (e) {}
+  }
+
+  async function syncDistrictsFromServer() {
+    try {
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+        const srv = await onlineGet('/cityDistrictsV2');
+        if (srv && typeof srv === 'object') {
+          const local = loadDistricts();
+          SECTORS.forEach(s => {
+            if (srv[s.id]) {
+              const keepCollect = (local[s.id] && local[s.id].owner === srv[s.id].owner)
+                ? local[s.id].lastCollect
+                : (srv[s.id].lastCollect || Date.now());
+              local[s.id] = { ...srv[s.id], lastCollect: keepCollect };
+            }
+          });
+          localStorage.setItem(DIST_LOCAL_KEY, JSON.stringify(local));
+        }
+      }
+    } catch (e) {}
+  }
+  setInterval(syncDistrictsFromServer, 6000);
+  setTimeout(syncDistrictsFromServer, 1000);
+
+  function calcSectorBank(sec, stateObj) {
+    const me = getMyNick();
+    if (!stateObj || stateObj.owner !== me) return { coins: 0, rubies: 0, isFull: false };
+    const mins = Math.max(0, (Date.now() - Number(stateObj.lastCollect || Date.now())) / 60000);
+    const coins = Math.min(sec.maxCoins, Math.floor(mins * sec.coinRate));
+    const rubies = sec.maxRubies > 0 ? Math.min(sec.maxRubies, Math.floor(mins * sec.rubyRate)) : 0;
+    const isFull = coins >= sec.maxCoins && (sec.maxRubies === 0 || rubies >= sec.maxRubies);
+    return { coins, rubies, isFull };
+  }
+
+  function giveBankToPlayer(coins, rubies) {
+    if (typeof save !== 'undefined' && save) {
+      save.coins = (Number(save.coins) || 0) + coins;
+      save.rubies = (Number(save.rubies) || 0) + rubies;
+      if (save.stats && rubies) save.stats.rubiesEarned = (Number(save.stats.rubiesEarned) || 0) + rubies;
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+    }
+  }
+  function renderDistrictsUI() {
+    const listEl = document.getElementById('ndSectorsList');
+    if (!listEl) return;
+    const data = loadDistricts();
+    const me = getMyNick();
+    const myInf = getInfluence();
+
+    const infSpan = document.getElementById('ndMyInfVal');
+    if (infSpan) infSpan.textContent = myInf.toLocaleString();
+
+    let totalCoins = 0;
+    let totalRubies = 0;
+    let html = '';
+
+    SECTORS.forEach(sec => {
+      const st = data[sec.id] || { owner: 'Свободен', power: sec.basePower, lastCollect: Date.now() };
+      const isMine = st.owner === me;
+      const bank = calcSectorBank(sec, st);
+      totalCoins += bank.coins;
+      totalRubies += bank.rubies;
+
+      const rateText = '+' + sec.coinRate.toLocaleString() + ' 🪙/мин' + (sec.rubyRate > 0 ? ' + ' + sec.rubyRate + ' 💎/мин' : '');
+      const capText = 'Лимит сейфа: ' + sec.maxCoins.toLocaleString() + ' 🪙' + (sec.maxRubies > 0 ? ' / ' + sec.maxRubies + ' 💎' : '');
+      const needPower = Number(st.power || sec.basePower) + 100;
+
+      let actionHtml = '';
+      if (isMine) {
+        const pct = Math.min(100, Math.floor((bank.coins / sec.maxCoins) * 100));
+        const bankLabel = bank.coins.toLocaleString() + ' / ' + sec.maxCoins.toLocaleString() + ' 🪙' + (sec.maxRubies > 0 ? ' • ' + bank.rubies + '/' + sec.maxRubies + ' 💎' : '');
+        const disAttr = (bank.coins === 0 && bank.rubies === 0) ? 'disabled' : '';
+        actionHtml =
+          '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(0,255,136,0.35);">' +
+            '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:' + (bank.isFull ? '#ff4d6d' : '#7dffb0') + ';margin-bottom:4px;">' +
+              '<span>' + (bank.isFull ? '🔴 СЕЙФ ЗАПОЛНЕН (МАКС!)' : '🟢 Сейф района:') + '</span>' +
+              '<b>' + bankLabel + '</b>' +
+            '</div>' +
+            '<div style="width:100%;height:6px;background:rgba(255,255,255,0.1);border-radius:5px;overflow:hidden;margin-bottom:7px;">' +
+              '<div style="width:' + pct + '%;height:100%;background:' + (bank.isFull ? '#ff4d6d' : '#00ff88') + ';"></div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;">' +
+              '<button class="btn btn-gold" data-collect-sec="' + sec.id + '" style="flex:1;padding:7px;font-size:12px;" ' + disAttr + '>💰 ЗАБРАТЬ СЕЙФ</button>' +
+              '<button class="btn btn-dark" data-fortify-sec="' + sec.id + '" style="flex:1;padding:7px;font-size:11.5px;">🛡️ УКРЕПИТЬ (+200 ⚡)</button>' +
+            '</div>' +
+          '</div>';
+      } else {
+        actionHtml =
+          '<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+            '<div style="font-size:11.5px;color:#ffd166;">Нужно влияния: <b>' + needPower.toLocaleString() + ' ⚡</b></div>' +
+            '<button class="btn btn-gold" data-capture-sec="' + sec.id + '" style="width:auto;padding:7px 12px;font-size:12px;">⚔️ ЗАХВАТИТЬ</button>' +
+          '</div>';
+      }
+
+      html +=
+        '<div class="nd-sector-card ' + (isMine ? 'mine' : '') + '">' +
+          '<div class="nd-sector-top">' +
+            '<b style="font-size:14.5px;color:#fff;">' + sec.name + '</b>' +
+            '<span style="font-size:11px;padding:2px 7px;border-radius:8px;background:' + (isMine ? 'rgba(0,255,136,0.2)' : 'rgba(0,240,255,0.15)') + ';color:' + (isMine ? '#7dffb0' : '#9be7ff') + ';">' +
+              (isMine ? '👑 ТВОЙ РАЙОН' : '🚩 ' + st.owner) +
+            '</span>' +
+          '</div>' +
+          '<div style="font-size:12px;color:#00f0ff;">Доход: <b>' + rateText + '</b></div>' +
+          '<div style="font-size:11.5px;color:#b8c7e8;">' + capText + ' • Защита: <b>' + Number(st.power || sec.basePower).toLocaleString() + ' ⚡</b></div>' +
+          actionHtml +
+        '</div>';
+    });
+
+    listEl.innerHTML = html;
+
+    const totalSpan = document.getElementById('ndVaultIncomeVal');
+    if (totalSpan) {
+      totalSpan.textContent = totalCoins.toLocaleString() + ' 🪙' + (totalRubies > 0 ? ' + ' + totalRubies + ' 💎' : '');
+    }
+
+    listEl.querySelectorAll('[data-collect-sec]').forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.getAttribute('data-collect-sec');
+        const sec = SECTORS.find(x => x.id === id);
+        const d = loadDistricts();
+        if (!sec || !d[id] || d[id].owner !== getMyNick()) return;
+        const bank = calcSectorBank(sec, d[id]);
+        if (bank.coins <= 0 && bank.rubies <= 0) return;
+
+        d[id].lastCollect = Date.now();
+        await saveDistricts(d);
+        giveBankToPlayer(bank.coins, bank.rubies);
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof showToast === 'function') showToast('💰 Собрано из «' + sec.name + '»: +' + bank.coins.toLocaleString() + ' 🪙' + (bank.rubies ? ' +' + bank.rubies + ' 💎' : ''));
+        renderDistrictsUI();
+      };
+    });
+
+    listEl.querySelectorAll('[data-fortify-sec]').forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.getAttribute('data-fortify-sec');
+        const inf = getInfluence();
+        if (inf < 200) {
+          if (typeof sfxCrash === 'function') sfxCrash();
+          if (typeof showToast === 'function') showToast('❌ Нужно 200 ⚡ очков влияния для укрепления!');
+          return;
+        }
+        const d = loadDistricts();
+        if (!d[id] || d[id].owner !== getMyNick()) return;
+        setInfluence(inf - 200);
+        d[id].power = Number(d[id].power || 0) + 200;
+        await saveDistricts(d);
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof showToast === 'function') showToast('🛡️ Защита района усилена на +200 ⚡!');
+        renderDistrictsUI();
+      };
+    });
+
+    listEl.querySelectorAll('[data-capture-sec]').forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.getAttribute('data-capture-sec');
+        const sec = SECTORS.find(x => x.id === id);
+        const d = loadDistricts();
+        if (!sec || !d[id]) return;
+        const need = Number(d[id].power || sec.basePower) + 100;
+        const inf = getInfluence();
+        if (inf < need) {
+          if (typeof sfxCrash === 'function') sfxCrash();
+          if (typeof showToast === 'function') showToast('❌ Не хватает влияния! Нужно ' + need.toLocaleString() + ' ⚡ (играй в заезды!)');
+          return;
+        }
+        setInfluence(inf - need);
+        d[id] = { owner: getMyNick(), power: need, lastCollect: Date.now() };
+        await saveDistricts(d);
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof launchFireworks === 'function') launchFireworks(5);
+        if (typeof showToast === 'function') showToast('🚩 Район «' + sec.name + '» захвачен!');
+        renderDistrictsUI();
+      };
+    });
+  }
+  document.getElementById('ndClaimDistrictIncomeBtn').onclick = async () => {
+    const d = loadDistricts();
+    const me = getMyNick();
+    let sumC = 0;
+    let sumR = 0;
+    SECTORS.forEach(sec => {
+      if (d[sec.id] && d[sec.id].owner === me) {
+        const b = calcSectorBank(sec, d[sec.id]);
+        if (b.coins > 0 || b.rubies > 0) {
+          sumC += b.coins;
+          sumR += b.rubies;
+          d[sec.id].lastCollect = Date.now();
+        }
+      }
+    });
+    if (sumC <= 0 && sumR <= 0) {
+      if (typeof showToast === 'function') showToast('⏳ В сейфах районов пока пусто — подожди немного!');
+      return;
+    }
+    await saveDistricts(d);
+    giveBankToPlayer(sumC, sumR);
+    if (typeof sfxFinish === 'function') sfxFinish();
+    if (typeof showToast === 'function') showToast('💰 Собрано со всех районов: +' + sumC.toLocaleString() + ' 🪙' + (sumR ? ' +' + sumR + ' 💎' : ''));
+    renderDistrictsUI();
+  };
+
+  document.getElementById('ndCloseDistrictsBtn').onclick = () => {
+    document.getElementById('ndDistrictsModal').style.display = 'none';
+  };
+
+  setInterval(() => {
+    if (typeof gameState !== 'undefined' && gameState === 'playing') {
+      setInfluence(getInfluence() + 5);
+    }
+    const modal = document.getElementById('ndDistrictsModal');
+    if (modal && modal.style.display === 'flex') renderDistrictsUI();
+  }, 1500);
+
+  setInterval(() => {
+    if (document.getElementById('ndOpenDistrictsBtn')) return;
+    const mainMenu = document.getElementById('mainMenu');
+    if (!mainMenu) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'ndOpenDistrictsBtn';
+    btn.className = 'btn btn-dark';
+    btn.style.cssText = 'border-color:#00f0ff;color:#9be7ff;margin:4px 0;';
+    btn.innerHTML = '🗺️ РАЙОНЫ НЕОН-СИТИ';
+    btn.onclick = () => {
+      syncDistrictsFromServer();
+      renderDistrictsUI();
+      document.getElementById('ndDistrictsModal').style.display = 'flex';
+    };
+
+    const settingsBtn = document.getElementById('settingsBtn');
+    if (settingsBtn && settingsBtn.parentNode === mainMenu) {
+      mainMenu.insertBefore(btn, settingsBtn);
+    } else {
+      mainMenu.appendChild(btn);
+    }
+  }, 500);
+
+  setInterval(() => {
+    if (document.getElementById('admDistrictsTestBox')) return;
+    const fullResetBtn = document.getElementById('admResetAllBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('ПОЛНЫЙ СБРОС'));
+    if (!fullResetBtn || !fullResetBtn.parentNode) return;
+
+    const box = document.createElement('div');
+    box.id = 'admDistrictsTestBox';
+    box.style.cssText = 'border:1px solid rgba(0,255,136,0.45);background:rgba(10,28,26,0.78);border-radius:12px;padding:10px;margin:8px 0;text-align:center;';
+
+    const title = document.createElement('div');
+    title.style.cssText = 'font-size:12px;color:#7dffb0;font-weight:bold;margin-bottom:6px;';
+    title.textContent = '🗺️ ТЕСТ РАЙОНОВ НЕОН-СИТИ';
+    box.appendChild(title);
+
+    const row1 = document.createElement('div');
+    row1.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;';
+
+    const bCap = document.createElement('button');
+    bCap.className = 'btn btn-gold';
+    bCap.style.cssText = 'flex:1;font-size:11px;padding:7px;';
+    bCap.textContent = '👑 ЗАХВАТИТЬ ВСЕ';
+    bCap.onclick = async () => {
+      const me = getMyNick();
+      const d = {};
+      SECTORS.forEach(s => { d[s.id] = { owner: me, power: s.basePower + 500, lastCollect: Date.now() }; });
+      await saveDistricts(d);
+      renderDistrictsUI();
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof showToast === 'function') showToast('👑 Все 5 районов Неон-Сити захвачены тобой!');
+    };
+
+    const bFill = document.createElement('button');
+    bFill.className = 'btn btn-gold';
+    bFill.style.cssText = 'flex:1;font-size:11px;padding:7px;';
+    bFill.textContent = '💰 ЗАПОЛНИТЬ СЕЙФЫ';
+    bFill.onclick = async () => {
+      const d = loadDistricts();
+      Object.keys(d).forEach(k => { d[k].lastCollect = Date.now() - 7200000; });
+      await saveDistricts(d);
+      renderDistrictsUI();
+      if (typeof showToast === 'function') showToast('💰 Все твои сейфы районов заполнены до лимита (МАКС)!');
+    };
+
+    row1.appendChild(bCap);
+    row1.appendChild(bFill);
+    box.appendChild(row1);
+
+    const row2 = document.createElement('div');
+    row2.style.cssText = 'display:flex;gap:6px;';
+
+    const bInf = document.createElement('button');
+    bInf.className = 'btn btn-dark';
+    bInf.style.cssText = 'flex:1;font-size:11px;padding:7px;';
+    bInf.textContent = '⚡ +5000 ВЛИЯНИЯ';
+    bInf.onclick = () => {
+      setInfluence(getInfluence() + 5000);
+      renderDistrictsUI();
+      if (typeof showToast === 'function') showToast('⚡ Начислено +5 000 очков влияния!');
+    };
+
+    const bRes = document.createElement('button');
+    bRes.className = 'btn btn-dark';
+    bRes.style.cssText = 'flex:1;font-size:11px;padding:7px;';
+    bRes.textContent = '🔄 СБРОСИТЬ КАРТУ';
+    bRes.onclick = async () => {
+      const init = {};
+      SECTORS.forEach(s => { init[s.id] = { owner: 'Свободен', power: s.basePower, lastCollect: Date.now() }; });
+      await saveDistricts(init);
+      renderDistrictsUI();
+      if (typeof showToast === 'function') showToast('🔄 Карта районов полностью сброшена!');
+    };
+
+    row2.appendChild(bInf);
+    row2.appendChild(bRes);
+    box.appendChild(row2);
+
+    fullResetBtn.parentNode.insertBefore(box, fullResetBtn);
+  }, 500);
+})();
+</script>
+<!-- === ОБМЕН 50К МОНЕТ НА +250 ВЛИЯНИЯ, БОНУС ЗА ПОБЕДУ И ПОДСКАЗКА === -->
+<script>
+(function() {
+  const DIST_INF_KEY = 'nd_player_influence_v2';
+
+  function getInf() {
+    return Number(localStorage.getItem(DIST_INF_KEY) || 0);
+  }
+  function addInf(amount) {
+    localStorage.setItem(DIST_INF_KEY, String(getInf() + amount));
+    const infSpan = document.getElementById('ndMyInfVal');
+    if (infSpan) infSpan.textContent = getInf().toLocaleString();
+  }
+
+  // 1. Встраиваем подсказку и кнопку обмена «50 000 🪙 -> +250 ⚡» в окно Районов
+  setInterval(() => {
+    const claimAllBtn = document.getElementById('ndClaimDistrictIncomeBtn');
+    if (!claimAllBtn || document.getElementById('ndInfExchangeBox')) return;
+
+    const box = document.createElement('div');
+    box.id = 'ndInfExchangeBox';
+    box.style.cssText = 'width:100%;max-width:380px;background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.35);border-radius:12px;padding:9px 11px;margin-bottom:10px;text-align:center;box-sizing:border-box;';
+
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:11.5px;color:#bfefff;line-height:1.35;margin-bottom:7px;';
+    hint.innerHTML = '💡 <b>Где брать влияние ⚡:</b> катайся в заездах, побеждай в гонках (<b>+150 ⚡</b>) или обменивай монеты ниже:';
+
+    const exchBtn = document.createElement('button');
+    exchBtn.className = 'btn btn-dark';
+    exchBtn.style.cssText = 'width:100%;padding:7px;font-size:12px;border-color:#00f0ff;color:#00f0ff;';
+    exchBtn.textContent = '⚡ ОБМЕНЯТЬ 50 000 🪙 НА +250 ⚡';
+
+    exchBtn.onclick = () => {
+      const myCoins = (typeof save !== 'undefined' && save) ? Number(save.coins || 0) : 0;
+      if (myCoins < 50000) {
+        if (typeof sfxCrash === 'function') sfxCrash();
+        if (typeof showToast === 'function') showToast('❌ Нужно 50 000 монет для обмена!');
+        return;
+      }
+      save.coins -= 50000;
+      addInf(250);
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof showToast === 'function') showToast('⚡ Обмен успешен: -50 000 🪙 → +250 Очков Влияния!');
+    };
+
+    box.appendChild(hint);
+    box.appendChild(exchBtn);
+    claimAllBtn.parentNode.insertBefore(box, claimAllBtn.nextSibling);
+  }, 400);
+
+  // 2. Авто-бонус +150 ⚡ за победу в заезде
+  let winRewardGiven = false;
+  setInterval(() => {
+    const winMenu = document.getElementById('winMenu');
+    const isWinOpen = winMenu && !winMenu.classList.contains('hidden') && winMenu.offsetParent !== null;
+
+    if (isWinOpen && !winRewardGiven) {
+      winRewardGiven = true;
+      addInf(150);
+      if (typeof showToast === 'function') {
+        showToast('🏆 Победа! Получено +150 ⚡ Очков Влияния для захвата районов!');
+      }
+    } else if (!isWinOpen) {
+      winRewardGiven = false;
+    }
+  }, 500);
+})();
+</script>
+<!-- === ЖИВОЙ КИБЕР-АУКЦИОН ТИТУЛОВ В ГЛАВНОМ МЕНЮ + АДМИН-УПРАВЛЕНИЕ === -->
+<style>
+  @keyframes ndAucBorderGlow {
+    0%, 100% { border-color: rgba(255, 209, 102, 0.55); box-shadow: 0 0 14px rgba(255, 180, 0, 0.22); }
+    50% { border-color: rgba(0, 240, 255, 0.75); box-shadow: 0 0 22px rgba(0, 240, 255, 0.35); }
+  }
+  #ndMainAuctionBanner {
+    width: 100%;
+    max-width: 340px;
+    margin: 8px auto;
+    padding: 11px 13px;
+    background: linear-gradient(135deg, rgba(28, 16, 48, 0.94), rgba(8, 14, 32, 0.96));
+    border: 1.5px solid rgba(255, 209, 102, 0.65);
+    border-radius: 15px;
+    animation: ndAucBorderGlow 3.5s infinite;
+    cursor: pointer;
+    text-align: left;
+    box-sizing: border-box;
+  }
+  #ndAuctionModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    z-index: 2147483638;
+    background: rgba(4, 6, 18, 0.96);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 14px;
+    box-sizing: border-box;
+    color: #fff;
+  }
+  #ndAuctionCard {
+    width: 100%;
+    max-width: 365px;
+    background: linear-gradient(160deg, #170d2e 0%, #070d20 100%);
+    border: 1.5px solid #ffd166;
+    box-shadow: 0 0 32px rgba(255, 190, 0, 0.28);
+    border-radius: 18px;
+    padding: 18px 16px;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  .nd-auc-title-pill {
+    display: inline-block;
+    padding: 5px 14px;
+    margin: 6px 0 8px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 0 16px rgba(255, 209, 102, 0.45);
+  }
+  #ndWonAuctionTitleBadge {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 2px 9px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #fff;
+    box-shadow: 0 0 10px rgba(255, 209, 102, 0.5);
+  }
+</style>
+
+<div id="ndAuctionModal">
+  <div id="ndAuctionCard">
+    <div style="font-size:11px;color:#ffd166;letter-spacing:1px;font-weight:bold;">🔨 ЭКСКЛЮЗИВНЫЕ ТОРГИ НЕОН-СИТИ</div>
+    <h2 style="margin:3px 0 4px;font-size:19px;color:#fff;">КИБЕР-АУКЦИОН ТИТУЛОВ</h2>
+
+    <div id="ndAucModalLotBadge" class="nd-auc-title-pill" style="background:linear-gradient(90deg,#ff0055,#ffd700);">👑 КОРОЛЬ АУКЦИОНА</div>
+
+    <div style="background:rgba(0,0,0,0.45);border:1px solid rgba(0,240,255,0.3);border-radius:12px;padding:10px;margin:8px 0;font-size:13px;">
+      <div style="margin-bottom:4px;">⏳ До конца торгов: <b id="ndAucModalTimer" style="color:#00f0ff;">00:59:59</b></div>
+      <div style="margin-bottom:4px;">🏆 Лидер ставки: <b id="ndAucModalLeader" style="color:#7dffb0;">Нет ставок</b></div>
+      <div>💰 Текущая ставка: <b id="ndAucModalPrice" style="color:#ffd166;font-size:15px;">10 000 🪙</b></div>
+    </div>
+
+    <div style="font-size:11.5px;color:#b8c7e8;margin-bottom:6px;">Быстро перебить ставку:</div>
+    <div style="display:flex;gap:5px;margin-bottom:8px;">
+      <button class="btn btn-gold" id="ndBidPlus5k" style="flex:1;padding:7px 4px;font-size:11.5px;">+5 000 🪙</button>
+      <button class="btn btn-gold" id="ndBidPlus25k" style="flex:1;padding:7px 4px;font-size:11.5px;">+25 000 🪙</button>
+      <button class="btn btn-gold" id="ndBidPlus100k" style="flex:1;padding:7px 4px;font-size:11.5px;">+100 000 🪙</button>
+    </div>
+
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <input type="number" id="ndCustomBidInp" placeholder="Своя ставка (до 1М+)" style="flex:1;padding:8px;border-radius:10px;border:1px solid #ffd166;background:#080c1c;color:#ffd166;font-weight:bold;text-align:center;">
+      <button class="btn btn-gold" id="ndPlaceCustomBidBtn" style="width:auto;padding:8px 12px;font-size:12px;">🔨 СТАВКА</button>
+    </div>
+
+    <div style="font-size:11px;color:#9be7ff;margin-bottom:10px;">Если твою ставку перебьют — монеты сразу вернутся на баланс!</div>
+    <button class="btn btn-dark" id="ndCloseAuctionModalBtn" style="width:100%;">✖ ЗАКРЫТЬ ОКНО</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const AUC_LOCAL_KEY = 'nd_live_auction_state_v1';
+  const AUC_OWNED_TITLES_KEY = 'nd_auction_won_titles_v1';
+  const AUC_REFUND_KEY = 'nd_auction_refunded_ids_v1';
+
+  const AUCTION_TITLES = [
+    { id: 'auc_king', name: '👑 КОРОЛЬ АУКЦИОНА', grad: 'linear-gradient(90deg, #ff0055, #ffd700, #ff8800)' },
+    { id: 'auc_phantom', name: '👻 ФАНТОМ НЕОН-СИТИ', grad: 'linear-gradient(90deg, #00f0ff, #7b2cbf, #ff2a85)' },
+    { id: 'auc_tycoon', name: '💎 МИЛЛИОНЕР ТРАССЫ', grad: 'linear-gradient(90deg, #00ff88, #00b8ff, #ffd166)' },
+    { id: 'auc_overlord', name: '🔥 ПОВЕЛИТЕЛЬ ДРИФТА', grad: 'linear-gradient(90deg, #ff2a00, #ff9900, #ffd700)' },
+    { id: 'auc_cyberlord', name: '⚡ КИБЕР-МАГНАТ', grad: 'linear-gradient(90deg, #b829ff, #00f0ff, #00ff88)' }
+  ];
+
+  function getMyNick() {
+    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick();
+    if (typeof save !== 'undefined' && save && save.profile && save.profile.nick) return save.profile.nick;
+    return 'Игрок';
+  }
+
+  function formatTimer(ms) {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+  }
+
+  function createLot(titleObj, durationHours, startPrice) {
+    const t = titleObj || AUCTION_TITLES[Math.floor(Math.random() * AUCTION_TITLES.length)];
+    const durMs = Math.max(60000, Math.round(Number(durationHours || 1) * 3600000));
+    return {
+      lotId: 'lot_' + Date.now(),
+      titleId: t.id,
+      titleName: t.name,
+      titleGrad: t.grad,
+      startPrice: Number(startPrice) || 10000,
+      currentBid: Number(startPrice) || 10000,
+      leader: '',
+      prevLeader: '',
+      prevBid: 0,
+      prevBidId: '',
+      endTime: Date.now() + durMs,
+      finished: false
+    };
+  }
+  function loadAuction() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(AUC_LOCAL_KEY) || 'null');
+      if (raw && raw.lotId) return raw;
+    } catch (e) {}
+    const fresh = createLot(AUCTION_TITLES[0], 1, 10000);
+    localStorage.setItem(AUC_LOCAL_KEY, JSON.stringify(fresh));
+    return fresh;
+  }
+
+  async function saveAuction(lot) {
+    localStorage.setItem(AUC_LOCAL_KEY, JSON.stringify(lot));
+    try {
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+        await onlinePut('/liveTitleAuctionV1', lot);
+      }
+    } catch (e) {}
+  }
+
+  function handleRefundAndPrize(lot) {
+    if (!lot) return;
+    const me = getMyNick();
+
+    // 1. Авто-возврат монет, если нашу ставку перебили
+    if (lot.prevLeader === me && lot.prevBid > 0 && lot.prevBidId) {
+      let refunded = [];
+      try { refunded = JSON.parse(localStorage.getItem(AUC_REFUND_KEY) || '[]'); } catch (e) {}
+      if (!refunded.includes(lot.prevBidId)) {
+        refunded.push(lot.prevBidId);
+        localStorage.setItem(AUC_REFUND_KEY, JSON.stringify(refunded.slice(-30)));
+        if (typeof save !== 'undefined' && save) {
+          save.coins = (Number(save.coins) || 0) + Number(lot.prevBid);
+          if (typeof persist === 'function') persist();
+          if (typeof updateMenuUI === 'function') updateMenuUI();
+        }
+        if (typeof showToast === 'function') {
+          showToast('↩️ Твою ставку перебили! Возвращено +' + Number(lot.prevBid).toLocaleString() + ' 🪙');
+        }
+      }
+    }
+
+    // 2. Выдача титула победителю после окончания таймера
+    if (Date.now() >= Number(lot.endTime || 0) && lot.leader === me) {
+      let won = [];
+      try { won = JSON.parse(localStorage.getItem(AUC_OWNED_TITLES_KEY) || '[]'); } catch (e) {}
+      if (!won.some(x => x.lotId === lot.lotId)) {
+        won.push({ lotId: lot.lotId, id: lot.titleId, name: lot.titleName, grad: lot.titleGrad });
+        localStorage.setItem(AUC_OWNED_TITLES_KEY, JSON.stringify(won));
+        localStorage.setItem('nd_active_auction_title', JSON.stringify({ name: lot.titleName, grad: lot.titleGrad }));
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof launchFireworks === 'function') launchFireworks(6);
+        if (typeof showToast === 'function') {
+          showToast('🏆 ТЫ ПОБЕДИЛ В АУКЦИОНЕ! Титул «' + lot.titleName + '» надет!');
+        }
+      }
+    }
+  }
+
+  async function syncAuctionFromServer() {
+    try {
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+        const srv = await onlineGet('/liveTitleAuctionV1');
+        if (srv && srv.lotId) {
+          localStorage.setItem(AUC_LOCAL_KEY, JSON.stringify(srv));
+          handleRefundAndPrize(srv);
+        }
+      }
+    } catch (e) {}
+  }
+  setInterval(syncAuctionFromServer, 4000);
+  setTimeout(syncAuctionFromServer, 800);
+
+  async function placeBid(targetAmount) {
+    await syncAuctionFromServer();
+    const lot = loadAuction();
+    const left = Number(lot.endTime || 0) - Date.now();
+    if (left <= 0 || lot.finished) {
+      if (typeof sfxCrash === 'function') sfxCrash();
+      if (typeof showToast === 'function') showToast('⏳ Торги по этому лоту уже завершены!');
+      return;
+    }
+
+    const me = getMyNick();
+    const minNext = lot.leader ? (Number(lot.currentBid) + 1000) : Number(lot.startPrice);
+    const bidVal = Math.floor(Number(targetAmount) || 0);
+
+    if (bidVal < minNext) {
+      if (typeof sfxCrash === 'function') sfxCrash();
+      if (typeof showToast === 'function') showToast('❌ Минимальная ставка сейчас: ' + minNext.toLocaleString() + ' 🪙');
+      return;
+    }
+
+    // Если мы уже лидер — доплачиваем только разницу, иначе платим всю ставку
+    const isAlreadyLeader = lot.leader === me;
+    const costToPay = isAlreadyLeader ? (bidVal - Number(lot.currentBid)) : bidVal;
+    const myCoins = (typeof save !== 'undefined' && save) ? Number(save.coins || 0) : 0;
+
+    if (myCoins < costToPay) {
+      if (typeof sfxCrash === 'function') sfxCrash();
+      if (typeof showToast === 'function') showToast('❌ Не хватает монет! Нужно ' + costToPay.toLocaleString() + ' 🪙');
+      return;
+    }
+
+    save.coins -= costToPay;
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+
+    if (!isAlreadyLeader && lot.leader) {
+      lot.prevLeader = lot.leader;
+      lot.prevBid = Number(lot.currentBid);
+      lot.prevBidId = 'bid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    }
+
+    lot.leader = me;
+    lot.currentBid = bidVal;
+
+    // Анти-снайпер: если до конца меньше 30 сек — добавляем +30 сек
+    if (left < 30000) {
+      lot.endTime = Date.now() + 30000;
+    }
+
+    await saveAuction(lot);
+    if (typeof sfxFinish === 'function') sfxFinish();
+    if (typeof showToast === 'function') showToast('🔨 Ставка принята: ' + bidVal.toLocaleString() + ' 🪙!');
+    renderAuctionUI();
+  }
+
+  function renderAuctionUI() {
+    const lot = loadAuction();
+    handleRefundAndPrize(lot);
+
+    const leftMs = Math.max(0, Number(lot.endTime || 0) - Date.now());
+    const isEnded = leftMs <= 0 || lot.finished;
+    const timerStr = isEnded ? 'ЗАВЕРШЕН' : formatTimer(leftMs);
+    const leaderStr = lot.leader ? lot.leader : 'Нет ставок';
+    const priceStr = Number(lot.currentBid || lot.startPrice).toLocaleString() + ' 🪙';
+
+    // Обновление плашки в Главном меню
+    const banner = document.getElementById('ndMainAuctionBanner');
+    if (banner) {
+      const bTitle = document.getElementById('ndAucBannerTitle');
+      const bPrice = document.getElementById('ndAucBannerPrice');
+      const bTimer = document.getElementById('ndAucBannerTimer');
+      if (bTitle) bTitle.textContent = lot.titleName;
+      if (bPrice) bPrice.textContent = priceStr + ' (' + leaderStr + ')';
+      if (bTimer) bTimer.textContent = timerStr;
+    }
+
+    // Обновление модального окна
+    const mBadge = document.getElementById('ndAucModalLotBadge');
+    if (mBadge) {
+      mBadge.textContent = lot.titleName;
+      mBadge.style.background = lot.titleGrad;
+    }
+    const mTimer = document.getElementById('ndAucModalTimer');
+    if (mTimer) mTimer.textContent = timerStr;
+    const mLeader = document.getElementById('ndAucModalLeader');
+    if (mLeader) mLeader.textContent = leaderStr;
+    const mPrice = document.getElementById('ndAucModalPrice');
+    if (mPrice) mPrice.textContent = priceStr;
+
+    // Обновление таймера внутри Админ-панели
+    const admTimer = document.getElementById('admAucLiveTimer');
+    if (admTimer) {
+      admTimer.textContent = timerStr + ' • Ставка: ' + priceStr + ' (' + leaderStr + ')';
+    }
+  }
+  // Обработчики кнопок ставок в окне аукциона
+  document.getElementById('ndBidPlus5k').onclick = () => {
+    const lot = loadAuction();
+    const base = lot.leader ? Number(lot.currentBid) : Number(lot.startPrice);
+    placeBid(base + 5000);
+  };
+  document.getElementById('ndBidPlus25k').onclick = () => {
+    const lot = loadAuction();
+    const base = lot.leader ? Number(lot.currentBid) : Number(lot.startPrice);
+    placeBid(base + 25000);
+  };
+  document.getElementById('ndBidPlus100k').onclick = () => {
+    const lot = loadAuction();
+    const base = lot.leader ? Number(lot.currentBid) : Number(lot.startPrice);
+    placeBid(base + 100000);
+  };
+  document.getElementById('ndPlaceCustomBidBtn').onclick = () => {
+    const inp = document.getElementById('ndCustomBidInp');
+    const val = Number(inp.value || 0);
+    if (val > 0) {
+      inp.value = '';
+      placeBid(val);
+    }
+  };
+  document.getElementById('ndCloseAuctionModalBtn').onclick = () => {
+    document.getElementById('ndAuctionModal').style.display = 'none';
+  };
+
+  // Встраивание компактной плашки аукциона в Главное меню
+  setInterval(() => {
+    if (document.getElementById('ndMainAuctionBanner')) return;
+    const mainMenu = document.getElementById('mainMenu');
+    if (!mainMenu) return;
+
+    const banner = document.createElement('div');
+    banner.id = 'ndMainAuctionBanner';
+
+    const topRow = document.createElement('div');
+    topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;';
+
+    const tag = document.createElement('span');
+    tag.style.cssText = 'font-size:10.5px;font-weight:bold;color:#ffd166;letter-spacing:0.6px;';
+    tag.textContent = '🔨 ЖИВОЙ АУКЦИОН ТИТУЛА';
+
+    const tmr = document.createElement('span');
+    tmr.id = 'ndAucBannerTimer';
+    tmr.style.cssText = 'font-size:11px;font-weight:bold;color:#00f0ff;background:rgba(0,240,255,0.14);padding:1px 7px;border-radius:7px;';
+    tmr.textContent = '00:59:59';
+
+    topRow.appendChild(tag);
+    topRow.appendChild(tmr);
+
+    const midTitle = document.createElement('div');
+    midTitle.id = 'ndAucBannerTitle';
+    midTitle.style.cssText = 'font-size:13.5px;font-weight:900;color:#fff;margin-bottom:2px;';
+    midTitle.textContent = '👑 КОРОЛЬ АУКЦИОНА';
+
+    const botPrice = document.createElement('div');
+    botPrice.style.cssText = 'font-size:11.5px;color:#b8c7e8;';
+    botPrice.innerHTML = 'Ставка: <b id="ndAucBannerPrice" style="color:#ffd166;">10 000 🪙</b> • <span style="color:#00ff88;">Нажми для торгов</span>';
+
+    banner.appendChild(topRow);
+    banner.appendChild(midTitle);
+    banner.appendChild(botPrice);
+
+    banner.onclick = () => {
+      syncAuctionFromServer();
+      renderAuctionUI();
+      document.getElementById('ndAuctionModal').style.display = 'flex';
+    };
+
+    const settingsBtn = document.getElementById('settingsBtn');
+    if (settingsBtn && settingsBtn.parentNode === mainMenu) {
+      mainMenu.insertBefore(banner, settingsBtn);
+    } else {
+      mainMenu.appendChild(banner);
+    }
+    renderAuctionUI();
+  }, 500);
+
+  // Отображение выигранного титула в Профиле игрока
+  setInterval(() => {
+    renderAuctionUI();
+    let activeTitle = null;
+    try { activeTitle = JSON.parse(localStorage.getItem('nd_active_auction_title') || 'null'); } catch (e) {}
+    if (!activeTitle) return;
+
+    const pNick = document.getElementById('profileNickDisplay');
+    if (pNick && !document.getElementById('ndWonAuctionTitleBadge')) {
+      const badge = document.createElement('div');
+      badge.id = 'ndWonAuctionTitleBadge';
+      badge.style.background = activeTitle.grad;
+      badge.textContent = activeTitle.name;
+      pNick.appendChild(document.createElement('br'));
+      pNick.appendChild(badge);
+    }
+  }, 1000);
+
+  // Панель управления Аукционом в Админке (таймер, смена лотов, запуск на 1ч/4ч/1м, сброс)
+  setInterval(() => {
+    if (document.getElementById('admAuctionControlBox')) return;
+    const fullResetBtn = document.getElementById('admResetAllBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('ПОЛНЫЙ СБРОС'));
+    if (!fullResetBtn || !fullResetBtn.parentNode) return;
+
+    const box = document.createElement('div');
+    box.id = 'admAuctionControlBox';
+    box.style.cssText = 'border:1px solid rgba(255,209,102,0.55);background:rgba(28,16,48,0.82);border-radius:12px;padding:10px;margin:8px 0;text-align:center;';
+
+    const head = document.createElement('div');
+    head.style.cssText = 'font-size:12px;color:#ffd166;font-weight:bold;margin-bottom:4px;';
+    head.textContent = '🔨 УПРАВЛЕНИЕ АУКЦИОНОМ ТИТУЛОВ';
+    box.appendChild(head);
+
+    const timerLine = document.createElement('div');
+    timerLine.id = 'admAucLiveTimer';
+    timerLine.style.cssText = 'font-size:11.5px;color:#00f0ff;margin-bottom:7px;font-weight:bold;';
+    timerLine.textContent = 'Загрузка таймера...';
+    box.appendChild(timerLine);
+
+    // Выбор титула и начальной ставки
+    const cfgRow = document.createElement('div');
+    cfgRow.style.cssText = 'display:flex;gap:5px;margin-bottom:6px;';
+
+    const sel = document.createElement('select');
+    sel.id = 'admAucTitleSel';
+    sel.style.cssText = 'flex:1.4;padding:6px;border-radius:8px;border:1px solid #ffd166;background:#080c1c;color:#fff;font-size:11.5px;';
+    AUCTION_TITLES.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.name;
+      sel.appendChild(opt);
+    });
+
+    const priceInp = document.createElement('input');
+    priceInp.id = 'admAucStartPriceInp';
+    priceInp.type = 'number';
+    priceInp.value = '10000';
+    priceInp.placeholder = 'Старт 🪙';
+    priceInp.style.cssText = 'flex:1;padding:6px;border-radius:8px;border:1px solid #ffd166;background:#080c1c;color:#ffd166;font-size:11.5px;text-align:center;';
+
+    cfgRow.appendChild(sel);
+    cfgRow.appendChild(priceInp);
+    box.appendChild(cfgRow);
+
+    // Кнопки запуска на 1 час, 4 часа и 1 минуту (тест)
+    const timeRow = document.createElement('div');
+    timeRow.style.cssText = 'display:flex;gap:5px;margin-bottom:6px;';
+
+    const launchWithHours = async (hrs, label) => {
+      const chosenId = document.getElementById('admAucTitleSel').value;
+      const tObj = AUCTION_TITLES.find(x => x.id === chosenId) || AUCTION_TITLES[0];
+      const stPrice = Math.max(1000, Number(document.getElementById('admAucStartPriceInp').value) || 10000);
+      const newLot = createLot(tObj, hrs, stPrice);
+      await saveAuction(newLot);
+      renderAuctionUI();
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof showToast === 'function') showToast('🔨 Запущен лот «' + tObj.name + '» (' + label + ')!');
+    };
+
+    const b1h = document.createElement('button');
+    b1h.className = 'btn btn-gold';
+    b1h.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;';
+    b1h.textContent = '▶ НА 1 ЧАС';
+    b1h.onclick = () => launchWithHours(1, '1 час');
+
+    const b4h = document.createElement('button');
+    b4h.className = 'btn btn-gold';
+    b4h.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;';
+    b4h.textContent = '▶ НА 4 ЧАСА';
+    b4h.onclick = () => launchWithHours(4, '4 часа');
+
+    const b1m = document.createElement('button');
+    b1m.className = 'btn btn-dark';
+    b1m.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;border-color:#00f0ff;color:#00f0ff;';
+    b1m.textContent = '⚡ ТЕСТ 1 МИН';
+    b1m.onclick = () => launchWithHours(1 / 60, '1 минута');
+
+    timeRow.appendChild(b1h);
+    timeRow.appendChild(b4h);
+    timeRow.appendChild(b1m);
+    box.appendChild(timeRow);
+
+    // Кнопки досрочного завершения и сброса ставок
+    const actRow = document.createElement('div');
+    actRow.style.cssText = 'display:flex;gap:5px;';
+
+    const bEnd = document.createElement('button');
+    bEnd.className = 'btn btn-dark';
+    bEnd.style.cssText = 'flex:1;font-size:11px;padding:7px;';
+    bEnd.textContent = '🏆 ЗАВЕРШИТЬ СЕЙЧАС';
+    bEnd.onclick = async () => {
+      const lot = loadAuction();
+      lot.endTime = Date.now() - 1000;
+      await saveAuction(lot);
+      renderAuctionUI();
+      if (typeof showToast === 'function') showToast('🏆 Торги завершены! Победитель получил титул.');
+    };
+
+    const bReset = document.createElement('button');
+    bReset.className = 'btn btn-dark';
+    bReset.style.cssText = 'flex:1;font-size:11px;padding:7px;';
+    bReset.textContent = '🔄 СБРОСИТЬ СТАВКИ';
+    bReset.onclick = async () => {
+      const lot = loadAuction();
+      lot.leader = '';
+      lot.currentBid = lot.startPrice;
+      lot.prevLeader = '';
+      lot.prevBid = 0;
+      await saveAuction(lot);
+      renderAuctionUI();
+      if (typeof showToast === 'function') showToast('🔄 Ставки по текущему лоту сброшены!');
+    };
+
+    actRow.appendChild(bEnd);
+    actRow.appendChild(bReset);
+    box.appendChild(actRow);
+
+    fullResetBtn.parentNode.insertBefore(box, fullResetBtn);
+    renderAuctionUI();
+  }, 500);
+})();
+</script>
+<!-- === АВТО-ГЕНЕРАТОР ЛОТОВ АУКЦИОНА + КОНСТРУКТОР СВОЕГО ТОВАРА В АДМИНКЕ === -->
+<script>
+(function() {
+  const AUC_LOCAL_KEY = 'nd_live_auction_state_v1';
+  const AUC_OWNED_TITLES_KEY = 'nd_auction_won_titles_v1';
+  const AUC_CLAIMED_LOTS_KEY = 'nd_auction_claimed_lots_v2';
+
+  const AUTO_LOTS_POOL = [
+    { kind: 'title', name: '👑 КОРОЛЬ АУКЦИОНА', grad: 'linear-gradient(90deg, #ff0055, #ffd700, #ff8800)', startPrice: 15000, hours: 1 },
+    { kind: 'title', name: '👻 ФАНТОМ НЕОН-СИТИ', grad: 'linear-gradient(90deg, #00f0ff, #7b2cbf, #ff2a85)', startPrice: 20000, hours: 1 },
+    { kind: 'title', name: '🐉 ДРАКОН НЕОНА', grad: 'linear-gradient(90deg, #00ff88, #00b8ff, #b829ff)', startPrice: 35000, hours: 4 },
+    { kind: 'title', name: '🌌 ПОВЕЛИТЕЛЬ ГАЛАКТИКИ', grad: 'linear-gradient(90deg, #ff0055, #00f0ff, #ffd700)', startPrice: 50000, hours: 4 },
+    { kind: 'coins', name: '💰 СУНДУК ОЛИГАРХА (+250 000 🪙)', amount: 250000, grad: 'linear-gradient(90deg, #f7971e, #ffd200)', startPrice: 40000, hours: 1 },
+    { kind: 'rubies', name: '💎 АЛМАЗНЫЙ КЕЙС (+150 💎)', amount: 150, grad: 'linear-gradient(90deg, #ff1a40, #ff007f)', startPrice: 30000, hours: 1 },
+    { kind: 'flakes', name: '❄️ ЛЕДЯНОЙ ДЖЕКПОТ (+300 ❄️)', amount: 300, grad: 'linear-gradient(90deg, #00c6ff, #0072ff)', startPrice: 25000, hours: 1 }
+  ];
+
+  function getMyNick() {
+    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick();
+    if (typeof save !== 'undefined' && save && save.profile && save.profile.nick) return save.profile.nick;
+    return 'Игрок';
+  }
+
+  async function pushLotToServer(lot) {
+    localStorage.setItem(AUC_LOCAL_KEY, JSON.stringify(lot));
+    try {
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+        await onlinePut('/liveTitleAuctionV1', lot);
+      }
+    } catch (e) {}
+  }
+
+  function buildCustomLot(opts) {
+    const durMs = Math.max(60000, Math.round(Number(opts.hours || 1) * 3600000));
+    return {
+      lotId: 'lot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      kind: opts.kind || 'title',
+      amount: Number(opts.amount || 0),
+      titleId: 'custom_' + Date.now(),
+      titleName: opts.name || '👑 УНИКАЛЬНЫЙ ЛОТ',
+      titleGrad: opts.grad || 'linear-gradient(90deg, #ff0055, #ffd700, #00f0ff)',
+      startPrice: Number(opts.startPrice || 10000),
+      currentBid: Number(opts.startPrice || 10000),
+      leader: '',
+      prevLeader: '',
+      prevBid: 0,
+      prevBidId: '',
+      endTime: Date.now() + durMs,
+      finished: false
+    };
+  }
+
+  // Выдача награды победителю (если лот — монеты, рубины, снежинки или титул) + автозапуск следующего лота
+  setInterval(async () => {
+    let lot = null;
+    try { lot = JSON.parse(localStorage.getItem(AUC_LOCAL_KEY) || 'null'); } catch (e) {}
+    if (!lot || !lot.lotId) return;
+
+    const now = Date.now();
+    const endTime = Number(lot.endTime || 0);
+    if (now < endTime) return;
+
+    // 1. Начисляем награду победителю, если это не базовый титул
+    const me = getMyNick();
+    if (lot.leader === me) {
+      let claimed = [];
+      try { claimed = JSON.parse(localStorage.getItem(AUC_CLAIMED_LOTS_KEY) || '[]'); } catch (e) {}
+      if (!claimed.includes(lot.lotId)) {
+        claimed.push(lot.lotId);
+        localStorage.setItem(AUC_CLAIMED_LOTS_KEY, JSON.stringify(claimed.slice(-50)));
+
+        if (lot.kind === 'coins' && typeof save !== 'undefined' && save) {
+          save.coins = (Number(save.coins) || 0) + Number(lot.amount || 0);
+          if (typeof persist === 'function') persist();
+          if (typeof updateMenuUI === 'function') updateMenuUI();
+          if (typeof showToast === 'function') showToast('🎉 Выигран лот: +' + Number(lot.amount).toLocaleString() + ' 🪙!');
+        } else if (lot.kind === 'rubies' && typeof save !== 'undefined' && save) {
+          save.rubies = (Number(save.rubies) || 0) + Number(lot.amount || 0);
+          if (typeof persist === 'function') persist();
+          if (typeof updateMenuUI === 'function') updateMenuUI();
+          if (typeof showToast === 'function') showToast('🎉 Выигран лот: +' + Number(lot.amount) + ' 💎!');
+        } else if (lot.kind === 'flakes' && typeof save !== 'undefined' && save) {
+          if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] };
+          save.winterEvent.flakes = (Number(save.winterEvent.flakes) || 0) + Number(lot.amount || 0);
+          if (typeof persist === 'function') persist();
+          if (typeof showToast === 'function') showToast('🎉 Выигран лот: +' + Number(lot.amount) + ' ❄️!');
+        }
+      }
+    }
+
+    // 2. Через 8 секунд после завершения автоматически генерируем новый случайный лот
+    if (now - endTime >= 8000) {
+      const rnd = AUTO_LOTS_POOL[Math.floor(Math.random() * AUTO_LOTS_POOL.length)];
+      const nextLot = buildCustomLot(rnd);
+      await pushLotToServer(nextLot);
+      if (typeof showToast === 'function') {
+        showToast('🔨 На аукционе появился новый лот: ' + nextLot.titleName + '!');
+      }
+    }
+  }, 2000);
+  // Конструктор своего товара в Админ-панели
+  setInterval(() => {
+    const aucBox = document.getElementById('admAuctionControlBox');
+    if (!aucBox || document.getElementById('admCustomLotBuilder')) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'admCustomLotBuilder';
+    wrap.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,209,102,0.45);text-align:left;';
+
+    const title = document.createElement('div');
+    title.style.cssText = 'font-size:11.5px;color:#00ff88;font-weight:bold;margin-bottom:6px;text-align:center;';
+    title.textContent = '🛠️ СОЗДАТЬ СВОЙ ТОВАР НА АУКЦИОН';
+    wrap.appendChild(title);
+
+    // Поле названия товара / титула
+    const nameInp = document.createElement('input');
+    nameInp.id = 'admCustomLotName';
+    nameInp.type = 'text';
+    nameInp.placeholder = 'Название (напр. 👑 БОГ СЕРВЕРА)';
+    nameInp.style.cssText = 'width:100%;padding:7px;margin-bottom:5px;border-radius:8px;border:1px solid #00f0ff;background:#080c1c;color:#fff;font-size:12px;box-sizing:border-box;';
+    wrap.appendChild(nameInp);
+
+    // Строка выбора типа приза + количества + стартовой цены
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:5px;margin-bottom:6px;';
+
+    const typeSel = document.createElement('select');
+    typeSel.id = 'admCustomLotKind';
+    typeSel.style.cssText = 'flex:1.2;padding:6px;border-radius:8px;border:1px solid #00f0ff;background:#080c1c;color:#fff;font-size:11.5px;';
+    [
+      { v: 'title', t: '👑 Титул' },
+      { v: 'coins', t: '🪙 Монеты' },
+      { v: 'rubies', t: '💎 Рубины' },
+      { v: 'flakes', t: '❄️ Снежинки' }
+    ].forEach(o => {
+      const opt = document.createElement('option');
+      opt.value = o.v;
+      opt.textContent = o.t;
+      typeSel.appendChild(opt);
+    });
+
+    const amtInp = document.createElement('input');
+    amtInp.id = 'admCustomLotAmount';
+    amtInp.type = 'number';
+    amtInp.placeholder = 'Кол-во приза';
+    amtInp.value = '100000';
+    amtInp.style.cssText = 'flex:1;padding:6px;border-radius:8px;border:1px solid #00f0ff;background:#080c1c;color:#7dffb0;font-size:11.5px;text-align:center;';
+
+    const startInp = document.createElement('input');
+    startInp.id = 'admCustomLotStart';
+    startInp.type = 'number';
+    startInp.placeholder = 'Старт 🪙';
+    startInp.value = '25000';
+    startInp.style.cssText = 'flex:1;padding:6px;border-radius:8px;border:1px solid #ffd166;background:#080c1c;color:#ffd166;font-size:11.5px;text-align:center;';
+
+    row.appendChild(typeSel);
+    row.appendChild(amtInp);
+    row.appendChild(startInp);
+    wrap.appendChild(row);
+
+    // Кнопки запуска своего товара на 1ч, 4ч или 1м
+    const btnRow = document.createElement('div');
+    btnRow.style.cssText = 'display:flex;gap:5px;';
+
+    const launchCustom = async (hrs, label) => {
+      const kind = typeSel.value;
+      const amt = Math.max(1, Number(amtInp.value) || 0);
+      const stPrice = Math.max(1000, Number(startInp.value) || 10000);
+      let lotName = (nameInp.value || '').trim();
+
+      if (!lotName) {
+        if (kind === 'title') lotName = '👑 ЭКСКЛЮЗИВ АДМИНА';
+        else if (kind === 'coins') lotName = '💰 КЕЙС +' + amt.toLocaleString() + ' 🪙';
+        else if (kind === 'rubies') lotName = '💎 ПАКЕТ +' + amt + ' 💎';
+        else lotName = '❄️ СУНДУК +' + amt + ' ❄️';
+      }
+
+      const customLot = buildCustomLot({
+        kind: kind,
+        amount: amt,
+        name: lotName,
+        startPrice: stPrice,
+        hours: hrs
+      });
+
+      await pushLotToServer(customLot);
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof showToast === 'function') {
+        showToast('🚀 Выставлен свой лот «' + lotName + '» (' + label + ')!');
+      }
+    };
+
+    const btn1h = document.createElement('button');
+    btn1h.className = 'btn btn-gold';
+    btn1h.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;';
+    btn1h.textContent = '🚀 СВОЙ (1 ЧАС)';
+    btn1h.onclick = () => launchCustom(1, '1 час');
+
+    const btn4h = document.createElement('button');
+    btn4h.className = 'btn btn-gold';
+    btn4h.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;';
+    btn4h.textContent = '🚀 СВОЙ (4 ЧАСА)';
+    btn4h.onclick = () => launchCustom(4, '4 часа');
+
+    const btn1m = document.createElement('button');
+    btn1m.className = 'btn btn-dark';
+    btn1m.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;border-color:#00ff88;color:#7dffb0;';
+    btn1m.textContent = '⚡ СВОЙ (1 МИН)';
+    btn1m.onclick = () => launchCustom(1 / 60, '1 минута');
+
+    btnRow.appendChild(btn1h);
+    btnRow.appendChild(btn4h);
+    btnRow.appendChild(btn1m);
+    wrap.appendChild(btnRow);
+
+    aucBox.appendChild(wrap);
+  }, 500);
+})();
+</script>
+
 <script>
 (function() {
   const BIG_REW = [
@@ -7484,7 +8891,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     { id: 'drifter', name: '💨 Мастер Дрифта', grad: 'linear-gradient(90deg,#11998e,#38ef7d,#00f0ff)', check: () => (save.unlockedLevel || 1) >= 15, hint: 'Пройти 15 уровней' },
     { id: 'rich', name: '💰 Неоновый Магнат', grad: 'linear-gradient(90deg,#f7971e,#ffd200,#ff8800)', check: () => (save.coins || 0) >= 5000, hint: 'Накопить 5 000 🪙' },
     { id: 'ruby', name: '💎 Рубиновый Барон', grad: 'linear-gradient(90deg,#ff1a40,#ff007f,#ff6680)', check: () => (save.rubies || 0) >= 15 || (save.stats && save.stats.rubiesEarned >= 15), hint: 'Собрать 15 💎' },
-    { id: 'boss', name: '👹 Убийца Боссов', grad: 'linear-gradient(90deg,#8e2de2,#ff0055,#ff5500)', check: () => (save.stats && save.stats.bossesDefeated >= 5), hint: 'Победить 5 боссов' },
+    { id: 'boss', name: '?? Убийца Боссов', grad: 'linear-gradient(90deg,#8e2de2,#ff0055,#ff5500)', check: () => (save.stats && save.stats.bossesDefeated >= 5), hint: 'Победить 5 боссов' },
     { id: 'duelist', name: '⚔ Король Дуэлей', grad: 'linear-gradient(90deg,#39ff14,#00b09b,#96c93d)', check: () => (save.stats && save.stats.duelsWon >= 3), hint: 'Выиграть 3 дуэли' },
     { id: 'endless', name: '∞ Бесконечный Драйв', grad: 'linear-gradient(90deg,#4776e6,#8e54e9,#00f0ff)', check: () => (save.bestEndless || 0) >= 3000, hint: '3000м в бесконечном режиме' },
     { id: 'collector', name: '🚗 Коллекционер', grad: 'linear-gradient(90deg,#fc466b,#3f5efb,#00f0ff)', check: () => (save.ownedCars && save.ownedCars.length >= 4), hint: 'Купить 4 машины в гараже' },
@@ -11759,7 +13166,7 @@ window.customStyle = {
       st.style.color = '#7dffb0';
       btn.disabled = false;
     } else {
-      st.textContent = '🔒 Пройди 90-й уровень кампании (сейчас открыт ' + (save.unlockedLevel || 1) + '/90)';
+      st.textContent = '🔒 Пройди 90-й уровень кампании (сейчас открыт ' + (save.unlockedLevel || 1) + '/120)';
       st.style.color = '#ff8a94';
       btn.disabled = true;
     }
@@ -27651,6 +29058,1097 @@ html, body {
       };
     }
   }, 300);
+})();
+</script>
+<!-- === КИБЕР-ПРОДАВЕЦ (РОБОТ) В МАГАЗИНЕ С РАНЦЕМ, ПАСХАЛКОЙ И КД 15С === -->
+<style>
+  @keyframes ndBotFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
+  @keyframes ndBotShake {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    25% { transform: translate(-4px, 2px) rotate(-6deg); }
+    50% { transform: translate(4px, -2px) rotate(6deg); }
+    75% { transform: translate(-3px, -1px) rotate(-4deg); }
+  }
+  #ndShopBotBox {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 390px;
+    margin: 6px auto 12px;
+    padding: 10px 14px;
+    background: linear-gradient(135deg, rgba(10, 25, 52, 0.92), rgba(5, 12, 28, 0.95));
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    border-radius: 16px;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.18);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
+  }
+  #ndShopBotBox.angry {
+    border-color: rgba(255, 170, 0, 0.75);
+    box-shadow: 0 0 20px rgba(255, 170, 0, 0.28);
+  }
+  #ndShopBotBox.panic {
+    border-color: rgba(255, 60, 95, 0.85);
+    box-shadow: 0 0 24px rgba(255, 60, 95, 0.4);
+  }
+  #ndShopBotAvatar {
+    width: 56px;
+    height: 62px;
+    min-width: 56px;
+    animation: ndBotFloat 2.8s ease-in-out infinite;
+    filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.65));
+  }
+  #ndShopBotBox.shake #ndShopBotAvatar {
+    animation: ndBotShake 0.28s ease-in-out;
+  }
+  #ndShopBotBubble {
+    flex: 1;
+    text-align: left;
+  }
+  #ndShopBotName {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.8px;
+    color: #00f0ff;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+  }
+  #ndShopBotBox.angry #ndShopBotName { color: #ffd166; }
+  #ndShopBotBox.panic #ndShopBotName { color: #ff4d6d; }
+  #ndShopBotText {
+    font-size: 13.5px;
+    line-height: 1.35;
+    color: #eef6ff;
+  }
+</style>
+
+<script>
+(function() {
+  const calmPhrases = [
+    'Привет! Что вас интересует?',
+    'Загляни в тюнинг — там мощные апгрейды!',
+    'Нужен дрон или нитро? Всё в наличии!',
+    'Выбирай скин, пока действуют скидки!',
+    'Лучшие детали во всём Неон-Сити!'
+  ];
+  const annoyPhrases = [
+    'Эй, зачем ты так делаешь? Не тыкай в меня!',
+    'Ай! Я тебе не кнопка «Нитро»!',
+    'Не делай этого, у меня сбивается прошивка!',
+    'Прекрати! Я просто продавец, а не груша!',
+    'Осторожно, сенсоры перегреваются!'
+  ];
+  const panicPhrases = [
+    'ХВАТИТ! Я сейчас задымлюсь!',
+    'НЕ НАЖИМАЙ! Система на грани сбоя!',
+    'Ещё немного и мой сейф с монетами лопнет!',
+    'Остановись, пожалуйста! Это больно!',
+    'ТРЕВОГА! Перегрузка корпуса 99%!'
+  ];
+  const afterRewardPhrases = [
+    'Я же уже отдал 10 000 монет! Отстань от меня!',
+    'Хватит тыкать, или я выгоню тебя из магазина!',
+    'Сейф пуст! Ещё немного — и дверь закроется!',
+    'Последнее предупреждение! Перестань тыкать!',
+    'ОХРАНА! Покупатель не уходит и ломает прилавок!'
+  ];
+
+  let botClicks = 0;
+  let postRewardClicks = 0;
+  window.ndResetBotCounters = () => { botClicks = 0; postRewardClicks = 0; };
+  const COOLDOWN_KEY = 'nd_shop_kick_until';
+
+  function getShopCooldownLeft() {
+    const until = Number(localStorage.getItem(COOLDOWN_KEY) || 0);
+    const left = Math.ceil((until - Date.now()) / 1000);
+    return left > 0 ? left : 0;
+  }
+
+  function renderBotSvg(mood) {
+    const color = mood === 'panic' ? '#ff4d6d' : (mood === 'angry' ? '#ffd166' : '#00f0ff');
+    const flameOuter = mood === 'panic' ? '#ff3b5c' : (mood === 'angry' ? '#ff9900' : '#00b8ff');
+    const flameInner = mood === 'panic' ? '#fff066' : '#ffffff';
+
+    const eyes = mood === 'panic'
+      ? '<path d="M29 38L37 44M37 38L29 44M63 38L71 44M71 38L63 44" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/>'
+      : (mood === 'angry'
+        ? '<path d="M28 39L39 43M72 39L61 43" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/><circle cx="34" cy="45" r="3" fill="' + color + '"/><circle cx="66" cy="45" r="3" fill="' + color + '"/>'
+        : '<rect x="28" y="38" width="12" height="8" rx="4" fill="' + color + '"/><rect x="60" y="38" width="12" height="8" rx="4" fill="' + color + '"/>');
+    const mouth = mood === 'panic'
+      ? '<ellipse cx="50" cy="59" rx="9" ry="5" stroke="' + color + '" stroke-width="3"/>'
+      : (mood === 'angry'
+        ? '<path d="M38 61Q50 53 62 61" stroke="' + color + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+        : '<path d="M38 57Q50 65 62 57" stroke="' + color + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>');
+
+    return `
+      <svg viewBox="0 0 100 112" fill="none" xmlns="http://w3.org" style="overflow:visible;">
+        <style>
+          @keyframes ndJetFlame {
+            0%, 100% { transform: scaleY(1) scaleX(1); opacity: 0.95; }
+            50% { transform: scaleY(1.32) scaleX(0.86); opacity: 0.78; }
+          }
+          .nd-jet-fire {
+            transform-origin: 50px 76px;
+            animation: ndJetFlame 0.22s ease-in-out infinite;
+          }
+        </style>
+        <path d="M18 46L6 58V72L18 68Z" fill="#0d1e40" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M82 46L94 58V72L82 68Z" fill="#0d1e40" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+        <rect x="24" y="72" width="14" height="6" rx="2" fill="#0b1936" stroke="${color}" stroke-width="2.5"/>
+        <rect x="62" y="72" width="14" height="6" rx="2" fill="#0b1936" stroke="${color}" stroke-width="2.5"/>
+        <g class="nd-jet-fire">
+          <path d="M25 78L31 104L37 78Z" fill="${flameOuter}"/>
+          <path d="M28 78L31 94L34 78Z" fill="${flameInner}"/>
+          <path d="M63 78L69 104L75 78Z" fill="${flameOuter}"/>
+          <path d="M66 78L69 94L72 78Z" fill="${flameInner}"/>
+        </g>
+        <line x1="50" y1="6" x2="50" y2="18" stroke="${color}" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="50" cy="6" r="4.5" fill="${color}"/>
+        <rect x="18" y="18" width="64" height="54" rx="16" fill="#08142b" stroke="${color}" stroke-width="4"/>
+        <rect x="10" y="36" width="8" height="16" rx="4" fill="${color}"/>
+        <rect x="82" y="36" width="8" height="16" rx="4" fill="${color}"/>
+        ${eyes}
+        ${mouth}
+      </svg>
+    `;
+  }
+  function kickPlayerFromShop() {
+    localStorage.setItem(COOLDOWN_KEY, String(Date.now() + 15000));
+    const shopMenu = document.getElementById('shopMenu');
+    const backBtn = shopMenu
+      ? Array.from(shopMenu.querySelectorAll('button')).find(b => (b.textContent || '').includes('ГЛАВНОЕ МЕНЮ'))
+      : Array.from(document.querySelectorAll('button')).find(b => b.offsetParent !== null && (b.textContent || '').includes('ГЛАВНОЕ МЕНЮ'));
+
+    if (backBtn) {
+      backBtn.click();
+    } else if (shopMenu) {
+      shopMenu.classList.add('hidden');
+      const mainMenu = document.getElementById('mainMenu');
+      if (mainMenu) mainMenu.classList.remove('hidden');
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const isShopBtn = btn.id === 'shopBtn' || btn.dataset.ndShopBtn === '1' || (btn.textContent || '').includes('МАГАЗИН');
+    if (!isShopBtn) return;
+
+    const left = getShopCooldownLeft();
+    if (left > 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof sfxCrash === 'function') sfxCrash();
+      if (typeof showToast === 'function') {
+        showToast(`🚫 Кибер-продавец закрыл магазин! Подожди ещё ${left} сек.`);
+      }
+    }
+  }, true);
+
+  setInterval(() => {
+    const left = getShopCooldownLeft();
+    const shopBtn = document.getElementById('shopBtn') || Array.from(document.querySelectorAll('#mainMenu button, button')).find(b => b.dataset.ndShopBtn === '1' || ((b.textContent || '').trim().includes('МАГАЗИН') && !(b.textContent || '').includes('ГЛАВНОЕ')));
+    if (!shopBtn) return;
+
+    if (!shopBtn.dataset.ndShopOrig) {
+      shopBtn.dataset.ndShopOrig = shopBtn.innerHTML;
+      shopBtn.dataset.ndShopBtn = '1';
+    }
+
+    if (left > 0) {
+      shopBtn.innerHTML = `🔒 МАГАЗИН (${left}с)`;
+      shopBtn.style.opacity = '0.65';
+    } else if (shopBtn.innerHTML.includes('🔒 МАГАЗИН')) {
+      shopBtn.innerHTML = shopBtn.dataset.ndShopOrig;
+      shopBtn.style.opacity = '';
+    }
+  }, 250);
+
+  function injectShopBot() {
+    if (document.getElementById('ndShopBotBox')) return;
+
+    const headings = Array.from(document.querySelectorAll('h1, h2, h3, div'));
+    const shopTitle = headings.find(el => {
+      const t = (el.textContent || '').trim();
+      return t === 'МАГАЗИН' || t === '🛒 МАГАЗИН';
+    });
+    if (!shopTitle || !shopTitle.parentNode) return;
+
+    const box = document.createElement('div');
+    box.id = 'ndShopBotBox';
+    box.innerHTML = `
+      <div id="ndShopBotAvatar">${renderBotSvg('calm')}</div>
+      <div id="ndShopBotBubble">
+        <div id="ndShopBotName">🤖 Кибер-Продавец</div>
+        <div id="ndShopBotText">Что вас интересует?</div>
+      </div>
+    `;
+
+    shopTitle.parentNode.insertBefore(box, shopTitle.nextSibling);
+
+    box.onclick = () => {
+      const rewarded = localStorage.getItem('nd_shop_bot_50_reward') === '1';
+
+      box.classList.remove('shake');
+      void box.offsetWidth;
+      box.classList.add('shake');
+
+      const avatar = document.getElementById('ndShopBotAvatar');
+      const nameEl = document.getElementById('ndShopBotName');
+      const textEl = document.getElementById('ndShopBotText');
+
+      if (rewarded) {
+        postRewardClicks++;
+
+        if (postRewardClicks >= 50) {
+          postRewardClicks = 0;
+          box.className = 'shake';
+          avatar.innerHTML = renderBotSvg('calm');
+          nameEl.textContent = '🤖 Кибер-Продавец';
+          textEl.textContent = 'Что вас интересует?';
+
+          if (typeof sfxCrash === 'function') sfxCrash();
+          if (typeof showToast === 'function') showToast('🚨 Кибер-продавец выгнал тебя из магазина на 15 сек!');
+          kickPlayerFromShop();
+          return;
+        }
+
+        const isCritical = postRewardClicks >= 35;
+        box.className = isCritical ? 'shake panic' : 'shake angry';
+        avatar.innerHTML = renderBotSvg(isCritical ? 'panic' : 'angry');
+        nameEl.textContent = isCritical ? '🚨 Кибер-Продавец (Вызывает охрану!)' : '⚠️ Кибер-Продавец (Злится)';
+        textEl.textContent = afterRewardPhrases[postRewardClicks % afterRewardPhrases.length];
+        return;
+      }
+
+      botClicks++;
+
+      if (botClicks === 50) {
+        localStorage.setItem('nd_shop_bot_50_reward', '1');
+        postRewardClicks = 0;
+        box.className = 'shake';
+        avatar.innerHTML = renderBotSvg('calm');
+        nameEl.textContent = '🎁 СЕКРЕТНЫЙ ПОДАРОК!';
+        textEl.innerHTML = '<b style="color:#00ff88;">Ладно, держи +10 000 монет, только не тыкай больше!</b>';
+
+        if (typeof save !== 'undefined' && save) {
+          save.coins = (Number(save.coins) || 0) + 10000;
+          if (typeof persist === 'function') persist();
+          if (typeof updateMenuUI === 'function') updateMenuUI();
+        }
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof launchFireworks === 'function') launchFireworks(5);
+        if (typeof showToast === 'function') showToast('🤖 Кибер-продавец подарил 🪙 +10 000 монет!');
+        return;
+      }
+
+      if (botClicks <= 15) {
+        box.className = 'shake';
+        avatar.innerHTML = renderBotSvg('calm');
+        nameEl.textContent = '🤖 Кибер-Продавец';
+        textEl.textContent = calmPhrases[botClicks % calmPhrases.length];
+      } else if (botClicks <= 35) {
+        box.className = 'shake angry';
+        avatar.innerHTML = renderBotSvg('angry');
+        nameEl.textContent = '⚠️ Кибер-Продавец (Раздражён)';
+        textEl.textContent = annoyPhrases[botClicks % annoyPhrases.length];
+      } else {
+        box.className = 'shake panic';
+        avatar.innerHTML = renderBotSvg('panic');
+        nameEl.textContent = '🚨 Кибер-Продавец (Перегрев!)';
+        textEl.textContent = panicPhrases[botClicks % panicPhrases.length];
+      }
+    };
+  }
+
+  setInterval(injectShopBot, 600);
+  setTimeout(injectShopBot, 400);
+})();
+</script>
+
+<!-- === АДМИН-КНОПКА СБРОСА КИБЕР-ПРОДАВЦА (50 КЛИКОВ) === -->
+<script>
+(function() {
+  window.resetShopCyberBot = function() {
+    localStorage.removeItem('nd_shop_bot_50_reward');
+    localStorage.removeItem('nd_shop_kick_until');
+    if (typeof window.ndResetBotCounters === 'function') window.ndResetBotCounters();
+
+    const oldBox = document.getElementById('ndShopBotBox');
+    if (oldBox) oldBox.remove();
+
+    if (typeof sfxFinish === 'function') sfxFinish();
+    if (typeof showToast === 'function') {
+      showToast('🤖 Кибер-продавец обнулён! Можно снова накликать 50 раз.');
+    }
+  };
+
+  setInterval(() => {
+    if (document.getElementById('admResetShopBotBtn')) return;
+
+    const fullResetBtn = document.getElementById('admResetAllBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('ПОЛНЫЙ СБРОС'));
+    if (!fullResetBtn || !fullResetBtn.parentNode) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'admResetShopBotBtn';
+    btn.className = 'btn btn-dark';
+    btn.style.cssText = 'width:100%;margin:8px 0;border-color:#00f0ff;color:#9be7ff;';
+    btn.textContent = '🤖 СБРОСИТЬ КИБЕР-ПРОДАВЦА';
+    btn.onclick = window.resetShopCyberBot;
+
+    fullResetBtn.parentNode.insertBefore(btn, fullResetBtn);
+  }, 400);
+})();
+</script>
+<!-- === ТАЙНОЕ ХРАНИЛИЩЕ В ПРОФИЛЕ + УПРАВЛЕНИЕ ПАРОЛЕМ === -->
+<style>
+  #ndProfileSecretTab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 340px;
+    margin: 12px auto 6px;
+    padding: 11px 14px;
+    background: linear-gradient(135deg, rgba(24, 10, 48, 0.85), rgba(10, 14, 32, 0.9));
+    border: 1px dashed rgba(199, 107, 255, 0.55);
+    border-radius: 14px;
+    color: #e6b8ff;
+    cursor: pointer;
+    user-select: none;
+    box-sizing: border-box;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  #ndProfileSecretTab:active {
+    background: rgba(45, 16, 88, 0.95);
+    border-color: #c76bff;
+  }
+  #ndVaultModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    z-index: 2147483640;
+    background: rgba(4, 6, 18, 0.95);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+  #ndVaultCard {
+    width: 100%;
+    max-width: 340px;
+    background: linear-gradient(160deg, #160a2c 0%, #070d20 100%);
+    border: 1px solid #c76bff;
+    box-shadow: 0 0 30px rgba(199, 107, 255, 0.35);
+    border-radius: 18px;
+    padding: 20px 18px;
+    text-align: center;
+    color: #fff;
+  }
+  #ndVaultGuardTalk {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(199, 107, 255, 0.12);
+    border: 1px solid rgba(199, 107, 255, 0.4);
+    border-radius: 12px;
+    padding: 9px 11px;
+    margin: 10px 0;
+    text-align: left;
+    cursor: pointer;
+  }
+  #ndVaultPassInp {
+    width: 100%;
+    padding: 11px;
+    margin: 10px 0;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 6px;
+    text-align: center;
+    color: #00f0ff;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(199, 107, 255, 0.65);
+    border-radius: 12px;
+    outline: none;
+    box-sizing: border-box;
+  }
+</style>
+
+<div id="ndVaultModal">
+  <div id="ndVaultCard">
+    <div style="font-size:11.5px;color:#d580ff;letter-spacing:1px;font-weight:bold;">🔐 СЕКРЕТНЫЙ СЕЙФ</div>
+    <h2 style="margin:4px 0 6px;color:#fff;font-size:19px;">ТАЙНОЕ ХРАНИЛИЩЕ</h2>
+    <div id="ndVaultGuardTalk">
+      <div style="font-size:26px;">🛡️</div>
+      <div style="flex:1;">
+        <div style="font-size:10.5px;color:#d580ff;font-weight:bold;">СТРАЖ (нажми для намёка)</div>
+        <div id="ndVaultHintText" style="font-size:12.5px;color:#f3e8ff;line-height:1.35;">Я не скажу пароль... но нажми на меня, если нужен намёк.</div>
+      </div>
+    </div>
+    <div id="ndVaultStatus" style="font-size:13px;color:#dbe7ff;line-height:1.35;">Введи шифр доступа:</div>
+    <input type="text" id="ndVaultPassInp" maxlength="8" placeholder="••••" autocomplete="off">
+    <button class="btn btn-gold" id="ndVaultUnlockBtn" style="width:100%;margin-bottom:8px;">🔓 ОТКРЫТЬ СЕЙФ</button>
+    <button class="btn btn-dark" id="ndVaultCloseBtn" style="width:100%;">✖ ЗАКРЫТЬ</button>
+  </div>
+</div>
+<script>
+(function() {
+  const VAULT_CLAIMED_KEY = 'nd_secret_vault_claimed_v1';
+  const LOCAL_CODE_KEY = 'nd_vault_custom_code';
+  let currentVaultCode = localStorage.getItem(LOCAL_CODE_KEY) || '7749';
+  let hintStep = 0;
+
+  const digitRiddles = {
+    '0': 'пустота, идеальный круг без начала и конца',
+    '1': 'первое место на пьедестале победителя',
+    '2': 'столько фар спереди у классического авто',
+    '3': 'число полос на неоновой трассе',
+    '4': 'столько колёс у твоей дрифт-машины',
+    '5': 'отличная оценка в дневнике, половина от десяти',
+    '6': 'столько граней у игрального кубика',
+    '7': 'счастливое число удачи (от 1 до 9)',
+    '8': 'знак бесконечности, поставленный вертикально',
+    '9': 'самая большая цифра перед десяткой'
+  };
+
+  function getDynamicHints(code) {
+    const posNames = ['Первая цифра', 'Вторая цифра', 'Третья цифра', 'Четвёртая цифра', 'Пятая цифра', 'Шестая цифра'];
+    const arr = [];
+    for (let i = 0; i < code.length; i++) {
+      const ch = code[i];
+      const pos = posNames[i] || `Цифра №${i + 1}`;
+      if (i > 0 && ch === code[i - 1]) {
+        arr.push(`Намёк ${i + 1}/${code.length}: ${pos} — точное отражение предыдущей!`);
+      } else if (digitRiddles[ch]) {
+        arr.push(`Намёк ${i + 1}/${code.length}: ${pos} — ${digitRiddles[ch]}.`);
+      } else {
+        arr.push(`Намёк ${i + 1}/${code.length}: ${pos} — это символ «${ch}».`);
+      }
+    }
+    return arr;
+  }
+
+  async function syncVaultCodeFromServer() {
+    try {
+      if (typeof onlineGet !== 'function') return;
+      const srv = await onlineGet('/serverState/secretVaultCode');
+      if (srv && srv.code) {
+        currentVaultCode = String(srv.code);
+        localStorage.setItem(LOCAL_CODE_KEY, currentVaultCode);
+        const inp = document.getElementById('admVaultCodeInp');
+        if (inp && document.activeElement !== inp) inp.value = currentVaultCode;
+      }
+    } catch (e) {}
+  }
+  setInterval(syncVaultCodeFromServer, 5000);
+  setTimeout(syncVaultCodeFromServer, 800);
+
+  function openVaultModal() {
+    const modal = document.getElementById('ndVaultModal');
+    const statusEl = document.getElementById('ndVaultStatus');
+    const inp = document.getElementById('ndVaultPassInp');
+    const unlockBtn = document.getElementById('ndVaultUnlockBtn');
+    const claimed = localStorage.getItem(VAULT_CLAIMED_KEY) === '1';
+
+    hintStep = 0;
+    document.getElementById('ndVaultHintText').textContent = 'Я не скажу пароль... но нажми на меня, если нужен намёк.';
+
+    if (claimed) {
+      statusEl.innerHTML = '<b style="color:#7dffb0;">✅ Хранилище уже вскрыто!</b><br>Ты уже забрал сокровища из этого сейфа.';
+      inp.style.display = 'none';
+      unlockBtn.style.display = 'none';
+    } else {
+      statusEl.textContent = `Введи ${currentVaultCode.length}-значный шифр доступа:`;
+      inp.style.display = 'block';
+      inp.value = '';
+      unlockBtn.style.display = 'block';
+    }
+    modal.style.display = 'flex';
+  }
+
+  // Встраиваем скрытую вкладку в самый низ экрана Профиля / Статистики
+  setInterval(() => {
+    if (document.getElementById('ndProfileSecretTab')) return;
+
+    const profContainer = document.getElementById('profileMenu')
+      || document.getElementById('statsMenu')
+      || Array.from(document.querySelectorAll('div')).find(d => {
+        const h = d.querySelector('h1, h2, h3');
+        const txt = h ? (h.textContent || '').trim() : '';
+        return (txt.includes('ПРОФИЛЬ') || txt.includes('СТАТИСТИКА')) && d.querySelector('button');
+      });
+
+    if (!profContainer) return;
+
+    const backBtn = Array.from(profContainer.querySelectorAll('button')).find(b => (b.textContent || '').includes('ГЛАВНОЕ МЕНЮ'));
+    const tab = document.createElement('div');
+    tab.id = 'ndProfileSecretTab';
+    tab.innerHTML = `
+      <div style="display:flex;align-items:center;gap:9px;">
+        <span style="font-size:20px;">🛡️</span>
+        <div style="text-align:left;">
+          <div style="font-size:13px;font-weight:bold;color:#e6b8ff;">??? ТАЙНОЕ ХРАНИЛИЩЕ</div>
+          <div style="font-size:11px;color:#a882cc;">Секретный отсек • Требуется код</div>
+        </div>
+      </div>
+      <span style="font-size:16px;color:#c76bff;">🔐</span>
+    `;
+    tab.onclick = openVaultModal;
+
+    if (backBtn && backBtn.parentNode) {
+      backBtn.parentNode.insertBefore(tab, backBtn);
+    } else {
+      profContainer.appendChild(tab);
+    }
+  }, 500);
+
+  document.getElementById('ndVaultGuardTalk').onclick = () => {
+    const hints = getDynamicHints(currentVaultCode);
+    const hintText = hints[hintStep % hints.length];
+    hintStep++;
+    document.getElementById('ndVaultHintText').innerHTML = `<b style="color:#ffd166;">${hintText}</b>`;
+  };
+
+  document.getElementById('ndVaultCloseBtn').onclick = () => {
+    document.getElementById('ndVaultModal').style.display = 'none';
+  };
+
+  document.getElementById('ndVaultUnlockBtn').onclick = () => {
+    const inp = document.getElementById('ndVaultPassInp');
+    const code = (inp.value || '').trim();
+    const statusEl = document.getElementById('ndVaultStatus');
+
+    if (localStorage.getItem(VAULT_CLAIMED_KEY) === '1') return;
+
+    if (code === currentVaultCode) {
+      localStorage.setItem(VAULT_CLAIMED_KEY, '1');
+      inp.style.display = 'none';
+      document.getElementById('ndVaultUnlockBtn').style.display = 'none';
+      document.getElementById('ndVaultHintText').textContent = 'Ты разгадал мой шифр... Забирай награду.';
+
+      statusEl.innerHTML = `
+        <div style="font-size:15.5px;color:#00ff88;font-weight:bold;margin-bottom:6px;">🎉 СЕЙФ ОТКРЫТ!</div>
+        Ты получил из тайника:<br>
+        <b style="color:#ffd166;">🪙 +25 000 монет • 💎 +50 рубинов • ❄️ +100 снежинок</b>
+      `;
+
+      if (typeof save !== 'undefined' && save) {
+        save.coins = (Number(save.coins) || 0) + 25000;
+        save.rubies = (Number(save.rubies) || 0) + 50;
+        if (save.stats) save.stats.rubiesEarned = (Number(save.stats.rubiesEarned) || 0) + 50;
+        if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] };
+        save.winterEvent.flakes = (Number(save.winterEvent.flakes) || 0) + 100;
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+      }
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof launchFireworks === 'function') launchFireworks(6);
+      if (typeof showToast === 'function') showToast('🔓 Тайное хранилище открыто!');
+    } else {
+      if (typeof sfxCrash === 'function') sfxCrash();
+      inp.value = '';
+      inp.style.borderColor = '#ff4d6d';
+      statusEl.innerHTML = '<b style="color:#ff4d6d;">❌ НЕВЕРНЫЙ ШИФР!</b><br>Нажми на Стража выше, чтобы получить подсказку.';
+      setTimeout(() => { inp.style.borderColor = 'rgba(199, 107, 255, 0.65)'; }, 900);
+    }
+  };
+
+  setInterval(() => {
+    if (document.getElementById('admVaultControlBox')) return;
+    const fullResetBtn = document.getElementById('admResetAllBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('ПОЛНЫЙ СБРОС'));
+    if (!fullResetBtn || !fullResetBtn.parentNode) return;
+
+    const box = document.createElement('div');
+    box.id = 'admVaultControlBox';
+    box.style.cssText = 'border:1px solid rgba(199,107,255,0.45);background:rgba(24,10,48,0.65);border-radius:12px;padding:10px;margin:8px 0;text-align:center;';
+    box.innerHTML = `
+      <div style="font-size:12px;color:#d580ff;font-weight:bold;margin-bottom:6px;">🔐 ТАЙНОЕ ХРАНИЛИЩЕ (ПАРОЛЬ)</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <input type="text" id="admVaultCodeInp" value="${currentVaultCode}" maxlength="8" style="flex:1;padding:7px;text-align:center;font-weight:bold;letter-spacing:2px;border-radius:8px;border:1px solid #c76bff;background:#080c1c;color:#00f0ff;">
+        <button class="btn btn-gold" id="admSaveVaultCodeBtn" style="width:auto;padding:7px 12px;font-size:12px;">💾 СОХРАНИТЬ</button>
+      </div>
+      <button class="btn btn-dark" id="admResetMyVaultBtn" style="width:100%;font-size:12px;border-color:#c76bff;color:#e6b8ff;">🔄 СБРОСИТЬ СЕЙФ СЕБЕ</button>
+    `;
+
+    fullResetBtn.parentNode.insertBefore(box, fullResetBtn);
+
+    document.getElementById('admSaveVaultCodeBtn').onclick = async () => {
+      const val = (document.getElementById('admVaultCodeInp').value || '').trim();
+      if (!val) return;
+      currentVaultCode = val;
+      localStorage.setItem(LOCAL_CODE_KEY, val);
+      try {
+        if (typeof onlineReady === 'function' && onlineReady()) {
+          await onlinePut('/serverState/secretVaultCode', { code: val, time: Date.now() });
+        }
+      } catch (e) {}
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof showToast === 'function') showToast(`🔐 Новый пароль хранилища: ${val}`);
+    };
+
+    document.getElementById('admResetMyVaultBtn').onclick = () => {
+      localStorage.removeItem(VAULT_CLAIMED_KEY);
+      if (typeof showToast === 'function') showToast('🔄 Тайное хранилище снова закрыто — можешь открыть заново!');
+    };
+  }, 500);
+})();
+</script>
+<!-- === КОНТРАКТЫ НАЁМНИКА + ДОРОГОЙ СПЕЦ-ТЮНИНГ S+ + АДМИН-ТЕСТ === -->
+<style>
+  #ndContractsTabBtn {
+    border-color: rgba(255, 77, 109, 0.65) !important;
+    color: #ff9eb0 !important;
+  }
+  #ndContractsTabBtn.nd-ct-active {
+    background: linear-gradient(135deg, #ff4d6d, #ff8c42) !important;
+    color: #fff !important;
+    border-color: #ff4d6d !important;
+    box-shadow: 0 0 12px rgba(255, 77, 109, 0.65) !important;
+  }
+  #ndContractsPanel {
+    width: 100%;
+    max-width: 390px;
+    margin: 10px auto;
+    text-align: left;
+    display: none;
+  }
+  .nd-ct-card {
+    background: linear-gradient(135deg, rgba(16, 22, 46, 0.94), rgba(8, 12, 28, 0.96));
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .nd-ct-card.tier-gold { border-color: rgba(255, 209, 102, 0.55); }
+  .nd-ct-card.tier-elite { border-color: rgba(255, 77, 109, 0.65); }
+  .nd-ct-bar-bg {
+    width: 100%;
+    height: 7px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .nd-ct-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00f0ff, #00ff88);
+    transition: width 0.3s;
+  }
+  #ndCtChestBox {
+    background: linear-gradient(135deg, rgba(45, 16, 72, 0.9), rgba(14, 18, 42, 0.95));
+    border: 1.5px solid #ffd166;
+    border-radius: 16px;
+    padding: 14px;
+    text-align: center;
+    margin-top: 12px;
+  }
+  #ndEliteTuningWrap {
+    width: 100%;
+    max-width: 390px;
+    margin: 14px auto 8px;
+    text-align: left;
+  }
+  .nd-et-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: linear-gradient(135deg, rgba(28, 12, 46, 0.92), rgba(10, 14, 30, 0.96));
+    border: 1px solid rgba(255, 209, 102, 0.5);
+    border-radius: 14px;
+    padding: 11px 13px;
+    margin-bottom: 8px;
+  }
+</style>
+
+<script>
+(function() {
+  const CT_KEY = 'nd_mercenary_contracts_v1';
+  const ET_KEY = 'nd_elite_tuning_splus_v1';
+
+  const CONTRACT_POOL = [
+    { tier: 'bronze', badge: '🟢 БРОНЗОВЫЙ КОНТРАКТ', title: 'Провести в заездах 45 секунд', type: 'time', target: 45, coins: 3500, rubies: 10, flakes: 0 },
+    { tier: 'bronze', badge: '🟢 БРОНЗОВЫЙ КОНТРАКТ', title: 'Завершить 2 любых заезда', type: 'runs', target: 2, coins: 4000, rubies: 12, flakes: 0 },
+    { tier: 'gold', badge: '🟡 ЗОЛОТОЙ КОНТРАКТ', title: 'Провести на трассе 120 секунд', type: 'time', target: 120, coins: 8500, rubies: 25, flakes: 30 },
+    { tier: 'gold', badge: '🟡 ЗОЛОТОЙ КОНТРАКТ', title: 'Завершить 5 заездов за сессию', type: 'runs', target: 5, coins: 9500, rubies: 30, flakes: 35 },
+    { tier: 'elite', badge: '🔴 ЭЛИТНЫЙ КОНТРАКТ', title: 'Продержаться в гонках 240 секунд', type: 'time', target: 240, coins: 20000, rubies: 60, flakes: 80 },
+    { tier: 'elite', badge: '🔴 ЭЛИТНЫЙ КОНТРАКТ', title: 'Сыграть 8 напряжённых заездов', type: 'runs', target: 8, coins: 22000, rubies: 65, flakes: 90 }
+  ];
+
+  const ELITE_TUNING_ITEMS = [
+    { id: 'reactor', name: '⚡ Квантовый Реактор S+', desc: '+15% к монетам за заезд за ур.', max: 10, baseCost: 50000, stepCost: 25000 },
+    { id: 'hyperturbo', name: '🔥 Гипер-Турбина S+', desc: 'Сверхмощное ускорение и нитро', max: 10, baseCost: 75000, stepCost: 35000 },
+    { id: 'titanshield', name: '🛡️ Титановый Щит S+', desc: 'Усиленная броня и защита от стен', max: 5, baseCost: 150000, stepCost: 100000 }
+  ];
+
+  function createFreshContracts() {
+    const pick = t => {
+      const arr = CONTRACT_POOL.filter(c => c.tier === t);
+      return { ...arr[Math.floor(Math.random() * arr.length)], progress: 0, claimed: false };
+    };
+    return { list: [pick('bronze'), pick('gold'), pick('elite')], chestClaimed: false };
+  }
+
+  function loadContracts() {
+    try {
+      const d = JSON.parse(localStorage.getItem(CT_KEY) || 'null');
+      if (d && Array.isArray(d.list) && d.list.length === 3) return d;
+    } catch (e) {}
+    const fresh = createFreshContracts();
+    localStorage.setItem(CT_KEY, JSON.stringify(fresh));
+    return fresh;
+  }
+  function saveContracts(d) { localStorage.setItem(CT_KEY, JSON.stringify(d)); }
+
+  function loadEliteTuning() {
+    try {
+      const d = JSON.parse(localStorage.getItem(ET_KEY) || 'null');
+      if (d && typeof d === 'object') return d;
+    } catch (e) {}
+    return { reactor: 0, hyperturbo: 0, titanshield: 0 };
+  }
+  function saveEliteTuning(d) { localStorage.setItem(ET_KEY, JSON.stringify(d)); }
+
+  function giveReward(coins, rubies, flakes) {
+    if (typeof save !== 'undefined' && save) {
+      save.coins = (Number(save.coins) || 0) + (coins || 0);
+      save.rubies = (Number(save.rubies) || 0) + (rubies || 0);
+      if (save.stats && rubies) save.stats.rubiesEarned = (Number(save.stats.rubiesEarned) || 0) + rubies;
+      if (flakes) {
+        if (!save.winterEvent) save.winterEvent = { flakes: 0, claimed: [] };
+        save.winterEvent.flakes = (Number(save.winterEvent.flakes) || 0) + flakes;
+      }
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+    }
+  }
+  function renderContractsUI() {
+    const panel = document.getElementById('ndContractsPanel');
+    if (!panel) return;
+    const data = loadContracts();
+    let html = `<div style="text-align:center;font-size:15px;font-weight:bold;color:#ff9eb0;margin-bottom:10px;letter-spacing:1px;">🕵️ КОНТРАКТЫ НАЁМНИКА</div>`;
+
+    data.list.forEach((ct, idx) => {
+      const pct = Math.min(100, Math.floor((ct.progress / ct.target) * 100));
+      const isDone = ct.progress >= ct.target;
+      const tierCls = ct.tier === 'gold' ? 'tier-gold' : (ct.tier === 'elite' ? 'tier-elite' : '');
+      const rewText = `🪙 ${ct.coins.toLocaleString()} + 💎 ${ct.rubies}` + (ct.flakes ? ` + ❄️ ${ct.flakes}` : '');
+
+      let btnHtml = '';
+      if (ct.claimed) {
+        btnHtml = `<button class="btn btn-dark" disabled style="width:100%;opacity:0.55;padding:7px;font-size:12px;">✔ ВЫПОЛНЕНО И ЗАБРАНО</button>`;
+      } else if (isDone) {
+        btnHtml = `<button class="btn btn-gold" data-claim-ct="${idx}" style="width:100%;padding:8px;font-size:12.5px;">🎁 ЗАБРАТЬ НАГРАДУ</button>`;
+      } else {
+        btnHtml = `<div style="font-size:11.5px;color:#8fa8d6;text-align:right;">Прогресс: ${Math.min(ct.progress, ct.target)} / ${ct.target}</div>`;
+      }
+
+      html += `
+        <div class="nd-ct-card ${tierCls}">
+          <div style="font-size:11px;font-weight:bold;margin-bottom:4px;">${ct.badge}</div>
+          <div style="font-size:14px;color:#fff;font-weight:bold;">${ct.title}</div>
+          <div style="font-size:12.5px;color:#ffd166;margin-top:3px;">Награда: ${rewText}</div>
+          <div class="nd-ct-bar-bg"><div class="nd-ct-bar-fill" style="width:${pct}%;"></div></div>
+          ${btnHtml}
+        </div>
+      `;
+    });
+
+    const allDone = data.list.every(c => c.progress >= c.target);
+    html += `<div id="ndCtChestBox">
+      <div style="font-size:13px;font-weight:bold;color:#ffd166;margin-bottom:4px;">📦 СЕКРЕТНЫЙ КЕЙС НАЁМНИКА</div>
+      <div style="font-size:12px;color:#dbe7ff;margin-bottom:8px;">Выполни все 3 контракта, чтобы забрать <b>🪙 +35 000 + 💎 +100</b></div>`;
+
+    if (data.chestClaimed) {
+      html += `<button class="btn btn-dark" disabled style="width:100%;opacity:0.6;">✔ КЕЙС НАЁМНИКА ОТКРЫТ</button>`;
+    } else if (allDone) {
+      html += `<button class="btn btn-gold" id="ndClaimCtChestBtn" style="width:100%;">🔥 ОТКРЫТЬ КЕЙС НАЁМНИКА</button>`;
+    } else {
+      const doneCnt = data.list.filter(c => c.progress >= c.target).length;
+      html += `<button class="btn btn-dark" disabled style="width:100%;opacity:0.65;">🔒 ЗАКРЫТО (${doneCnt} / 3)</button>`;
+    }
+    html += `</div>`;
+    panel.innerHTML = html;
+
+    panel.querySelectorAll('[data-claim-ct]').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.getAttribute('data-claim-ct'));
+        const d = loadContracts();
+        const item = d.list[i];
+        if (!item || item.claimed || item.progress < item.target) return;
+        item.claimed = true;
+        saveContracts(d);
+        giveReward(item.coins, item.rubies, item.flakes);
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof showToast === 'function') showToast('🕵️ Контракт закрыт! Награда получена!');
+        renderContractsUI();
+      };
+    });
+
+    const chestBtn = document.getElementById('ndClaimCtChestBtn');
+    if (chestBtn) {
+      chestBtn.onclick = () => {
+        const d = loadContracts();
+        if (d.chestClaimed || !d.list.every(c => c.progress >= c.target)) return;
+        d.chestClaimed = true;
+        saveContracts(d);
+        giveReward(35000, 100, 0);
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof launchFireworks === 'function') launchFireworks(6);
+        if (typeof showToast === 'function') showToast('📦 Кейс Наёмника открыт: 🪙 +35 000 и 💎 +100!');
+        renderContractsUI();
+      };
+    }
+  }
+
+  let prevState = '';
+  setInterval(() => {
+    const st = typeof gameState !== 'undefined' ? gameState : '';
+    const d = loadContracts();
+    let changed = false;
+    if (st === 'playing') {
+      d.list.forEach(c => { if (c.type === 'time' && c.progress < c.target) { c.progress += 1; changed = true; } });
+    }
+    if (prevState === 'playing' && st !== 'playing' && st !== 'paused') {
+      d.list.forEach(c => { if (c.type === 'runs' && c.progress < c.target) { c.progress += 1; changed = true; } });
+    }
+    prevState = st;
+    if (changed) {
+      saveContracts(d);
+      const panel = document.getElementById('ndContractsPanel');
+      if (panel && panel.style.display === 'block') renderContractsUI();
+    }
+  }, 1000);
+
+  setInterval(() => {
+    if (document.getElementById('ndContractsTabBtn')) return;
+    const allBtns = Array.from(document.querySelectorAll('button'));
+    const exchBtn = allBtns.find(b => (b.textContent || '').includes('Обмен'));
+    if (!exchBtn || !exchBtn.parentNode) return;
+
+    const ctBtn = document.createElement('button');
+    ctBtn.id = 'ndContractsTabBtn';
+    ctBtn.className = exchBtn.className || 'btn btn-dark';
+    ctBtn.style.cssText = 'margin-left:6px;';
+    ctBtn.innerHTML = '🕵️ Контракты';
+    exchBtn.parentNode.appendChild(ctBtn);
+
+    const panel = document.createElement('div');
+    panel.id = 'ndContractsPanel';
+    const tabsWrap = exchBtn.parentNode;
+    tabsWrap.parentNode.insertBefore(panel, tabsWrap.nextSibling);
+
+    const siblings = () => Array.from(tabsWrap.parentNode.children).filter(el => el !== tabsWrap && el !== panel && !el.querySelector('h1, h2'));
+
+    ctBtn.onclick = () => {
+      tabsWrap.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      ctBtn.classList.add('nd-ct-active');
+      siblings().forEach(el => { if (!(el.textContent || '').includes('ГЛАВНОЕ МЕНЮ')) el.style.display = 'none'; });
+      panel.style.display = 'block';
+      renderContractsUI();
+    };
+
+    tabsWrap.querySelectorAll('button').forEach(b => {
+      if (b === ctBtn) return;
+      b.addEventListener('click', () => {
+        ctBtn.classList.remove('nd-ct-active');
+        panel.style.display = 'none';
+        siblings().forEach(el => { el.style.display = ''; });
+      });
+    });
+  }, 500);
+  function isBaseTuningMaxed(shopContainer) {
+    const btns = Array.from(shopContainer.querySelectorAll('button')).filter(b => b.offsetParent !== null);
+    const maxBtns = btns.filter(b => (b.textContent || '').trim() === 'МАКС');
+    return maxBtns.length >= 6;
+  }
+
+  function renderEliteTuning() {
+    const shopMenu = document.getElementById('shopMenu') || document.body;
+    const bonusEl = Array.from(shopMenu.querySelectorAll('div, span, b')).find(el => (el.textContent || '').includes('Длительность бонусов'));
+    if (!bonusEl) return;
+
+    const cardRow = bonusEl.closest('div[style], .shop-item, .upgrade-row') || bonusEl.parentNode;
+    if (!cardRow || !cardRow.parentNode) return;
+
+    const isVisible = cardRow.offsetParent !== null;
+    let wrap = document.getElementById('ndEliteTuningWrap');
+    if (!isVisible) {
+      if (wrap) wrap.style.display = 'none';
+      return;
+    }
+
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'ndEliteTuningWrap';
+      cardRow.parentNode.insertBefore(wrap, cardRow.nextSibling);
+    }
+    wrap.style.display = 'block';
+
+    const unlocked = isBaseTuningMaxed(cardRow.parentNode);
+    const levels = loadEliteTuning();
+
+    let html = `<div style="font-size:13px;font-weight:bold;color:#ffd166;margin:6px 0 8px;letter-spacing:0.8px;">👑 ЭЛИТНЫЙ СПЕЦ-ТЮНИНГ (УРОВЕНЬ S+)</div>`;
+    if (!unlocked) {
+      html += `<div style="background:rgba(255,77,109,0.12);border:1px solid rgba(255,77,109,0.45);border-radius:12px;padding:10px;margin-bottom:8px;font-size:12.5px;color:#ff9eb0;text-align:center;">🔒 Прокачай все 6 обычных улучшений на <b>МАКС</b>, чтобы разблокировать Спец-Тюнинг S+!</div>`;
+    }
+
+    ELITE_TUNING_ITEMS.forEach(item => {
+      const lvl = Number(levels[item.id] || 0);
+      const isMax = lvl >= item.max;
+      const cost = item.baseCost + lvl * item.stepCost;
+      let btnHtml = '';
+      if (!unlocked) {
+        btnHtml = `<button class="btn btn-dark" disabled style="width:auto;padding:8px 12px;font-size:12px;opacity:0.55;">🔒 ЗАКРЫТО</button>`;
+      } else if (isMax) {
+        btnHtml = `<button class="btn btn-dark" disabled style="width:auto;padding:8px 14px;font-size:12px;opacity:0.65;">МАКС S+</button>`;
+      } else {
+        btnHtml = `<button class="btn btn-gold" data-buy-et="${item.id}" style="width:auto;padding:8px 12px;font-size:12px;">🪙 ${cost.toLocaleString()}</button>`;
+      }
+
+      html += `
+        <div class="nd-et-card" style="${!unlocked ? 'opacity:0.65;' : ''}">
+          <div style="flex:1;">
+            <div style="font-size:14px;font-weight:bold;color:#fff;">${item.name}</div>
+            <div style="font-size:11.5px;color:#b8c7e8;margin:2px 0;">${item.desc}</div>
+            <div style="font-size:12px;color:#ffd166;">Ур. ${lvl} / ${item.max}</div>
+          </div>
+          ${btnHtml}
+        </div>
+      `;
+    });
+
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll('[data-buy-et]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute('data-buy-et');
+        const item = ELITE_TUNING_ITEMS.find(x => x.id === id);
+        if (!item) return;
+        const lvls = loadEliteTuning();
+        const cur = Number(lvls[id] || 0);
+        if (cur >= item.max) return;
+        const price = item.baseCost + cur * item.stepCost;
+        const myCoins = (typeof save !== 'undefined' && save) ? Number(save.coins || 0) : 0;
+
+        if (myCoins < price) {
+          if (typeof sfxCrash === 'function') sfxCrash();
+          if (typeof showToast === 'function') showToast(`❌ Нужно ${price.toLocaleString()} монет!`);
+          return;
+        }
+        save.coins -= price;
+        lvls[id] = cur + 1;
+        saveEliteTuning(lvls);
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof showToast === 'function') showToast(`⚡ ${item.name} улучшен до Ур. ${cur + 1}!`);
+        renderEliteTuning();
+      };
+    });
+  }
+  setInterval(renderEliteTuning, 600);
+
+  setInterval(() => {
+    if (document.getElementById('admCtAndEtBox')) return;
+    const fullResetBtn = document.getElementById('admResetAllBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('ПОЛНЫЙ СБРОС'));
+    if (!fullResetBtn || !fullResetBtn.parentNode) return;
+
+    const box = document.createElement('div');
+    box.id = 'admCtAndEtBox';
+    box.style.cssText = 'border:1px solid rgba(255,209,102,0.45);background:rgba(20,16,38,0.75);border-radius:12px;padding:10px;margin:8px 0;text-align:center;';
+    box.innerHTML = `
+      <div style="font-size:12px;color:#ffd166;font-weight:bold;margin-bottom:6px;">🕵️ ТЕСТ КОНТРАКТОВ И СПЕЦ-ТЮНИНГА S+</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <button class="btn btn-gold" id="admCompleteAllCtBtn" style="flex:1;font-size:11.5px;padding:7px;">✅ ВЫПОЛНИТЬ КОНТРАКТЫ</button>
+        <button class="btn btn-dark" id="admResetAllCtBtn" style="flex:1;font-size:11.5px;padding:7px;">🔄 НОВЫЕ КОНТРАКТЫ</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-gold" id="admMaxEtBtn" style="flex:1;font-size:11.5px;padding:7px;">⚡ МАКС. ТЮНИНГ S+</button>
+        <button class="btn btn-dark" id="admResetEtBtn" style="flex:1;font-size:11.5px;padding:7px;">🔄 СБРОС ТЮНИНГА S+</button>
+      </div>
+    `;
+    fullResetBtn.parentNode.insertBefore(box, fullResetBtn);
+
+    document.getElementById('admCompleteAllCtBtn').onclick = () => {
+      const d = loadContracts();
+      d.list.forEach(c => { c.progress = c.target; });
+      saveContracts(d);
+      renderContractsUI();
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof showToast === 'function') showToast('✅ Все 3 контракта выполнены! Забирай награды и кейс.');
+    };
+
+    document.getElementById('admResetAllCtBtn').onclick = () => {
+      saveContracts(createFreshContracts());
+      renderContractsUI();
+      if (typeof showToast === 'function') showToast('🔄 Выдана новая тройка контрактов!');
+    };
+
+    document.getElementById('admMaxEtBtn').onclick = () => {
+      saveEliteTuning({ reactor: 10, hyperturbo: 10, titanshield: 5 });
+      renderEliteTuning();
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (typeof showToast === 'function') showToast('⚡ Весь Спец-Тюнинг S+ прокачан на МАКС!');
+    };
+
+    document.getElementById('admResetEtBtn').onclick = () => {
+      saveEliteTuning({ reactor: 0, hyperturbo: 0, titanshield: 0 });
+      renderEliteTuning();
+      if (typeof showToast === 'function') showToast('🔄 Спец-Тюнинг S+ сброшен до 0 уровня!');
+    };
+  }, 500);
+})();
+</script>
+<!-- === СБРОС СПЕЦ-ТЮНИНГА S+ ПРИ ПЕРЕРОЖДЕНИИ (ПРЕСТИЖЕ) === -->
+<script>
+(function() {
+  const ET_KEY = 'nd_elite_tuning_splus_v1';
+  let lastPrestige = (typeof save !== 'undefined' && save && save.prestige) ? Number(save.prestige) : 0;
+
+  function wipeEliteTuningOnPrestige() {
+    localStorage.setItem(ET_KEY, JSON.stringify({ reactor: 0, hyperturbo: 0, titanshield: 0 }));
+    if (typeof showToast === 'function') {
+      showToast('✨ Перерождение! Элитный Спец-Тюнинг S+ сброшен в 0.');
+    }
+  }
+
+  // 1. Отслеживаем нажатие на кнопку «СОВЕРШИТЬ ПЕРЕРОЖДЕНИЕ»
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if ((btn.textContent || '').includes('СОВЕРШИТЬ ПЕРЕРОЖДЕНИЕ')) {
+      setTimeout(() => {
+        const curP = (typeof save !== 'undefined' && save && save.prestige) ? Number(save.prestige) : 0;
+        if (curP > lastPrestige) {
+          lastPrestige = curP;
+          wipeEliteTuningOnPrestige();
+        }
+      }, 150);
+    }
+  }, true);
+
+  // 2. Страховка: если уровень Престижа вырос любым другим способом
+  setInterval(() => {
+    if (typeof save === 'undefined' || !save) return;
+    const curP = Number(save.prestige || 0);
+    if (curP > lastPrestige) {
+      lastPrestige = curP;
+      wipeEliteTuningOnPrestige();
+    } else if (curP < lastPrestige) {
+      lastPrestige = curP;
+    }
+  }, 500);
 })();
 </script>
 
