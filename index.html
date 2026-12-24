@@ -11054,7 +11054,8 @@ document.querySelectorAll('*').forEach(el => {
     inp.onkeydown = e => { if (e.key === 'Enter') fullOnlineSearch(); };
   }
 })();
-</script><!-- ===== МОДУЛЬ: МАГАЗИН ВРЕМЕННЫХ БУСТЕРОВ (ЦЕНА x10) ===== -->
+</script>
+<!-- ===== МОДУЛЬ: МАГАЗИН ВРЕМЕННЫХ БУСТЕРОВ (ЦЕНА x10) ===== -->
 <div id="boostersMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:98;">
   <h2>⚡ МАГАЗИН БУСТЕРОВ</h2>
   <div class="stats-bar">
@@ -11189,13 +11190,15 @@ document.querySelectorAll('*').forEach(el => {
 (function(){
   if (typeof save === 'undefined' || !save) return;
   if (!save.traveler || typeof save.traveler !== 'object') {
-    save.traveler = { until: 0, slot: -1, items: new Array(), bought: new Array() };
+    save.traveler = { until: 0, slot: -1, items: [], bought: [] };
   }
+  if (!Array.isArray(save.traveler.items)) save.traveler.items = [];
+  if (!Array.isArray(save.traveler.bought)) save.traveler.bought = [];
 
   const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
   const sync = () => { if (typeof persist === 'function') persist(); if (typeof updateMenuUI === 'function') updateMenuUI(); };
 
-  const TRAV_POOL = new Array(
+  const TRAV_POOL = [
     { id: 'rubies_pack', name: '💎 Мешок Рубинов (+15 💎)', old: '6 000 🪙', price: 2500, cur: 'coins', give: () => { save.rubies = (save.rubies || 0) + 15; } },
     { id: 'coins_chest', name: '💰 Сундук Контрабандиста (+12 000 🪙)', old: '15 💎', price: 6, cur: 'rubies', give: () => { save.coins = (save.coins || 0) + 12000; } },
     { id: 'np_boost', name: '🎫 Свиток Неон Пасса (+1500 XP)', old: '8 000 🪙', price: 3200, cur: 'coins', give: () => { save.npXp = (save.npXp || 0) + 1500; } },
@@ -11205,18 +11208,18 @@ document.querySelectorAll('*').forEach(el => {
       save.boosters.hpUntil = Math.max(Date.now(), save.boosters.hpUntil || 0) + 15 * 60 * 1000;
     }},
     { id: 'trav_title', name: '🧙‍♂️ Титул «Избранник Путника»', old: '25 💎', price: 10, cur: 'rubies', give: () => {
-      let ct = new Array(); try { ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || 'null') || new Array(); } catch(e) {}
+      let ct = []; try { ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || 'null') || []; } catch(e) {}
       if (!ct.some(x => x.id === 'mystic_traveler')) {
         ct.push({ id: 'mystic_traveler', name: '🧙‍♂️ Избранник Путника', grad: 'linear-gradient(90deg,#8a2be2,#d580ff,#00f0ff)', hint: 'Куплено у Таинственного Путника' });
         try { localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct)); } catch(e) {}
       }
       save.titleId = 'mystic_traveler';
     }}
-  );
+  ];
 
   function summonTraveler(slotId, endTime) {
     const items = TRAV_POOL.slice().sort(() => Math.random() - 0.5).slice(0, 4).map(x => x.id);
-    save.traveler = { until: endTime || (Date.now() + 3600 * 1000), slot: slotId, items: items, bought: new Array() };
+    save.traveler = { until: endTime || (Date.now() + 3600 * 1000), slot: slotId, items: items, bought: [] };
   }
   function fmtSec(sec) {
     const h = Math.floor(sec / 3600);
@@ -11250,11 +11253,13 @@ document.querySelectorAll('*').forEach(el => {
     if (!list) return;
 
     list.innerHTML = '';
-    const ids = Array.isArray(save.traveler.items) ? save.traveler.items : new Array();
+    const ids = Array.isArray(save.traveler.items) ? save.traveler.items : [];
+    const boughtList = Array.isArray(save.traveler.bought) ? save.traveler.bought : [];
+
     ids.forEach(id => {
       const item = TRAV_POOL.find(x => x.id === id);
       if (!item) return;
-      const sold = (save.traveler.bought || new Array()).includes(id);
+      const sold = boughtList.includes(id);
       const card = document.createElement('div');
       card.className = 'card'; card.style.margin = '0';
       if (!sold) card.style.borderColor = '#d580ff';
@@ -11274,6 +11279,7 @@ document.querySelectorAll('*').forEach(el => {
             if ((save.rubies || 0) < item.price) return msg(`❌ Нужно ${item.price} 💎`);
             save.rubies -= item.price;
           }
+          if (!Array.isArray(save.traveler.bought)) save.traveler.bought = [];
           save.traveler.bought.push(id);
           item.give();
           sync(); renderTraveler();
@@ -11343,6 +11349,7 @@ document.querySelectorAll('*').forEach(el => {
   }, 1000);
 })();
 </script>
+
 <!-- === ПОЛИЦЕЙСКАЯ ПОГОНЯ: ЧАСТЬ 1 === -->
 <style>
   .btn-police {
@@ -28235,7 +28242,7 @@ html, body {
     box.id = 'admMuteWarnBox';
     box.style.cssText = 'width:100%;max-width:330px;background:rgba(255,170,0,0.08);border:1.5px solid #ffaa00;border-radius:12px;padding:10px;margin:8px 0;';
     box.innerHTML = `
-      <div style="font-size:13px;font-weight:900;color:#ffaa00;margin-bottom:6px;text-align:center;">?? МУТЫ И ВАРНЫ (3/3 = БАН)</div>
+      <div style="font-size:13px;font-weight:900;color:#ffaa00;margin-bottom:6px;text-align:center;">🔇 МУТЫ И ВАРНЫ (3/3 = БАН)</div>
       <input type="text" id="admModNickInp" placeholder="Ник игрока..." style="width:100%;padding:7px;border-radius:8px;border:1px solid #ffaa00;background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
       <input type="number" id="admMuteMinsInp" value="15" min="1" placeholder="Минут мута" style="width:100%;padding:7px;border-radius:8px;border:1px solid rgba(255,170,0,0.5);background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
       <div style="display:flex;gap:5px;margin-bottom:5px;">
