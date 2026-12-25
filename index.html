@@ -5390,7 +5390,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     </div>
 
     <div style="display:flex;gap:6px;margin-bottom:10px;">
-      <input type="number" id="ndCustomBidInp" placeholder="Своя ставка (до 1М+)" style="flex:1;padding:8px;border-radius:10px;border:1px solid #ffd166;background:#080c1c;color:#ffd166;font-weight:bold;text-align:center;">
+      <input type="number" id="ndCustomBidInp" placeholder="Своя ставка" style="flex:1;padding:8px;border-radius:10px;border:1px solid #ffd166;background:#080c1c;color:#ffd166;font-weight:bold;text-align:center;">
       <button class="btn btn-gold" id="ndPlaceCustomBidBtn" style="width:auto;padding:8px 12px;font-size:12px;">🔨 СТАВКА</button>
     </div>
 
@@ -6107,7 +6107,7 @@ try {
   function buildBank() {
     if (document.getElementById('neonBankMenu')) return;
     const d = document.createElement('div');
-    d.id = 'neonBankMenu'; d.className = 'screen hidden';
+    d.id = 'neonBankMenu'; d.className = 'screen hidden'; d.style.overflowY = 'auto'; d.style.maxHeight = '100vh'; d.style.paddingBottom = '60px';
     d.innerHTML = '<h2>💸 НЕОНОВЫЙ БАНК</h2>' +
       '<div class="stats-bar"><span id="bkC">🪙 0</span><span id="bkR">💎 0</span></div>' +
       '<div style="display:flex;gap:4px;width:100%;max-width:340px;margin-bottom:8px;">' +
@@ -6120,7 +6120,9 @@ try {
       '<select id="bkCur" style="width:100%;padding:8px;margin:5px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
       '<option value="coins">🪙 Монеты</option><option value="rubies">💎 Рубины</option></select>' +
       '<input id="bkAmt" type="number" class="profile-input" min="1" placeholder="Сумма перевода">' +
-      '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:5px 0;">Комиссия: 5%</div>' +
+      
+      '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:4px 0;">Комиссия: 5%<div style="margin-top:3px;padding:4px 8px;border-radius:8px;border:1px solid #ff4d4d;background:linear-gradient(90deg,rgba(255,40,40,0.25),rgba(255,140,0,0.2));color:#ff7b7b;font-size:10px;line-height:1.2;">⚠️ <b>Осторожно!</b> Не переводите больше <b>450к</b> за раз (бан за дюп)!</div></div>' +
+
       '<button class="btn btn-gold" id="bkSend">🚀 ПЕРЕВЕСТИ</button>' +
       '<div id="bkLogs" style="width:100%;margin-top:8px;font-size:11px;text-align:left;"></div></div>' +
 
@@ -6765,6 +6767,66 @@ try {
   };
 })();
 } catch (e) {}
+</script>
+<!-- ===== АВТО-ФОРМАТ БАЛАНСА И ЧИСЕЛ С ТОЧКАМИ (5.000.000) ===== -->
+<script>
+(function() {
+  const fmtDot = n => Math.floor(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  function formatNumbersInNode(root) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent || ['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'SELECT'].includes(parent.tagName)) continue;
+
+      const txt = node.nodeValue;
+      if (!txt || !/\d{4,}/.test(txt)) continue;
+
+      // Форматируем числа от 4 цифр (исключая годы 2020-2030 и время с двоеточием)
+      const next = txt.replace(/(?<![\d.:-])(\d{4,12})(?![\d.:])/g, (match) => {
+        if (match === '2025' || match === '2026' || match === '2027' || match === '2028') return match;
+        return fmtDot(match);
+      });
+
+      if (next !== txt) node.nodeValue = next;
+    }
+  }
+
+  // Перехватываем updateMenuUI, если она есть, чтобы баланс обновлялся мгновенно без мерцания
+  if (typeof window.updateMenuUI === 'function') {
+    const origUpdate = window.updateMenuUI;
+    window.updateMenuUI = function() {
+      origUpdate.apply(this, arguments);
+      formatNumbersInNode(document.body);
+    };
+  }
+
+  // Наблюдатель за любыми изменениями текста на экране (банк, магазин, босс, биржа)
+  const obs = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.type === 'characterData') {
+        formatNumbersInNode(m.target.parentElement || document.body);
+      } else if (m.addedNodes && m.addedNodes.length) {
+        m.addedNodes.forEach(n => {
+          if (n.nodeType === 1) formatNumbersInNode(n);
+          else if (n.nodeType === 3 && n.parentElement) formatNumbersInNode(n.parentElement);
+        });
+      }
+    }
+  });
+
+  if (document.body) {
+    formatNumbersInNode(document.body);
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  } else {
+    window.addEventListener('DOMContentLoaded', () => {
+      formatNumbersInNode(document.body);
+      obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+  }
+})();
 </script>
 
 <script>
@@ -12664,6 +12726,7 @@ setInterval(() => {
   }, 1000);
 })();
 </script>
+
 <script>
 document.querySelectorAll('*').forEach(el => {
   if (el.children.length === 0 && el.textContent.includes('ВИЗУАЛЬНЫЙ ТЮНИНГ (v2.0)')) {
@@ -12931,6 +12994,7 @@ document.querySelectorAll('*').forEach(el => {
   }
 })();
 </script>
+
 <!-- ===== ПАТЧ: ОНЛАЙН-ПОИСК ИГРОКОВ ЧЕРЕЗ ВСТРОЕННУЮ БАЗУ ИГРЫ ===== -->
 <script>
 (function(){
@@ -13032,6 +13096,7 @@ document.querySelectorAll('*').forEach(el => {
   }
 })();
 </script>
+
 <!-- ===== ПАТЧ: ПОИСК ПО ВСЕМУ СПИСКУ ОНЛАЙН-АККАУНТОВ ===== -->
 <script>
 (function(){
@@ -13265,8 +13330,21 @@ document.querySelectorAll('*').forEach(el => {
   }, 1000);
 })();
 </script>
-<!-- ===== МОДУЛЬ: ТАИНСТВЕННЫЙ ПУТНИК (00:00, 04:00, 08:00, 12:00, 16:00, 20:00) ===== -->
-<div id="travelerMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:99;">
+<!-- ===== МОДУЛЬ: ТАИНСТВЕННЫЙ ПУТНИК + АНИМИРОВАННЫЙ КИБЕР-БОСС ===== -->
+<style>
+  @keyframes cbBossHover { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+  @keyframes cbBossRageHover { 0%, 100% { transform: translate(-1px, 0px); } 25% { transform: translate(1px, -3px); } 50% { transform: translate(-1px, -5px); } 75% { transform: translate(1px, -2px); } }
+  @keyframes cbBossHit { 0%, 100% { transform: translate(0,0) scale(1); } 25% { transform: translate(-6px,3px) scale(0.95); } 50% { transform: translate(6px,-3px) scale(1.05); } 75% { transform: translate(-4px,2px); } }
+  @keyframes cbFlamePulse { 0%, 100% { transform: scaleY(1); opacity: 0.95; } 50% { transform: scaleY(1.35); opacity: 0.75; } }
+  #cbAvatarBox { width: 64px; height: 72px; min-width: 64px; animation: cbBossHover 2.5s ease-in-out infinite; cursor: pointer; }
+  #cbAvatarBox.rage { animation: cbBossRageHover 0.35s ease-in-out infinite; }
+  #cbAvatarBox.dead { animation: none; opacity: 0.55; filter: grayscale(0.85); }
+  #cbAvatarBox.hit { animation: cbBossHit 0.3s ease-in-out !important; }
+  .cb-flame { transform-origin: 50px 76px; animation: cbFlamePulse 0.2s ease-in-out infinite; }
+  .cb-title-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: bold; font-size: 11px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.85); margin: 3px 0; box-shadow: 0 0 10px rgba(255,255,255,0.22); }
+</style>
+
+<div id="travelerMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:200;background:#070712 !important;">
   <h2>🧙‍♂️ ТАИНСТВЕННЫЙ ПУТНИК</h2>
   <div class="profile-card" style="padding:12px;">
     <div style="font-size:13px;color:#d580ff;font-weight:bold;">«Я приехал в город на 1 час с редкими скидками!»</div>
@@ -13276,23 +13354,54 @@ document.querySelectorAll('*').forEach(el => {
   <button class="btn btn-dark" onclick="document.getElementById('travelerMenu').classList.add('hidden')">◀ В ГЛАВНОЕ МЕНЮ</button>
 </div>
 
+<div id="cyberBossMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:200;background:#070712 !important;overflow-y:auto;padding:12px 12px 75px 12px;">
+  <h2 style="margin-bottom:8px;">👾 РЕЙД: КИБЕР-БОСС</h2>
+
+  <div id="cbCardBox" style="width:100%;max-width:340px;background:linear-gradient(135deg,#0d081c,#1f0618);border:1.5px solid #ff007f;border-radius:14px;padding:12px;box-shadow:0 0 18px rgba(255,0,127,0.3);margin-bottom:10px;box-sizing:border-box;transition:border-color 0.3s, box-shadow 0.3s;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+      <div id="cbAvatarBox"></div>
+      <div style="text-align:left;flex:1;">
+        <div id="cbName" style="font-size:15px;color:#00f0ff;font-weight:bold;letter-spacing:0.5px;">ЗАГРУЗКА...</div>
+        <div id="cbPhrase" style="font-size:12px;color:#eef6ff;margin-top:3px;font-style:italic;">«Подключение к арене...»</div>
+        <div id="cbStatusBadge" style="font-size:11px;color:#ffd166;margin-top:4px;font-weight:bold;">Ожидание сервера...</div>
+      </div>
+    </div>
+
+    <div style="width:100%;background:#121226;border:1.5px solid #ff0055;border-radius:10px;height:24px;overflow:hidden;position:relative;box-shadow:inset 0 0 8px #000;">
+      <div id="cbHpBar" style="background:linear-gradient(90deg,#ff0055,#ff6a00);height:100%;width:100%;transition:width 0.3s;"></div>
+      <div id="cbHpText" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#fff;text-shadow:0 1px 3px #000, 0 0 6px #000;">5.000.000 / 5.000.000 HP</div>
+    </div>
+  </div>
+
+  <div id="cbRewardsPreview" style="width:100%;max-width:340px;background:rgba(255,209,102,0.07);border:1px solid rgba(255,209,102,0.4);border-radius:12px;padding:8px 10px;margin-bottom:10px;text-align:left;font-size:11px;box-sizing:border-box;"></div>
+
+  <div id="cbActions" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
+  <div id="cbMyDmg" class="profile-card" style="width:100%;max-width:340px;padding:8px;font-size:12px;color:#00ff88;margin-bottom:10px;box-sizing:border-box;">Твой урон: 0</div>
+
+  <div style="width:100%;max-width:340px;margin-bottom:12px;">
+    <div style="font-size:12px;font-weight:bold;color:#ffd166;margin-bottom:6px;">🏆 ТОП УРОНА ЗА ЭТОГО БОССА:</div>
+    <div id="cbTopList" style="display:flex;flex-direction:column;gap:4px;font-size:11px;"></div>
+  </div>
+  <button class="btn btn-dark" onclick="document.getElementById('cyberBossMenu').classList.add('hidden')">◀ В ГЛАВНОЕ МЕНЮ</button>
+</div>
 <script>
 (function(){
   if (typeof save === 'undefined' || !save) return;
-  if (!save.traveler || typeof save.traveler !== 'object') {
-    save.traveler = { until: 0, slot: -1, items: [], bought: [] };
-  }
+  if (!save.traveler || typeof save.traveler !== 'object') save.traveler = { until: 0, slot: -1, items: [], bought: [] };
   if (!Array.isArray(save.traveler.items)) save.traveler.items = [];
   if (!Array.isArray(save.traveler.bought)) save.traveler.bought = [];
 
   const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
   const sync = () => { if (typeof persist === 'function') persist(); if (typeof updateMenuUI === 'function') updateMenuUI(); };
+  const getNick = () => ((typeof getAccNick === 'function' && getAccNick()) || (save.profile && save.profile.nick) || save.nick || 'Ded123').trim();
+  const isOnline = () => (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function');
+  const fmtNum = n => Math.floor(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
   const TRAV_POOL = [
-    { id: 'rubies_pack', name: '💎 Мешок Рубинов (+15 💎)', old: '6 000 🪙', price: 2500, cur: 'coins', give: () => { save.rubies = (save.rubies || 0) + 15; } },
-    { id: 'coins_chest', name: '💰 Сундук Контрабандиста (+12 000 🪙)', old: '15 💎', price: 6, cur: 'rubies', give: () => { save.coins = (save.coins || 0) + 12000; } },
-    { id: 'np_boost', name: '🎫 Свиток Неон Пасса (+1500 XP)', old: '8 000 🪙', price: 3200, cur: 'coins', give: () => { save.npXp = (save.npXp || 0) + 1500; } },
-    { id: 'xp_mega', name: '⭐ Эликсир Легенды (+2500 XP)', old: '9 000 🪙', price: 3800, cur: 'coins', give: () => { save.xp = (save.xp || 0) + 2500; } },
+    { id: 'rubies_pack', name: '💎 Мешок Рубинов (+15 💎)', old: '6.000 🪙', price: 2500, cur: 'coins', give: () => { save.rubies = (save.rubies || 0) + 15; } },
+    { id: 'coins_chest', name: '💰 Сундук Контрабандиста (+12.000 🪙)', old: '15 💎', price: 6, cur: 'rubies', give: () => { save.coins = (save.coins || 0) + 12000; } },
+    { id: 'np_boost', name: '🎫 Свиток Неон Пасса (+1500 XP)', old: '8.000 🪙', price: 3200, cur: 'coins', give: () => { save.npXp = (save.npXp || 0) + 1500; } },
+    { id: 'xp_mega', name: '⭐ Эликсир Легенды (+2500 XP)', old: '9.000 🪙', price: 3800, cur: 'coins', give: () => { save.xp = (save.xp || 0) + 2500; } },
     { id: 'ghost_shield', name: '👻 Призрак + 🛡 Броня (15 мин)', old: '12 💎', price: 5, cur: 'rubies', give: () => {
       save.ghostPass = true; save.boosters = save.boosters || { coinsUntil: 0, xpUntil: 0, hpUntil: 0 };
       save.boosters.hpUntil = Math.max(Date.now(), save.boosters.hpUntil || 0) + 15 * 60 * 1000;
@@ -13307,31 +13416,175 @@ document.querySelectorAll('*').forEach(el => {
     }}
   ];
 
+  const BOSS_VISUALS = [
+    {
+      color: '#00f0ff', flame: '#0088ff',
+      phrases: { calm: '«Мои лазеры испепелят твой бампер!»', angry: '«Неплохо царапаешь, но это разминка!»', panic: '«КРИТИЧЕСКИЙ ПЕРЕГРЕВ! Я ЗАБЕРУ ВАС С СОБОЙ!»', dead: '«Система... отключена...»' },
+      crown: c => `<path d="M50 4L38 18H62L50 4Z" fill="${c}"/>`
+    },
+    {
+      color: '#00ff88', flame: '#00cc55',
+      phrases: { calm: '«Ошибка 404: твой дрифт не найден!»', angry: '«Обнаружен взлом брони! Активирую защиту!»', panic: '«СБОЙ ЯДРА 99%! УНИЧТОЖИТЬ ВСЕХ!»', dead: '«Код разрушен...»' },
+      crown: c => `<circle cx="50" cy="8" r="5" fill="${c}"/><line x1="50" y1="8" x2="50" y2="18" stroke="${c}" stroke-width="4"/>`
+    },
+    {
+      color: '#ff007f', flame: '#ff3366',
+      phrases: { calm: '«Склонись перед мощью мегаполиса!»', angry: '«Ты посмел поцарапать мой корпус?!»', panic: '«ЯРОСТЬ ТИТАНА! СЕЙЧАС ВСЁ ВЗОРВЁТСЯ!»', dead: '«Титаны... тоже падают...»' },
+      crown: c => `<path d="M22 18L14 4L34 14L50 2L66 14L86 4L78 18Z" fill="${c}"/>`
+    },
+    {
+      color: '#ff9f1c', flame: '#ff5500',
+      phrases: { calm: '«Никто не обгонит мою тень!»', angry: '«Жарко становится! Врубаю форсаж!»', panic: '«ТУРБИНЫ НА ПРЕДЕЛЕ! ПОЛНЫЙ ГАЗ!»', dead: '«Финиш...»' },
+      crown: c => `<path d="M16 24L6 10L24 18M84 24L94 10L76 18" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`
+    }
+  ];
+
+  const B_PREF = ['КИБЕР', 'НЕО', 'ОМЕГА', 'АЛЬФА', 'КВАНТ', 'ПЛАЗМА', 'ТЕХНО', 'МЕГА', 'ГИПЕР', 'УЛЬТРА', 'ХРОМ', 'ТЕНЕВОЙ', 'АСТРАЛ', 'ЯДЕРНЫЙ', 'ТУРБО', 'ШТОРМ', 'ТИТАН', 'ДРАКОН', 'ХАОС', 'БЕЗДНА', 'ЛАЗЕР', 'КОСМО', 'ЖЕЛЕЗНЫЙ', 'БЕЗУМНЫЙ', 'ТЕМНЫЙ', 'КРАСНЫЙ', 'АБСОЛЮТ', 'ВЕЧНЫЙ', 'ИМПУЛЬС', 'ЭЛЕКТРО'];
+  const B_BASE = ['ЛЕВИАФАН', 'ТИТАН', 'ДРИФТЕР', 'СТРАЖ', 'КОЛОСС', 'ЖНЕЦ', 'ФАНТОМ', 'ГОЛЕМ', 'ХИЩНИК', 'КАРАТЕЛЬ', 'РАЗРУШИТЕЛЬ', 'АРХОНТ', 'ДЕМОН', 'ВАЛЬКИРИЯ', 'ЦЕНТУРИОН', 'МОЛОТ', 'ВИХРЬ', 'КРАКЕН', 'ЦЕРБЕР', 'ФЕНИКС', 'ОРАКУЛ', 'ВЛАДЫКА', 'БЕРСЕРК', 'ПРИЗРАК', 'МЕХАНОИД', 'СИНТЕТИК', 'БОСС-Х', 'ПОВЕЛИТЕЛЬ', 'АВАНГАРД', 'МОНСТР', 'ТЕРМИНАТОР', 'ПАЛАЧ', 'ГЕНЕРАТОР', 'РЕАКТОР', 'ДОМИНАТОР'];
+
+  function generateUniqueBossName(historyList) {
+    const used = Array.isArray(historyList) ? historyList : [];
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const p = B_PREF[Math.floor(Math.random() * B_PREF.length)];
+      const b = B_BASE[Math.floor(Math.random() * B_BASE.length)];
+      const full = `${p}-${b}`;
+      if (!used.includes(full)) return full;
+    }
+    return `${B_PREF[Math.floor(Math.random() * B_PREF.length)]}-${B_BASE[Math.floor(Math.random() * B_BASE.length)]}`;
+  }
+  const T_EMOJIS = ['⚡', '👑', '🔥', '🐉', '💀', '🌌', '⚔️', '💎', '🛸', '☢️', '🔮', '🦾', '🌪️', '☄️', '👁️', '🩸', '🧬', '🔱', '💠', '🏆'];
+  const T_ADJ = ['Неоновый', 'Кибернетический', 'Абсолютный', 'Бессмертный', 'Квантовый', 'Плазменный', 'Теневой', 'Космический', 'Безумный', 'Сверхзвуковой', 'Железный', 'Тёмный', 'Легендарный', 'Хромированный', 'Яростный'];
+  const T_NOUN = ['Палач', 'Император', 'Охотник', 'Разрушитель', 'Фантом', 'Владыка', 'Хищник', 'Завоеватель', 'Страж', 'Титан', 'Каратель', 'Демон', 'Гонщик', 'Архитектор', 'Повелитель'];
+  const T_GRADS = [
+    'linear-gradient(90deg,#ff0055,#ff7b00)', 'linear-gradient(90deg,#ffd166,#ff9f1c,#ff007f)',
+    'linear-gradient(90deg,#00f0ff,#0066ff,#8a2be2)', 'linear-gradient(90deg,#00ff88,#00b4d8)',
+    'linear-gradient(90deg,#ff3300,#ff007f)', 'linear-gradient(90deg,#8a2be2,#ff007f,#00f0ff)',
+    'linear-gradient(90deg,#ff1e56,#ffac41)', 'linear-gradient(90deg,#00c9ff,#92fe9d)',
+    'linear-gradient(90deg,#f953c6,#b91d73)', 'linear-gradient(90deg,#f7971e,#ffd200)'
+  ];
+
+  function generateRandomBossTitle() {
+    const eIdx = Math.floor(Math.random() * T_EMOJIS.length);
+    const aIdx = Math.floor(Math.random() * T_ADJ.length);
+    const nIdx = Math.floor(Math.random() * T_NOUN.length);
+    const gIdx = Math.floor(Math.random() * T_GRADS.length);
+    return { id: `boss_t_${eIdx}_${aIdx}_${nIdx}`, name: `${T_EMOJIS[eIdx]} ${T_ADJ[aIdx]} ${T_NOUN[nIdx]}`, grad: T_GRADS[gIdx] };
+  }
+
+  const BOSS_CFG = { path: '/cyber_boss', cooldownMs: 3600 * 1000, freeHitCdMs: 300 * 1000, paidHitCost: 50000, paidHitDmg: 150000 };
+  let bossData = null, bossBusy = false;
+
+  function getBossMood(hp, maxHp, status) {
+    if (status !== 'active' || hp <= 0) return 'dead';
+    const pct = (hp / maxHp) * 100;
+    if (pct >= 75) return 'calm';
+    if (pct >= 40) return 'angry';
+    return 'panic';
+  }
+
+  function renderBossSvg(typeIdx, mood) {
+    const t = BOSS_VISUALS[typeIdx % BOSS_VISUALS.length] || BOSS_VISUALS[0];
+    const c = mood === 'dead' ? '#666' : (mood === 'panic' ? '#ff2a55' : (mood === 'angry' ? '#ffd166' : t.color));
+    const fl = mood === 'panic' ? '#ff0044' : (mood === 'angry' ? '#ff9900' : t.flame);
+
+    let eyes = `<rect x="27" y="37" width="14" height="9" rx="4" fill="${c}"/><rect x="59" y="37" width="14" height="9" rx="4" fill="${c}"/>`;
+    let mouth = `<path d="M35 58Q50 65 65 58" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    let cracks = '';
+
+    if (mood === 'angry') {
+      eyes = `<path d="M26 36L42 42M74 36L58 42" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="35" cy="44" r="3.5" fill="${c}"/><circle cx="65" cy="44" r="3.5" fill="${c}"/>`;
+      mouth = `<path d="M34 61Q50 53 66 61" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+      cracks = `<path d="M20 24L30 31L26 36" stroke="#ff9f1c" stroke-width="2" fill="none"/>`;
+    } else if (mood === 'panic') {
+      eyes = `<path d="M27 36L41 46M41 36L27 46M59 36L73 46M73 36L59 46" stroke="#ff2a55" stroke-width="4" stroke-linecap="round"/>`;
+      mouth = `<path d="M32 60L41 54L50 60L59 54L68 60" stroke="#ff2a55" stroke-width="3.5" fill="none"/>`;
+      cracks = `<path d="M20 24L32 32L27 38M80 26L68 35L74 42M46 72L52 63" stroke="#ff2a55" stroke-width="2.5" fill="none"/>`;
+    } else if (mood === 'dead') {
+      eyes = `<line x1="27" y1="41" x2="41" y2="41" stroke="#666" stroke-width="3.5"/><line x1="59" y1="41" x2="73" y2="41" stroke="#666" stroke-width="3.5"/>`;
+      mouth = `<line x1="36" y1="59" x2="64" y2="59" stroke="#666" stroke-width="3"/>`;
+      cracks = `<path d="M20 24L32 32L27 38M80 26L68 35L74 42" stroke="#555" stroke-width="2" fill="none"/>`;
+    }
+
+    const flameBlock = mood === 'dead' ? '' : `<g class="cb-flame"><path d="M25 78L31 106L37 78Z" fill="${fl}"/><path d="M28 78L31 94L34 78Z" fill="#fff"/><path d="M63 78L69 106L75 78Z" fill="${fl}"/><path d="M66 78L69 94L72 78Z" fill="#fff"/></g>`;
+    const crownHtml = typeof t.crown === 'function' ? t.crown(c) : t.crown;
+
+    return `<svg viewBox="0 0 100 112" fill="none" style="width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 8px ${c});">
+      <path d="M18 46L5 58V74L18 68Z" fill="#0d1124" stroke="${c}" stroke-width="2.5"/>
+      <path d="M82 46L95 58V74L82 68Z" fill="#0d1124" stroke="${c}" stroke-width="2.5"/>
+      <rect x="24" y="72" width="14" height="6" rx="2" fill="#0b1020" stroke="${c}" stroke-width="2.5"/>
+      <rect x="62" y="72" width="14" height="6" rx="2" fill="#0b1020" stroke="${c}" stroke-width="2.5"/>
+      ${flameBlock}${crownHtml}
+      <rect x="18" y="18" width="64" height="54" rx="15" fill="#0b0e1f" stroke="${c}" stroke-width="4"/>
+      ${cracks}${eyes}${mouth}
+    </svg>`;
+  }
+
+  function buildNewBossObj(id, prevBoss) {
+    const prevType = (prevBoss && typeof prevBoss.typeIdx === 'number') ? prevBoss.typeIdx : -1;
+    let typeIdx = Math.floor(Math.random() * BOSS_VISUALS.length);
+    if (typeIdx === prevType) typeIdx = (typeIdx + 1) % BOSS_VISUALS.length;
+
+    const history = (prevBoss && Array.isArray(prevBoss.nameHistory)) ? prevBoss.nameHistory.slice(0, 14) : [];
+    if (prevBoss && prevBoss.name && !history.includes(prevBoss.name)) history.unshift(prevBoss.name);
+
+    const uniqueName = generateUniqueBossName(history);
+    const updatedHistory = [uniqueName, ...history].slice(0, 15);
+    const rndTitle = generateRandomBossTitle();
+
+    const steps = 2 + Math.floor(Math.random() * 19);
+    const maxHp = steps * 500000;
+    const scale = maxHp / 10000000;
+
+    const r1c = Math.min(440000, Math.round((160000 + 280000 * scale) / 5000) * 5000);
+    const r1r = Math.round(100 + 350 * scale);
+    const r2c = Math.round((r1c * 0.5) / 5000) * 5000;
+    const r2r = Math.round(r1r * 0.5);
+    const r3c = Math.round((r1c * 0.25) / 5000) * 5000;
+    const r3r = Math.round(r1r * 0.25);
+    const othC = Math.round((15000 + 15000 * scale) / 1000) * 1000;
+    const othR = Math.round(10 + 15 * scale);
+    const minDmg = Math.max(5000, Math.round((maxHp * 0.0025) / 5000) * 5000);
+
+    return {
+      bossId: id, typeIdx: typeIdx, name: uniqueName, nameHistory: updatedHistory,
+      hp: maxHp, maxHp: maxHp, minDmg: minDmg, status: 'active', respawnAt: 0,
+      rewards: {
+        r1: { coins: r1c, rubies: r1r, titleId: rndTitle.id, titleName: rndTitle.name, titleGrad: rndTitle.grad },
+        r2: { coins: r2c, rubies: r2r },
+        r3: { coins: r3c, rubies: r3r },
+        other: { coins: othC, rubies: othR }
+      },
+      damageLog: {}, claimed: {}
+    };
+  }
   function summonTraveler(slotId, endTime) {
     const items = TRAV_POOL.slice().sort(() => Math.random() - 0.5).slice(0, 4).map(x => x.id);
     save.traveler = { until: endTime || (Date.now() + 3600 * 1000), slot: slotId, items: items, bought: [] };
   }
   function fmtSec(sec) {
-    const h = Math.floor(sec / 3600);
-    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-    const s = String(sec % 60).padStart(2, '0');
+    const h = Math.floor(sec / 3600), m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0'), s = String(sec % 60).padStart(2, '0');
     return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
   }
 
   const playBtn = document.getElementById('playBtn');
   if (playBtn && !document.getElementById('travelerMenuBtn')) {
     const tb = document.createElement('button');
-    tb.id = 'travelerMenuBtn';
-    tb.className = 'btn btn-ghost';
-    tb.style.margin = '4px 0';
+    tb.id = 'travelerMenuBtn'; tb.className = 'btn btn-ghost'; tb.style.margin = '4px 0';
     playBtn.parentElement.insertBefore(tb, playBtn);
     tb.onclick = () => {
-      if ((save.traveler.until || 0) <= Date.now()) {
-        return msg('🧙‍♂️ Путник приходит в 00:00, 04:00, 08:00, 12:00, 16:00, 20:00 на 1 час!');
-      }
-      renderTraveler();
-      const m = document.getElementById('travelerMenu');
-      if (m) m.classList.remove('hidden');
+      if ((save.traveler.until || 0) <= Date.now()) return msg('🧙‍♂️ Путник приходит в 00:00, 04:00, 08:00, 12:00, 16:00, 20:00 на 1 час!');
+      renderTraveler(); document.getElementById('travelerMenu').classList.remove('hidden');
+    };
+  }
+  if (playBtn && !document.getElementById('cyberBossMenuBtn')) {
+    const bb = document.createElement('button');
+    bb.id = 'cyberBossMenuBtn'; bb.className = 'btn btn-ghost';
+    bb.style.cssText = 'margin:4px 0;border-color:#ff007f;color:#ff80bf;';
+    bb.textContent = '👾 КИБЕР-БОСС (РЕЙД СЕРВЕРА)';
+    playBtn.parentElement.insertBefore(bb, playBtn);
+    bb.onclick = () => {
+      document.getElementById('cyberBossMenu').classList.remove('hidden');
+      loadBossFromServer();
     };
   }
 
@@ -13353,7 +13606,7 @@ document.querySelectorAll('*').forEach(el => {
       const card = document.createElement('div');
       card.className = 'card'; card.style.margin = '0';
       if (!sold) card.style.borderColor = '#d580ff';
-      const pStr = item.cur === 'coins' ? `🪙 ${item.price}` : `💎 ${item.price}`;
+      const pStr = item.cur === 'coins' ? `🪙 ${fmtNum(item.price)}` : `💎 ${fmtNum(item.price)}`;
       card.innerHTML = `<div><b>${item.name}</b><br><span style="font-size:11px;color:#aaa;">Было: <s style="color:#ff7597;">${item.old}</s> → <b style="color:#00ff88;">${pStr}</b></span></div>`;
 
       const b = document.createElement('button');
@@ -13363,10 +13616,10 @@ document.querySelectorAll('*').forEach(el => {
         b.textContent = 'ЗАБРАТЬ';
         b.onclick = () => {
           if (item.cur === 'coins') {
-            if ((save.coins || 0) < item.price) return msg(`❌ Нужно ${item.price} 🪙`);
+            if ((save.coins || 0) < item.price) return msg(`❌ Нужно ${fmtNum(item.price)} 🪙`);
             save.coins -= item.price;
           } else {
-            if ((save.rubies || 0) < item.price) return msg(`❌ Нужно ${item.price} 💎`);
+            if ((save.rubies || 0) < item.price) return msg(`❌ Нужно ${fmtNum(item.price)} 💎`);
             save.rubies -= item.price;
           }
           if (!Array.isArray(save.traveler.bought)) save.traveler.bought = [];
@@ -13381,6 +13634,217 @@ document.querySelectorAll('*').forEach(el => {
     });
   }
 
+  async function loadBossFromServer() {
+    if (!isOnline()) {
+      document.getElementById('cbStatusBadge').textContent = '❌ Нет подключения к серверу';
+      return;
+    }
+    try {
+      let b = await onlineGet(BOSS_CFG.path);
+      if (!b || !b.rewards || (b.status === 'cooldown' && Date.now() >= b.respawnAt)) {
+        const nextId = (b && b.bossId) ? (b.bossId + 1) : 1;
+        b = buildNewBossObj(nextId, b);
+        await onlinePut(BOSS_CFG.path, b);
+      }
+      bossData = b;
+      renderBoss(b);
+    } catch (e) {
+      document.getElementById('cbStatusBadge').textContent = '⚠️ Ошибка загрузки данных босса';
+    }
+  }
+  let lastFaceKey = '';
+  function renderBoss(b) {
+    if (!b) return;
+    const nick = getNick();
+    const tIdx = (typeof b.typeIdx === 'number') ? b.typeIdx : (b.bossId % BOSS_VISUALS.length);
+    const t = BOSS_VISUALS[tIdx % BOSS_VISUALS.length];
+    const mood = getBossMood(b.hp, b.maxHp, b.status);
+    const moodColor = mood === 'dead' ? '#666' : (mood === 'panic' ? '#ff2a55' : (mood === 'angry' ? '#ffd166' : t.color));
+    const reqDmg = b.minDmg || 10000;
+
+    document.getElementById('cbName').textContent = `${b.name} #${b.bossId}`;
+    document.getElementById('cbName').style.color = moodColor;
+    document.getElementById('cbPhrase').textContent = (t.phrases && t.phrases[mood]) || '«К бою!»';
+    document.getElementById('cbCardBox').style.borderColor = moodColor;
+
+    const avBox = document.getElementById('cbAvatarBox');
+    const faceKey = tIdx + '_' + mood;
+    if (lastFaceKey !== faceKey) {
+      avBox.innerHTML = renderBossSvg(tIdx, mood);
+      avBox.classList.toggle('rage', mood === 'panic');
+      avBox.classList.toggle('dead', mood === 'dead');
+      lastFaceKey = faceKey;
+    }
+
+    const pct = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100));
+    document.getElementById('cbHpBar').style.width = pct + '%';
+    document.getElementById('cbHpText').textContent = `${fmtNum(b.hp)} / ${fmtNum(b.maxHp)} HP (${Math.ceil(pct)}%)`;
+
+    const rw = b.rewards || buildNewBossObj(b.bossId, b).rewards;
+    const tGrad = rw.r1.titleGrad || 'linear-gradient(90deg,#ff7b00,#ff007f)';
+    document.getElementById('cbRewardsPreview').innerHTML =
+      `<div style="font-weight:bold;color:#ffd166;margin-bottom:5px;">🎁 НАГРАДЫ ЗА ПОБЕДУ (Сложность: ${(b.maxHp/1000000).toFixed(1)}M HP):</div>` +
+      `<div style="margin-bottom:4px;">🥇 <b>1 место:</b> <span class="cb-title-pill" style="background:${tGrad};">${rw.r1.titleName}</span><br><span style="margin-left:18px;color:#fff;">+ 🪙 <b>${fmtNum(rw.r1.coins)}</b> + 💎 <b>${fmtNum(rw.r1.rubies)}</b></span></div>` +
+      `<div style="margin-bottom:2px;">🥈 <b>2 место:</b> 🪙 ${fmtNum(rw.r2.coins)} + 💎 ${fmtNum(rw.r2.rubies)}</div>` +
+      `<div style="margin-bottom:2px;">🥉 <b>3 место:</b> 🪙 ${fmtNum(rw.r3.coins)} + 💎 ${fmtNum(rw.r3.rubies)}</div>` +
+      `<div style="color:#aaa;">🎖 <b>Участникам (от ${fmtNum(reqDmg)} урона):</b> 🪙 ${fmtNum(rw.other.coins)} + 💎 ${fmtNum(rw.other.rubies)}</div>`;
+
+    const myDmg = (b.damageLog && b.damageLog[nick]) || 0;
+    document.getElementById('cbMyDmg').textContent = `Твой урон: ${fmtNum(myDmg)} (Мин. для приза: ${fmtNum(reqDmg)})`;
+
+    const act = document.getElementById('cbActions');
+    const st = document.getElementById('cbStatusBadge');
+
+    if (b.status === 'active') {
+      st.textContent = mood === 'panic' ? '🚨 ЯРОСТЬ БЕРСЕРКА! ДОБИВАЙ!' : (mood === 'angry' ? '⚠️ БРОНЯ ПОВРЕЖДЕНА!' : '🔥 БОСС ЖИВ! Атакуй с сервером');
+      st.style.color = moodColor;
+      const last = Number(localStorage.getItem('lastBossFreeHit') || 0);
+      const left = Math.max(0, Math.ceil((BOSS_CFG.freeHitCdMs - (Date.now() - last)) / 1000));
+      act.innerHTML = '';
+
+      const bFree = document.createElement('button');
+      bFree.className = 'btn ' + (left > 0 ? 'btn-dark' : 'btn-gold');
+      bFree.disabled = left > 0 || bossBusy;
+      bFree.textContent = left > 0 ? `⏳ Бесплатный удар (${fmtSec(left)})` : '⚔️ БЕСПЛАТНЫЙ УДАР (+5.000 HP)';
+      bFree.onclick = () => hitBoss(false);
+
+      const bPaid = document.createElement('button');
+      bPaid.className = 'btn btn-gold';
+      bPaid.disabled = bossBusy;
+      bPaid.textContent = '🚀 ОРБИТАЛЬНЫЙ ЗАЛП (-50.000 🪙 / +150.000 HP)';
+      bPaid.onclick = () => hitBoss(true);
+
+      act.appendChild(bFree);
+      act.appendChild(bPaid);
+    } else {
+      const sec = Math.max(0, Math.ceil((b.respawnAt - Date.now()) / 1000));
+      st.textContent = `💀 ПОВЕРЖЕН (Добил: ${b.killer || 'Сервер'}) • Новый через ${fmtSec(sec)}`;
+      st.style.color = '#ff6b6b';
+      const claimed = b.claimed && b.claimed[nick];
+      act.innerHTML = '';
+
+      if (myDmg >= reqDmg && !claimed) {
+        const bClaim = document.createElement('button');
+        bClaim.className = 'btn btn-gold btn-glow';
+        bClaim.disabled = bossBusy;
+        bClaim.textContent = '🎁 ЗАБРАТЬ НАГРАДУ ЗА БОССА';
+        bClaim.onclick = claimBossReward;
+        act.appendChild(bClaim);
+      } else if (claimed) {
+        act.innerHTML = '<div style="text-align:center;color:#00ff88;font-size:12px;padding:8px;">✅ Награда за этого босса уже получена!</div>';
+      } else {
+        act.innerHTML = `<div style="text-align:center;color:#888;font-size:11px;padding:8px;">Недостаточно урона для приза (нужно ${fmtNum(reqDmg)}+)</div>`;
+      }
+    }
+
+    const top = document.getElementById('cbTopList');
+    if (!b.damageLog) {
+      top.innerHTML = '<div style="color:#666;">Пока никто не нанёс урон</div>';
+    } else {
+      top.innerHTML = Object.entries(b.damageLog).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, d], i) =>
+        `<div style="display:flex;justify-content:space-between;padding:4px 8px;background:rgba(255,255,255,0.04);border-radius:6px;"><span>#${i + 1} <b>${n}</b></span><span style="color:${moodColor};">${fmtNum(d)} HP</span></div>`
+      ).join('');
+    }
+  }
+
+  function shakeBossAvatar() {
+    const av = document.getElementById('cbAvatarBox');
+    if (!av) return;
+    av.classList.remove('hit');
+    void av.offsetWidth;
+    av.classList.add('hit');
+  }
+
+  async function hitBoss(paid) {
+    if (bossBusy || !isOnline()) return;
+    const nick = getNick();
+    if (!paid) {
+      const last = Number(localStorage.getItem('lastBossFreeHit') || 0);
+      if (Date.now() - last < BOSS_CFG.freeHitCdMs) return;
+    } else if ((save.coins || 0) < BOSS_CFG.paidHitCost) {
+      return msg(`❌ Нужно ${fmtNum(BOSS_CFG.paidHitCost)} 🪙!`);
+    }
+
+    bossBusy = true;
+    try {
+      const b = await onlineGet(BOSS_CFG.path);
+      if (!b || b.status !== 'active' || b.hp <= 0) {
+        await loadBossFromServer();
+        return msg('⚠️ Босс уже повержен!');
+      }
+      const dmg = paid ? BOSS_CFG.paidHitDmg : 5000;
+      const realDmg = Math.min(b.hp, dmg);
+      b.hp -= realDmg;
+      if (!b.damageLog) b.damageLog = {};
+      b.damageLog[nick] = (b.damageLog[nick] || 0) + realDmg;
+      if (b.hp <= 0) {
+        b.hp = 0; b.status = 'cooldown'; b.respawnAt = Date.now() + BOSS_CFG.cooldownMs; b.killer = nick;
+      }
+      await onlinePut(BOSS_CFG.path, b);
+
+      if (paid) { save.coins -= BOSS_CFG.paidHitCost; sync(); }
+      else localStorage.setItem('lastBossFreeHit', String(Date.now()));
+
+      shakeBossAvatar();
+      bossData = b;
+      renderBoss(b);
+      msg(`💥 Нанесено ${fmtNum(realDmg)} урона боссу!`);
+    } catch (e) {
+      msg('❌ Ошибка сети при атаке!');
+    } finally {
+      bossBusy = false;
+    }
+  }
+  async function claimBossReward() {
+    if (bossBusy || !isOnline()) return;
+    const nick = getNick();
+    bossBusy = true;
+    try {
+      const b = await onlineGet(BOSS_CFG.path);
+      if (!b || b.status !== 'cooldown') return msg('⚠️ Босс ещё не повержен!');
+      const reqDmg = b.minDmg || 10000;
+      if (((b.damageLog && b.damageLog[nick]) || 0) < reqDmg) return msg('❌ Недостаточно урона!');
+      if (b.claimed && b.claimed[nick]) return msg('✅ Награда уже получена!');
+
+      if (!b.claimed) b.claimed = {};
+      b.claimed[nick] = true;
+      await onlinePut(BOSS_CFG.path, b);
+
+      const rank = Object.entries(b.damageLog).sort((a, b) => b[1] - a[1]).findIndex(x => x[0] === nick) + 1;
+      const rw = b.rewards || buildNewBossObj(b.bossId, b).rewards;
+      let c = rw.other.coins, r = rw.other.rubies, titleMsg = '';
+
+      if (rank === 1) {
+        c = rw.r1.coins; r = rw.r1.rubies;
+        if (rw.r1.titleId) {
+          let ct = []; try { ct = JSON.parse(localStorage.getItem('neonDriftCustomTitles') || 'null') || []; } catch(e) {}
+          if (!ct.some(x => x.id === rw.r1.titleId)) {
+            ct.push({ id: rw.r1.titleId, name: rw.r1.titleName, grad: rw.r1.titleGrad, hint: 'Топ-1 урон по Кибер-Боссу' });
+            try { localStorage.setItem('neonDriftCustomTitles', JSON.stringify(ct)); } catch(e) {}
+          }
+          save.titleId = rw.r1.titleId;
+          save.activeTitleObj = { id: rw.r1.titleId, name: rw.r1.titleName, grad: rw.r1.titleGrad };
+          titleMsg = ` + Титул «${rw.r1.titleName}»`;
+        }
+      } else if (rank === 2) { c = rw.r2.coins; r = rw.r2.rubies; }
+      else if (rank === 3) { c = rw.r3.coins; r = rw.r3.rubies; }
+
+      window._bankSafeIncomeUntil = Date.now() + 8000;
+      window._bankLastSafeAmount = (window._bankLastSafeAmount || 0) + c;
+      save.coins = (save.coins || 0) + c;
+      save.rubies = (save.rubies || 0) + r;
+      sync();
+
+      bossData = b;
+      renderBoss(b);
+      msg(`🏆 Место #${rank}: +${fmtNum(c)} 🪙, +${fmtNum(r)} 💎${titleMsg}!`);
+    } catch (e) {
+      msg('❌ Ошибка сети при получении награды!');
+    } finally {
+      bossBusy = false;
+    }
+  }
+
   setInterval(() => {
     if (!save || !save.traveler) return;
     const now = new Date(), ms = now.getTime();
@@ -13390,8 +13854,7 @@ document.querySelectorAll('*').forEach(el => {
     const endHour = startBlock.getTime() + 3600 * 1000;
 
     if (ms < endHour && save.traveler.slot !== slotKey && (save.traveler.until || 0) <= ms) {
-      summonTraveler(slotKey, endHour);
-      sync();
+      summonTraveler(slotKey, endHour); sync();
     }
 
     const active = (save.traveler.until || 0) > ms;
@@ -13402,7 +13865,7 @@ document.querySelectorAll('*').forEach(el => {
         tBtn.classList.add('btn-glow'); tBtn.style.opacity = '1';
       } else {
         const nextBlock = new Date(startBlock.getTime() + 4 * 3600 * 1000);
-        tBtn.textContent = `🧙‍♂️ Путник в ${String(nextBlock.getHours()).padStart(2,'0')}:00 (через ${fmtSec(Math.ceil((nextBlock - ms) / 1000))})`;
+        tBtn.textContent = `🧙‍♂️ Путник в ${String(nextBlock.getHours()).padStart(2, '0')}:00 (через ${fmtSec(Math.ceil((nextBlock - ms) / 1000))})`;
         tBtn.classList.remove('btn-glow'); tBtn.style.opacity = '0.75';
       }
     }
@@ -13413,327 +13876,76 @@ document.querySelectorAll('*').forEach(el => {
       else renderTraveler();
     }
 
+    const bMenu = document.getElementById('cyberBossMenu');
+    if (bMenu && !bMenu.classList.contains('hidden')) {
+      if (bossData && bossData.status === 'cooldown' && ms >= bossData.respawnAt) loadBossFromServer();
+      else if (bossData) renderBoss(bossData);
+    }
+
     const cl = Array.from(document.querySelectorAll('.screen:not(.hidden) button')).find(b => b.textContent.trim() === 'ЗАКРЫТЬ');
     if (cl && !document.getElementById('admTravelerBox')) {
       const box = document.createElement('div');
       box.id = 'admTravelerBox';
       box.style.cssText = 'width:100%;max-width:340px;margin:8px 0;padding:10px;border:1px solid #d580ff;border-radius:10px;background:rgba(75,0,130,0.28);text-align:center;';
       box.innerHTML = '<div style="font-weight:bold;color:#d580ff;margin-bottom:6px;">🧙‍♂️ УПРАВЛЕНИЕ ПУТНИКОМ</div>' +
-        '<div style="display:flex;gap:6px;">' +
+        '<div style="display:flex;gap:6px;margin-bottom:10px;">' +
           '<button id="admSummonTravBtn" class="btn btn-ghost" style="flex:2;padding:8px;font-size:12px;margin:0;">🧙‍♂️ ВЫЗВАТЬ НА 1 ЧАС</button>' +
           '<button id="admDismissTravBtn" class="btn btn-danger" style="flex:1;padding:8px;font-size:12px;margin:0;">🚪 УБРАТЬ</button>' +
+        '</div>' +
+        '<div style="font-weight:bold;color:#ff4da6;margin-bottom:6px;">👾 УПРАВЛЕНИЕ КИБЕР-БОССОМ</div>' +
+        '<div style="display:flex;gap:6px;">' +
+          '<button id="admBossHitBtn" class="btn btn-ghost" style="flex:1;padding:8px;font-size:11px;margin:0;border-color:#00f0ff;color:#00f0ff;">⚔️ -20% HP</button>' +
+          '<button id="admBossKillBtn" class="btn btn-danger" style="flex:1;padding:8px;font-size:11px;margin:0;">💀 Убить</button>' +
+          '<button id="admBossNewBtn" class="btn btn-gold" style="flex:1;padding:8px;font-size:11px;margin:0;">🔄 Новый</button>' +
         '</div>';
       cl.parentElement.insertBefore(box, cl);
 
-      document.getElementById('admSummonTravBtn').onclick = () => {
-        summonTraveler(save.traveler.slot);
-        sync();
-        msg('🧙‍♂️ Путник вызван на 1 час! Проверь Главное меню.');
+      document.getElementById('admSummonTravBtn').onclick = () => { summonTraveler(save.traveler.slot); sync(); msg('🧙‍♂️ Путник вызван на 1 час!'); };
+      document.getElementById('admDismissTravBtn').onclick = () => { save.traveler.until = 0; sync(); msg('🚪 Путник убран.'); };
+
+      document.getElementById('admBossHitBtn').onclick = async () => {
+        if (!isOnline()) return;
+        const nick = getNick();
+        const b = await onlineGet(BOSS_CFG.path);
+        if (!b || b.status !== 'active') return msg('⚠️ Босс не активен!');
+        const chunk = Math.max(50000, Math.floor(b.maxHp * 0.2));
+        const real = Math.min(b.hp - 1, chunk);
+        if (real <= 0) return msg('⚠️ У босса остался 1 HP! Нажми «Убить».');
+        b.hp -= real;
+        if (!b.damageLog) b.damageLog = {};
+        b.damageLog[nick] = (b.damageLog[nick] || 0) + real;
+        await onlinePut(BOSS_CFG.path, b);
+        bossData = b; renderBoss(b);
+        msg(`✅ Снесено -20% HP (${fmtNum(real)} урона)!`);
       };
-      document.getElementById('admDismissTravBtn').onclick = () => {
-        save.traveler.until = 0;
-        sync();
-        msg('🚪 Путник убран.');
+
+      document.getElementById('admBossKillBtn').onclick = async () => {
+        if (!isOnline()) return;
+        const nick = getNick();
+        let b = await onlineGet(BOSS_CFG.path);
+        if (!b) return;
+        b.hp = 0; b.status = 'cooldown'; b.respawnAt = Date.now() + BOSS_CFG.cooldownMs; b.killer = nick + ' (Админ)';
+        if (!b.damageLog) b.damageLog = {};
+        if (!b.damageLog[nick]) b.damageLog[nick] = (b.minDmg || 10000);
+        await onlinePut(BOSS_CFG.path, b);
+        bossData = b; renderBoss(b);
+        msg('💀 Босс убит! Открой меню босса, чтобы забрать приз.');
+      };
+
+      document.getElementById('admBossNewBtn').onclick = async () => {
+        if (!isOnline()) return;
+        const cur = await onlineGet(BOSS_CFG.path);
+        const id = (cur && cur.bossId) ? (cur.bossId + 1) : 1;
+        const b = buildNewBossObj(id, cur);
+        await onlinePut(BOSS_CFG.path, b);
+        bossData = b; renderBoss(b);
+        msg(`🔄 Новый босс «${b.name}» (${(b.maxHp/1000000).toFixed(1)}M HP) заспавнен!`);
       };
     }
   }, 1000);
 })();
 </script>
 
-<!-- === ПОЛИЦЕЙСКАЯ ПОГОНЯ: ЧАСТЬ 1 === -->
-<style>
-  .btn-police {
-    background: linear-gradient(90deg, #0033cc, #0066ff, #111122, #ff0033, #990011) !important;
-    background-size: 200% 100%;
-    border: 1px solid #66a3ff !important;
-    color: #fff !important;
-    font-weight: bold !important;
-    animation: policeSiren 1.4s linear infinite;
-  }
-  @keyframes policeSiren {
-    0%   { background-position: 0% 50%;   box-shadow: 0 0 16px rgba(0, 120, 255, 0.9); }
-    50%  { background-position: 100% 50%; box-shadow: 0 0 16px rgba(255, 20, 60, 0.9); }
-    100% { background-position: 0% 50%;   box-shadow: 0 0 16px rgba(0, 120, 255, 0.9); }
-  }
-</style>
-
-<script>
-window.wantedState = { active: false, stars: 1, cops: [], spikes: [], timer: 0 };
-
-(function() {
-  var duelBtn = document.getElementById('duelBtn');
-  if (duelBtn && !document.getElementById('policeModeBtn')) {
-    var btn = document.createElement('button');
-    btn.id = 'policeModeBtn';
-    btn.className = 'btn btn-police';
-    btn.textContent = '🚓 ПОЛИЦЕЙСКАЯ ПОГОНЯ';
-    btn.onclick = function() {
-      if (typeof window.startPoliceChase === 'function') window.startPoliceChase();
-      else showToast('⏳ Загрузи часть 2!');
-    };
-    duelBtn.parentNode.insertBefore(btn, duelBtn.nextSibling);
-  }
-})();
-</script>
-<!-- === ПОЛИЦЕЙСКАЯ ПОГОНЯ: ЧАСТЬ 2 === -->
-<script>
-(function() {
-  var st = window.wantedState;
-
-  window.startPoliceChase = function() {
-    if (!getAccNick()) {
-      showToast('🔒 Сначала войди в аккаунт');
-      showScreen('profileMenu');
-      return;
-    }
-    startGame(1, true);
-    st.active = true; st.stars = 1; st.cops = []; st.spikes = []; st.timer = 50;
-    var hud = document.getElementById('hudLvl');
-    if (hud) hud.textContent = '🚓 РОЗЫСК: ★☆☆☆☆';
-    showToast('🚓 ПОГОНЯ! Уходи от копов и берегись шипов!');
-  };
-
-  var _start = startGame;
-  startGame = function(l, e) {
-    st.active = false; st.cops = []; st.spikes = [];
-    _start(l, e);
-  };
-
-  function giveBonus() {
-    if (!st.active) return;
-    st.active = false;
-    var c = st.stars * 250, r = st.stars * 2, x = st.stars * 150;
-    save.coins += c; save.rubies += r;
-    if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + r;
-    if (typeof addXp === 'function') addXp(x); else save.xp += x;
-    persist();
-    setTimeout(function() {
-      var el = document.getElementById('endStats'), t = document.getElementById('endTitle');
-      if (t) t.textContent = '🚓 ПОГОНЯ ОКОНЧЕНА (' + '★'.repeat(st.stars) + ')';
-      if (el) el.innerHTML += '<br><br><span style="color:#66a3ff;">🚨 Бонус розыска (' + st.stars + '★): <b>🪙 +' + c + '</b> • <b>💎 +' + r + '</b> • <b>⭐ +' + x + ' XP</b></span>';
-    }, 60);
-  }
-
-  var _upd = update;
-  update = function() {
-    var was = (gameState === 'playing');
-    _upd();
-    if (was && gameState !== 'playing' && st.active) { giveBonus(); return; }
-    if (gameState !== 'playing' || !st.active) return;
-
-    var rL = canvas.width * 0.14, rR = canvas.width * 0.86, rW = rR - rL;
-    var ns = Math.min(5, 1 + Math.floor(dist / 650));
-    if (ns > st.stars) {
-      st.stars = ns; playTone(920, 'square', 0.25);
-      showToast('🚨 РОЗЫСК: ' + '★'.repeat(st.stars));
-    }
-    var hud = document.getElementById('hudLvl');
-    if (hud) hud.textContent = '🚓 ' + '★'.repeat(st.stars) + '☆'.repeat(5 - st.stars);
-
-    st.timer--;
-    if (st.timer <= 0 && st.cops.length < Math.min(4, 1 + Math.floor(st.stars / 2))) {
-      st.timer = Math.max(90, 240 - st.stars * 30);
-      st.cops.push({
-        x: rL + 30 + Math.random() * (rW - 60),
-        y: Math.random() < 0.65 ? canvas.height + 60 : -80,
-        w: 36, h: 64, hp: 35 + st.stars * 20,
-        ty: player.y - (90 + Math.random() * 110), scd: 100
-      });
-    }
-
-    for (var i = st.cops.length - 1; i >= 0; i--) {
-      var cop = st.cops[i];
-      cop.y += (cop.ty - cop.y) * 0.03;
-      cop.x += Math.sign(player.x - cop.x) * Math.min(2.2 + st.stars * 0.25, Math.abs(player.x - cop.x) * 0.05);
-      cop.x = Math.max(rL + 24, Math.min(rR - 24, cop.x));
-
-      if (--cop.scd <= 0 && cop.y > 40 && cop.y < player.y - 60) {
-        cop.scd = Math.max(85, 190 - st.stars * 20);
-        st.spikes.push({ x: cop.x, y: cop.y + 36, w: 46 });
-      }
-
-      for (var b = bullets.length - 1; b >= 0; b--) {
-        if (Math.abs(bullets[b].x - cop.x) < 22 && Math.abs(bullets[b].y - cop.y) < 34) {
-          cop.hp -= bullets[b].dmg; bullets.splice(b, 1);
-          spawnParticles(cop.x, cop.y, '#00aaff', 4);
-        }
-      }
-
-      if (!(activeGhost && !boss) && player.jump <= 0 && Math.abs(player.x - cop.x) < 30 && Math.abs(player.y - cop.y) < 52) {
-        if (player.nitroActive) { cop.hp -= 50; cop.y -= 45; spawnParticles(cop.x, cop.y, '#ffaa00', 12); }
-        else if (!godMode && player.shield <= 0) {
-          player.hp--; hitsTaken++; combo = 1; cop.hp = 0; sfxCrash();
-          if (player.hp <= 0) { if (typeof finishRun === 'function') finishRun(false); giveBonus(); return; }
-        }
-      }
-
-      if (cop.hp <= 0) {
-        spawnParticles(cop.x, cop.y, '#ff3355', 18); playTone(150, 'sawtooth', 0.2);
-        runCoins += 35 * st.stars; score += 250 * st.stars; st.cops.splice(i, 1);
-      }
-    }
-
-    var spd = (6.2 + save.upgrades.speed * 0.42) * (player.nitroActive ? 1.55 : 1);
-    for (var s = st.spikes.length - 1; s >= 0; s--) {
-      var sp = st.spikes[s]; sp.y += spd * 0.92;
-      if (!(activeGhost && !boss) && player.jump <= 0 && Math.abs(player.x - sp.x) < 28 && Math.abs(player.y - sp.y) < 22) {
-        st.spikes.splice(s, 1); player.vx += (Math.random() < 0.5 ? -8 : 8);
-        if (!godMode && player.shield <= 0) {
-          player.hp--; hitsTaken++; combo = 1; sfxCrash();
-          if (player.hp <= 0) { if (typeof finishRun === 'function') finishRun(false); giveBonus(); return; }
-        }
-      } else if (sp.y > canvas.height + 40) st.spikes.splice(s, 1);
-    }
-  };
-
-  var _drw = draw;
-  draw = function() {
-    _drw();
-    if (gameState !== 'playing' || !st.active) return;
-    ctx.save();
-    var blink = Math.floor(Date.now() / 140) % 2 === 0;
-    st.spikes.forEach(function(sp) {
-      ctx.fillStyle = '#222'; ctx.fillRect(sp.x - 23, sp.y - 4, 46, 8);
-      ctx.fillStyle = '#ffdd00';
-      for (var x = sp.x - 19; x < sp.x + 20; x += 9) { ctx.fillRect(x, sp.y - 7, 4, 11); }
-    });
-    st.cops.forEach(function(cop) {
-      ctx.fillStyle = '#111625'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.fillRect(cop.x - 18, cop.y - 32, 36, 64); ctx.strokeRect(cop.x - 18, cop.y - 32, 36, 64);
-      ctx.fillStyle = '#fff'; ctx.fillRect(cop.x - 14, cop.y - 8, 28, 16);
-      ctx.fillStyle = blink ? '#ff0033' : '#330011'; ctx.fillRect(cop.x - 13, cop.y - 4, 12, 6);
-      ctx.fillStyle = !blink ? '#00aaff' : '#001133'; ctx.fillRect(cop.x + 1, cop.y - 4, 12, 6);
-    });
-    ctx.restore();
-  };
-})();
-</script>
-<!-- === УЛУЧШЕНИЕ ГРАФИКИ ПОЛИЦИИ === -->
-<script>
-(function() {
-  var st = window.wantedState;
-  if (!st) return;
-
-  var _prevDraw = draw;
-  draw = function() {
-    _prevDraw();
-    if (gameState !== 'playing' || !st.active) return;
-
-    ctx.save();
-    var blink = Math.floor(Date.now() / 130) % 2 === 0;
-
-    // 1. Детализированные металлические шипы
-    st.spikes.forEach(function(sp) {
-      ctx.fillStyle = '#252a34';
-      ctx.fillRect(sp.x - 24, sp.y - 5, 48, 9);
-      for (var x = sp.x - 20; x <= sp.x + 18; x += 7) {
-        ctx.fillStyle = '#e0e6f0';
-        ctx.beginPath();
-        ctx.moveTo(x, sp.y - 10);
-        ctx.lineTo(x + 3, sp.y + 2);
-        ctx.lineTo(x - 3, sp.y + 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#ff2a55';
-        ctx.fillRect(x - 1, sp.y - 10, 2, 3);
-      }
-    });
-
-    // 2. Прокачанные полицейские перехватчики (перекрывают старые)
-    st.cops.forEach(function(cop) {
-      var x = cop.x, y = cop.y;
-
-      // Пульсирующий неон под днищем
-      ctx.save();
-      ctx.shadowBlur = 18;
-      ctx.shadowColor = blink ? '#ff003c' : '#0099ff';
-      ctx.fillStyle = blink ? 'rgba(255, 0, 60, 0.35)' : 'rgba(0, 153, 255, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(x, y + 2, 23, 35, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Лучи передних фар
-      var grad = ctx.createLinearGradient(x, y - 32, x, y - 95);
-      grad.addColorStop(0, 'rgba(200, 240, 255, 0.35)');
-      grad.addColorStop(1, 'rgba(200, 240, 255, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(x - 14, y - 30); ctx.lineTo(x - 26, y - 95);
-      ctx.lineTo(x - 4, y - 95);  ctx.lineTo(x - 6, y - 30);
-      ctx.moveTo(x + 6, y - 30);  ctx.lineTo(x + 4, y - 95);
-      ctx.lineTo(x + 26, y - 95); ctx.lineTo(x + 14, y - 30);
-      ctx.fill();
-
-      // Колёса
-      ctx.fillStyle = '#090a0f';
-      ctx.fillRect(x - 21, y - 22, 4, 13);
-      ctx.fillRect(x + 17, y - 22, 4, 13);
-      ctx.fillRect(x - 21, y + 10, 4, 14);
-      ctx.fillRect(x + 17, y + 10, 4, 14);
-
-      // Аэродинамический кузов
-      ctx.fillStyle = '#0d1220';
-      ctx.strokeStyle = '#66b3ff';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(x - 13, y - 34);
-      ctx.lineTo(x + 13, y - 34);
-      ctx.lineTo(x + 19, y - 16);
-      ctx.lineTo(x + 19, y + 27);
-      ctx.lineTo(x + 15, y + 34);
-      ctx.lineTo(x - 15, y + 34);
-      ctx.lineTo(x - 19, y + 27);
-      ctx.lineTo(x - 19, y - 16);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Белые двери и бока
-      ctx.fillStyle = '#eef4ff';
-      ctx.fillRect(x - 18, y - 10, 36, 24);
-
-      // Тонированные стёкла
-      ctx.fillStyle = '#050811';
-      ctx.beginPath();
-      ctx.moveTo(x - 12, y - 17); ctx.lineTo(x + 12, y - 17);
-      ctx.lineTo(x + 14, y - 7);  ctx.lineTo(x - 14, y - 7);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(x - 13, y + 12); ctx.lineTo(x + 13, y + 12);
-      ctx.lineTo(x + 11, y + 21); ctx.lineTo(x - 11, y + 21);
-      ctx.closePath();
-      ctx.fill();
-
-      // Спойлер
-      ctx.fillStyle = '#1a2238';
-      ctx.fillRect(x - 18, y + 28, 36, 4);
-
-      // Стробоскопы-мигалки
-      ctx.save();
-      ctx.shadowBlur = 18;
-      ctx.shadowColor = blink ? '#ff0033' : '#0099ff';
-      ctx.fillStyle = blink ? '#ff1a40' : '#330011';
-      ctx.fillRect(x - 14, y - 2, 13, 5);
-      ctx.fillStyle = !blink ? '#00ccff' : '#001a33';
-      ctx.fillRect(x + 1, y - 2, 13, 5);
-      ctx.restore();
-
-      // Полоска HP над крышей
-      var maxCopHp = 35 + st.stars * 20;
-      var hpPct = Math.max(0, Math.min(1, cop.hp / maxCopHp));
-      ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(x - 16, y - 42, 32, 4);
-      ctx.fillStyle = hpPct > 0.5 ? '#00f0ff' : '#ff2a55';
-      ctx.fillRect(x - 16, y - 42, 32 * hpPct, 4);
-    });
-
-    ctx.restore();
-  };
-})();
-</script>
 <!-- === ПОГОНЯ: ОТКЛЮЧЕНИЕ ПРИЗРАКА + НОВЫЙ СПОРТКАР ПОЛИЦИИ === -->
 <script>
 (function() {
