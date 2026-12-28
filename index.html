@@ -9886,7 +9886,6 @@ try {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
-  /* В катке отключаем размытие шрифтов (text-shadow), чтобы не тормозить HUD поверх дороги */
   body.turbo-opt-active.playing-mode * {
     text-shadow: none !important;
   }
@@ -9910,7 +9909,7 @@ try {
 
   var rafCount = 0, intCount = 0, domWrites = 0, savedWrites = 0;
 
-  // 1. Оптимальный DPR = 1.05 (картинка чёткая, неон светится, но на 30% меньше нагрузки на GPU)
+  // 1. Оптимальный DPR = 1.05
   if (turboOn && (window.devicePixelRatio || 1) > 1.05) {
     try {
       Object.defineProperty(window, 'devicePixelRatio', {
@@ -9927,7 +9926,7 @@ try {
     return origRAF.call(window, cb);
   };
 
-  // 3. Жёсткий автофильтр фоновых таймеров (setInterval)
+  // 3. Автофильтр фоновых таймеров (setInterval)
   var origSetInt = window.setInterval;
   window.setInterval = function(fn, ms) {
     intCount++;
@@ -9945,7 +9944,7 @@ try {
     return origSetInt.call(window, fn, safeMs);
   };
 
-  // 4. Автофильтр холостых записей innerHTML и textContent
+  // 4. Безопасный фильтр innerHTML (ВСЕГДА разрешает очистку '' и рендер списков!)
   var desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   if (desc && desc.set && desc.get) {
     Object.defineProperty(Element.prototype, 'innerHTML', {
@@ -9953,18 +9952,34 @@ try {
         return desc.get.call(this);
       },
       set: function(v) {
-        if (turboOn) {
-          var strVal = String(v);
-          if (this._lastCachedHtml === strVal || desc.get.call(this) === strVal) {
+        var strVal = String(v);
+        if (turboOn && strVal !== '') {
+          // Если элемент меняли через appendChild/removeChild — не блокируем!
+          var currentHtml = desc.get.call(this);
+          if (currentHtml === strVal) {
             savedWrites++;
             return;
           }
-          this._lastCachedHtml = strVal;
         }
         domWrites++;
         return desc.set.call(this, v);
       },
       configurable: true
+    });
+  }
+
+  // 5. Защита от дублирования титулов в профиле
+  function cleanDuplicateTitles() {
+    var seen = {};
+    var badges = document.querySelectorAll('.title-item, .title-card, [data-title-id]');
+    badges.forEach(function(el) {
+      var key = el.dataset.titleId || (el.innerText || '').split('\n')[0].trim();
+      if (!key) return;
+      if (seen[key]) {
+        el.remove();
+      } else {
+        seen[key] = true;
+      }
     });
   }
 
@@ -10041,6 +10056,7 @@ try {
   origSetInt.call(window, function() {
     syncTurboClass();
     injectCustomSettings();
+    cleanDuplicateTitles();
     var box = document.getElementById('lagDiagBox');
     if (!box && document.body) {
       box = document.createElement('div');
@@ -23762,7 +23778,7 @@ window.GhostDuelModule = (function() {
       context.fillStyle = diffMeters > 0 ? '#ff5588' : '#39ff14';
       const statusTxt = finished
         ? `👻 ${ghost.nick} ФИНИШИРОВАЛ!`
-        : `?? ${ghost.nick}: ${diffMeters > 0 ? 'впереди на ' + Math.round(diffMeters) + ' м' : 'позади на ' + Math.abs(Math.round(diffMeters)) + ' м'}`;
+        : `👻 ${ghost.nick}: ${diffMeters > 0 ? 'впереди на ' + Math.round(diffMeters) + ' м' : 'позади на ' + Math.abs(Math.round(diffMeters)) + ' м'}`;
       context.fillText(statusTxt, c.width / 2, 74);
       context.restore();
     }
