@@ -2083,7 +2083,7 @@ function renderHall() {
   const items = [
     ['🏆 Текущий ранг', RANKS[save.rankIdx].icon + ' ' + RANKS[save.rankIdx].name],
     ['⭐ Всего опыта', Math.floor(save.xp) + ' XP'],
-    ['🗺 Открыто уровней', save.unlockedLevel + ' / 90'],
+    ['🗺 Открыто уровней', save.unlockedLevel + ' / 120'],
     ['💥 Сбитых целей', save.stats.destroyed],
     ['👹 Побед над боссами', save.stats.bossesDefeated],
     ['🚔 Сбитых копов', save.stats.copsDestroyed],
@@ -7692,6 +7692,429 @@ try {
   setTimeout(() => { if (!expired()) spawnFlyingFlake(); }, 12000);
 })();
 </script>
+<!-- СНЕЖНЫЙ РОБОТ ДЛЯ ЗИМНЕГО СОБЫТИЯ (ДО 1 ЯНВАРЯ 2027 00:00 МСК) -->
+<style>
+  #winterShopBotWidget {
+    background: linear-gradient(145deg, rgba(8, 22, 42, 0.96), rgba(4, 14, 28, 0.98)) !important;
+    border: 1.5px solid #38bdf8 !important;
+    border-radius: 16px !important;
+    padding: 12px !important;
+    margin: 12px 0 !important;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.25), inset 0 0 14px rgba(186, 230, 253, 0.1) !important;
+    color: #e0f2fe !important;
+    text-align: left !important;
+    display: block !important;
+    position: relative !important;
+    z-index: 10 !important;
+  }
+  .winter-bot-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .winter-bot-avatar {
+    width: 50px; height: 50px; min-width: 50px; border-radius: 12px;
+    background: rgba(14, 116, 144, 0.28); border: 1.5px solid #7dd3fc;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    display: flex; align-items: center; justify-content: center; font-size: 26px; position: relative;
+  }
+  .winter-bot-avatar::after { content: "❄️"; position: absolute; top: -4px; right: -4px; font-size: 13px; }
+  .winter-bot-info { flex: 1; min-width: 0; }
+  .winter-bot-name { font-size: 13px; font-weight: 800; color: #7dd3fc; text-transform: uppercase; text-shadow: 0 0 8px rgba(56, 189, 248, 0.6); }
+  .winter-bot-sub { font-size: 11px; color: #bae6fd; opacity: 0.85; margin-top: 2px; }
+  .winter-bot-quick-btn {
+    background: linear-gradient(180deg, #38bdf8, #0284c7); color: #04101e; border: none;
+    border-radius: 10px; padding: 7px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+    white-space: nowrap; box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+  }
+  .winter-bot-reply {
+    background: rgba(6, 18, 36, 0.9); border: 1px solid rgba(125, 211, 252, 0.35);
+    border-radius: 11px; padding: 9px 11px; font-size: 12.5px; line-height: 1.35;
+    color: #f0f9ff; margin-bottom: 9px;
+  }
+  .winter-bot-input-row { display: flex; gap: 7px; }
+  .winter-bot-input {
+    flex: 1; background: rgba(4, 12, 24, 0.95); border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 10px; padding: 8px 11px; color: #e0f2fe; font-size: 12.5px; outline: none;
+  }
+  .winter-bot-send {
+    width: 38px; background: linear-gradient(180deg, #38bdf8, #0284c7); border: none;
+    border-radius: 10px; color: #04101e; font-weight: 900; font-size: 14px; cursor: pointer;
+  }
+</style>
+
+<script>
+(function() {
+  const WINTER_END_TS = new Date("2027-01-01T00:00:00+03:00").getTime();
+
+  function getAnswer(raw) {
+    const q = (raw || "").toLowerCase().trim();
+    if (!q) return "❄️ Спроси, где взять снежинки, как победить боссов или что купить!";
+    if (q.includes("снежин")) return "❄️ Снежинки собираются прямо на зимней трассе, падают с боссов (до +90 за Вьюжного Титана) и даются за зимние контракты!";
+    if (q.includes("босс") || q.includes("корол") || q.includes("титан")) return "⚔️ Бей зимних боссов: Ледяной Голем даёт +15 ❄️, Снежный Король +25 ❄️, а Вьюжный Титан сразу +90 ❄️ и +45 рубинов!";
+    if (q.includes("контракт")) return "📜 Выполняй зимние задания внизу страницы и жми «Забрать все контракты и этапы»!";
+    if (q.includes("магазин") || q.includes("купит") || q.includes("наград")) return "🎁 Копи снежинки на этапы шкалы прогресса и забирай награды до 1 января 00:00!";
+    return "❄️ Я зимний кибер-робот! Спрашивай про снежинки, зимних боссов или контракты — всё расскажу.";
+  }
+
+  function createBot() {
+    const wrap = document.createElement("div");
+    wrap.id = "winterShopBotWidget";
+    wrap.innerHTML = `
+      <div class="winter-bot-top">
+        <div class="winter-bot-avatar">🤖</div>
+        <div class="winter-bot-info">
+          <div class="winter-bot-name">❄️ СНЕЖНЫЙ РОБОТ</div>
+          <div class="winter-bot-sub">Отвечаю про Снежинки и ивент!</div>
+        </div>
+        <button type="button" class="winter-bot-quick-btn">❄️ Где взять ❄️?</button>
+      </div>
+      <div class="winter-bot-reply">❄️ Привет! Я местный зимний бот. Спрашивай, где взять снежинки — остальное не ко мне!</div>
+      <div class="winter-bot-input-row">
+        <input type="text" class="winter-bot-input" placeholder="Спроси: где взять снежинки...">
+        <button type="button" class="winter-bot-send">➤</button>
+      </div>
+    `;
+    const reply = wrap.querySelector(".winter-bot-reply");
+    const input = wrap.querySelector(".winter-bot-input");
+    const ask = () => { reply.textContent = getAnswer(input.value); input.value = ""; };
+    wrap.querySelector(".winter-bot-send").onclick = ask;
+    input.onkeydown = (e) => { if (e.key === "Enter") ask(); };
+    wrap.querySelector(".winter-bot-quick-btn").onclick = () => { reply.textContent = getAnswer("снежинки"); };
+    return wrap;
+  }
+
+  setInterval(() => {
+    const active = Date.now() < WINTER_END_TS;
+    const existing = document.getElementById("winterShopBotWidget");
+    if (!active) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+
+    // Ищем заголовок "ЗИМНИЕ БОССЫ" и ставим робота прямо перед ним
+    const all = document.querySelectorAll("*");
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (el.children.length === 0 && el.textContent && el.textContent.includes("ЗИМНИЕ БОССЫ")) {
+        const headerBlock = el.parentElement || el;
+        headerBlock.parentNode.insertBefore(createBot(), headerBlock);
+        break;
+      }
+    }
+  }, 500);
+})();
+</script>
+<!-- === ЗИМНИЙ КИБЕР-ПРОДАВЕЦ С РАНЦЕМ: ЧАСТЬ 1 === -->
+<style>
+  @keyframes ndWinterBotFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
+  @keyframes ndWinterBotShake {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    25% { transform: translate(-4px, 2px) rotate(-6deg); }
+    50% { transform: translate(4px, -2px) rotate(6deg); }
+    75% { transform: translate(-3px, -1px) rotate(-4deg); }
+  }
+  #ndWinterBotBox {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 390px;
+    margin: 8px auto 12px;
+    padding: 10px 14px;
+    background: linear-gradient(135deg, rgba(8, 32, 62, 0.95), rgba(4, 16, 36, 0.97));
+    border: 1.5px solid rgba(56, 189, 248, 0.65);
+    border-radius: 16px;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.25), inset 0 0 14px rgba(186, 230, 253, 0.12);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
+    position: relative;
+    overflow: hidden;
+  }
+  #ndWinterBotBox::before {
+    content: "❄️";
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    font-size: 12px;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  #ndWinterBotBox.angry {
+    border-color: rgba(125, 211, 252, 0.95);
+    box-shadow: 0 0 22px rgba(125, 211, 252, 0.4);
+  }
+  #ndWinterBotBox.panic {
+    border-color: rgba(255, 77, 109, 0.9);
+    box-shadow: 0 0 24px rgba(255, 77, 109, 0.45);
+  }
+  #ndWinterBotAvatar {
+    width: 56px;
+    height: 64px;
+    min-width: 56px;
+    animation: ndWinterBotFloat 2.8s ease-in-out infinite;
+    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.75));
+  }
+  #ndWinterBotBox.shake #ndWinterBotAvatar {
+    animation: ndWinterBotShake 0.28s ease-in-out;
+  }
+  #ndWinterBotBubble { flex: 1; text-align: left; }
+  #ndWinterBotName {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.8px;
+    color: #7dd3fc;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+  }
+  #ndWinterBotBox.angry #ndWinterBotName { color: #bae6fd; }
+  #ndWinterBotBox.panic #ndWinterBotName { color: #ff4d6d; }
+  #ndWinterBotText {
+    font-size: 13.5px;
+    line-height: 1.35;
+    color: #f0f9ff;
+  }
+</style>
+<!-- === ЗИМНИЙ КИБЕР-ПРОДАВЕЦ С РАНЦЕМ: ЧАСТЬ 2 === -->
+<script>
+(function() {
+  const WINTER_END_TS = new Date("2027-01-01T00:00:00+03:00").getTime();
+
+  const calmPhrases = [
+    'Привет! Собирай снежинки и бей зимних боссов!',
+    'Вьюжный Титан даёт сразу +90 снежинок!',
+    'Успей забрать все награды до 1 января 00:00!',
+    'Морозный ранец прогрет, трасса ждёт!',
+    'Выполняй зимние контракты для быстрого фарма!'
+  ];
+  const annoyPhrases = [
+    'Эй, холодно же! Не тыкай в мой крио-корпус!',
+    'Ай! Снежная шапка чуть не свалилась!',
+    'Не жми так, у меня сосульки отваливаются!',
+    'Прекрати! Я зимний бот, а не снеговик для битья!',
+    'Осторожно, ледяной реактор переохлаждается!'
+  ];
+  const panicPhrases = [
+    'ХВАТИТ! Сейчас устрою метель прямо в меню!',
+    'НЕ НАЖИМАЙ! Крио-ранец на грани взрыва!',
+    'Ещё немного — и мой мешок со снежинками лопнет!',
+    'Остановись! Датчики замерзают на 99%!',
+    'ТРЕВОГА! Вызываю Ледяного Голема!'
+  ];
+  const afterRewardPhrases = [
+    'Я же уже отсыпал +150 снежинок! Отстань!',
+    'Хватит тыкать, или заморожу вход в событие!',
+    'Мешок пуст! Ещё немного — и вылетишь в меню!',
+    'Последнее предупреждение! Перестань тыкать!',
+    'ЛЕДЯНОЙ ГОЛЕМ! Выпроводи этого гонщика!'
+  ];
+
+  let botClicks = 0;
+  let postRewardClicks = 0;
+  const COOLDOWN_KEY = 'nd_winter_kick_until';
+
+  function getWinterCooldownLeft() {
+    const until = Number(localStorage.getItem(COOLDOWN_KEY) || 0);
+    const left = Math.ceil((until - Date.now()) / 1000);
+    return left > 0 ? left : 0;
+  }
+
+  function renderWinterBotSvg(mood) {
+    const color = mood === 'panic' ? '#ff4d6d' : (mood === 'angry' ? '#bae6fd' : '#38bdf8');
+    const flameOuter = mood === 'panic' ? '#ff3b5c' : (mood === 'angry' ? '#7dd3fc' : '#0ea5e9');
+    const flameInner = mood === 'panic' ? '#fff066' : '#ffffff';
+
+    const eyes = mood === 'panic'
+      ? '<path d="M29 38L37 44M37 38L29 44M63 38L71 44M71 38L63 44" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/>'
+      : (mood === 'angry'
+        ? '<path d="M28 39L39 43M72 39L61 43" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/><circle cx="34" cy="45" r="3" fill="' + color + '"/><circle cx="66" cy="45" r="3" fill="' + color + '"/>'
+        : '<rect x="28" y="38" width="12" height="8" rx="4" fill="' + color + '"/><rect x="60" y="38" width="12" height="8" rx="4" fill="' + color + '"/>');
+    const mouth = mood === 'panic'
+      ? '<ellipse cx="50" cy="59" rx="9" ry="5" stroke="' + color + '" stroke-width="3"/>'
+      : (mood === 'angry'
+        ? '<path d="M38 61Q50 53 62 61" stroke="' + color + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+        : '<path d="M38 57Q50 65 62 57" stroke="' + color + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>');
+
+    return '<svg viewBox="0 0 100 112" fill="none" style="overflow:visible;">' +
+      '<style>@keyframes ndCryoFlame{0%,100%{transform:scaleY(1) scaleX(1);opacity:.95}50%{transform:scaleY(1.34) scaleX(.86);opacity:.78}}.nd-cryo-fire{transform-origin:50px 76px;animation:ndCryoFlame .22s ease-in-out infinite}</style>' +
+      '<path d="M18 46L6 58V72L18 68Z" fill="#07223f" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M82 46L94 58V72L82 68Z" fill="#07223f" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<rect x="24" y="72" width="14" height="6" rx="2" fill="#061b33" stroke="' + color + '" stroke-width="2.5"/>' +
+      '<rect x="62" y="72" width="14" height="6" rx="2" fill="#061b33" stroke="' + color + '" stroke-width="2.5"/>' +
+      '<g class="nd-cryo-fire">' +
+        '<path d="M25 78L31 104L37 78Z" fill="' + flameOuter + '"/>' +
+        '<path d="M28 78L31 94L34 78Z" fill="' + flameInner + '"/>' +
+        '<path d="M63 78L69 104L75 78Z" fill="' + flameOuter + '"/>' +
+        '<path d="M66 78L69 94L72 78Z" fill="' + flameInner + '"/>' +
+      '</g>' +
+      '<line x1="50" y1="6" x2="50" y2="18" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="6" r="4.5" fill="#e0f2fe"/>' +
+      '<rect x="18" y="18" width="64" height="54" rx="16" fill="#061930" stroke="' + color + '" stroke-width="4"/>' +
+      '<path d="M20 26 Q35 12 50 17 Q66 11 80 26 L75 32 L70 38 L64 30 L50 31 L36 30 L31 39 L25 31 Z" fill="#e0f2fe"/>' +
+      '<rect x="10" y="36" width="8" height="16" rx="4" fill="' + color + '"/>' +
+      '<rect x="82" y="36" width="8" height="16" rx="4" fill="' + color + '"/>' +
+      eyes + mouth +
+    '</svg>';
+  }
+<!-- === ЗИМНИЙ КИБЕР-ПРОДАВЕЦ С РАНЦЕМ: ЧАСТЬ 3 === -->
+  function kickPlayerFromWinter() {
+    localStorage.setItem(COOLDOWN_KEY, String(Date.now() + 15000));
+    const backBtn = Array.from(document.querySelectorAll('button')).find(
+      b => b.offsetParent !== null && (b.textContent || '').includes('ГЛАВНОЕ МЕНЮ')
+    );
+    if (backBtn) backBtn.click();
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const isWinterBtn = btn.dataset.ndWinterBtn === '1' || (btn.textContent || '').includes('ЗИМНЕЕ СОБЫТИЕ');
+    if (!isWinterBtn) return;
+
+    const left = getWinterCooldownLeft();
+    if (left > 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof sfxCrash === 'function') sfxCrash();
+      if (typeof showToast === 'function') {
+        showToast('❄️ Снежный бот заморозил вход! Подожди ещё ' + left + ' сек.');
+      }
+    }
+  }, true);
+
+  setInterval(() => {
+    const active = Date.now() < WINTER_END_TS;
+    const oldTest = document.getElementById('winterShopBotWidget');
+    if (oldTest) oldTest.remove();
+
+    const existing = document.getElementById('ndWinterBotBox');
+    if (!active) {
+      if (existing) existing.remove();
+      return;
+    }
+
+    const left = getWinterCooldownLeft();
+    const winterBtn = Array.from(document.querySelectorAll('button')).find(
+      b => b.dataset.ndWinterBtn === '1' || ((b.textContent || '').includes('ЗИМНЕЕ СОБЫТИЕ') && !(b.textContent || '').includes('ГЛАВНОЕ'))
+    );
+    if (winterBtn) {
+      if (!winterBtn.dataset.ndWinterOrig) {
+        winterBtn.dataset.ndWinterOrig = winterBtn.innerHTML;
+        winterBtn.dataset.ndWinterBtn = '1';
+      }
+      if (left > 0) {
+        winterBtn.innerHTML = '🧊 ЗИМНЕЕ СОБЫТИЕ (' + left + 'с)';
+        winterBtn.style.opacity = '0.65';
+      } else if (winterBtn.innerHTML.includes('🧊 ЗИМНЕЕ СОБЫТИЕ')) {
+        winterBtn.innerHTML = winterBtn.dataset.ndWinterOrig;
+        winterBtn.style.opacity = '';
+      }
+    }
+
+    if (existing) return;
+
+    const all = document.querySelectorAll('*');
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (el.children.length === 0 && el.textContent && el.textContent.includes('ЗИМНИЕ БОССЫ')) {
+        const headerBlock = el.parentElement || el;
+        const box = document.createElement('div');
+        box.id = 'ndWinterBotBox';
+        box.innerHTML =
+          '<div id="ndWinterBotAvatar">' + renderWinterBotSvg('calm') + '</div>' +
+          '<div id="ndWinterBotBubble">' +
+            '<div id="ndWinterBotName">❄️ Снежный Кибер-Продавец</div>' +
+            '<div id="ndWinterBotText">Привет! Собирай снежинки и бей зимних боссов!</div>' +
+          '</div>';
+        headerBlock.parentNode.insertBefore(box, headerBlock);
+
+        box.onclick = () => {
+          const rewarded = localStorage.getItem('nd_winter_bot_50_reward') === '1';
+          box.classList.remove('shake');
+          void box.offsetWidth;
+          box.classList.add('shake');
+
+          const avatar = document.getElementById('ndWinterBotAvatar');
+          const nameEl = document.getElementById('ndWinterBotName');
+          const textEl = document.getElementById('ndWinterBotText');
+
+          if (rewarded) {
+            postRewardClicks++;
+            if (postRewardClicks >= 50) {
+              postRewardClicks = 0;
+              box.className = 'shake';
+              avatar.innerHTML = renderWinterBotSvg('calm');
+              nameEl.textContent = '❄️ Снежный Кибер-Продавец';
+              textEl.textContent = 'Привет! Собирай снежинки и бей зимних боссов!';
+              if (typeof sfxCrash === 'function') sfxCrash();
+              if (typeof showToast === 'function') showToast('🧊 Снежный бот выгнал тебя из события на 15 сек!');
+              kickPlayerFromWinter();
+              return;
+            }
+            const isCritical = postRewardClicks >= 35;
+            box.className = isCritical ? 'shake panic' : 'shake angry';
+            avatar.innerHTML = renderWinterBotSvg(isCritical ? 'panic' : 'angry');
+            nameEl.textContent = isCritical ? '🚨 Снежный Бот (Зовёт Голема!)' : '⚠️ Снежный Бот (Злится)';
+            textEl.textContent = afterRewardPhrases[postRewardClicks % afterRewardPhrases.length];
+            return;
+          }
+
+          botClicks++;
+          if (botClicks === 50) {
+            localStorage.setItem('nd_winter_bot_50_reward', '1');
+            postRewardClicks = 0;
+            box.className = 'shake';
+            avatar.innerHTML = renderWinterBotSvg('calm');
+            nameEl.textContent = '🎁 ЗИМНИЙ ПОДАРОК!';
+            textEl.innerHTML = '<b style="color:#7dd3fc;">Ладно, держи +150 снежинок, только не тыкай больше!</b>';
+            if (typeof save !== 'undefined' && save) {
+              save.snowflakes = (Number(save.snowflakes) || 0) + 150;
+              if (typeof persist === 'function') persist();
+              if (typeof updateMenuUI === 'function') updateMenuUI();
+            }
+            if (typeof sfxFinish === 'function') sfxFinish();
+            if (typeof launchFireworks === 'function') launchFireworks();
+            return;
+          }
+
+          if (botClicks >= 35) {
+            box.className = 'shake panic';
+            avatar.innerHTML = renderWinterBotSvg('panic');
+            nameEl.textContent = '🚨 Снежный Бот (Паника)';
+            textEl.textContent = panicPhrases[botClicks % panicPhrases.length];
+          } else if (botClicks >= 15) {
+            box.className = 'shake angry';
+            avatar.innerHTML = renderWinterBotSvg('angry');
+            nameEl.textContent = '⚠️ Снежный Бот (Недоволен)';
+            textEl.textContent = annoyPhrases[botClicks % annoyPhrases.length];
+          } else {
+            box.className = 'shake';
+            avatar.innerHTML = renderWinterBotSvg('calm');
+            nameEl.textContent = '❄️ Снежный Кибер-Продавец';
+            textEl.textContent = calmPhrases[botClicks % calmPhrases.length];
+          }
+        };
+        break;
+      }
+    }
+  }, 400);
+})();
+</script>
+<!-- ФИКС МОРГАНИЯ СТАРОГО СНЕЖНОГО РОБОТА -->
+<style>
+  #winterShopBotWidget {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+  }
+</style>
 
 <script>
 (function() {
