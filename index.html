@@ -7804,82 +7804,33 @@ try {
   }, 500);
 })();
 </script>
-<!-- === ЗИМНИЙ КИБЕР-ПРОДАВЕЦ С РАНЦЕМ: ЧАСТЬ 1 === -->
-<style>
-  @keyframes ndWinterBotFloat {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-4px); }
-  }
-  @keyframes ndWinterBotShake {
-    0%, 100% { transform: translate(0, 0) rotate(0deg); }
-    25% { transform: translate(-4px, 2px) rotate(-6deg); }
-    50% { transform: translate(4px, -2px) rotate(6deg); }
-    75% { transform: translate(-3px, -1px) rotate(-4deg); }
-  }
-  #ndWinterBotBox {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    max-width: 390px;
-    margin: 8px auto 12px;
-    padding: 10px 14px;
-    background: linear-gradient(135deg, rgba(8, 32, 62, 0.95), rgba(4, 16, 36, 0.97));
-    border: 1.5px solid rgba(56, 189, 248, 0.65);
-    border-radius: 16px;
-    box-shadow: 0 0 20px rgba(56, 189, 248, 0.25), inset 0 0 14px rgba(186, 230, 253, 0.12);
-    cursor: pointer;
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
-    transition: border-color 0.2s, box-shadow 0.2s;
-    box-sizing: border-box;
-    position: relative;
-    overflow: hidden;
-  }
-  #ndWinterBotBox::before {
-    content: "❄️";
-    position: absolute;
-    top: 4px;
-    right: 8px;
-    font-size: 12px;
-    opacity: 0.55;
-    pointer-events: none;
-  }
-  #ndWinterBotBox.angry {
-    border-color: rgba(125, 211, 252, 0.95);
-    box-shadow: 0 0 22px rgba(125, 211, 252, 0.4);
-  }
-  #ndWinterBotBox.panic {
-    border-color: rgba(255, 77, 109, 0.9);
-    box-shadow: 0 0 24px rgba(255, 77, 109, 0.45);
-  }
-  #ndWinterBotAvatar {
-    width: 56px;
-    height: 64px;
-    min-width: 56px;
-    animation: ndWinterBotFloat 2.8s ease-in-out infinite;
-    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.75));
-  }
-  #ndWinterBotBox.shake #ndWinterBotAvatar {
-    animation: ndWinterBotShake 0.28s ease-in-out;
-  }
-  #ndWinterBotBubble { flex: 1; text-align: left; }
-  #ndWinterBotName {
-    font-size: 11px;
-    font-weight: bold;
-    letter-spacing: 0.8px;
-    color: #7dd3fc;
-    margin-bottom: 3px;
-    text-transform: uppercase;
-  }
-  #ndWinterBotBox.angry #ndWinterBotName { color: #bae6fd; }
-  #ndWinterBotBox.panic #ndWinterBotName { color: #ff4d6d; }
-  #ndWinterBotText {
-    font-size: 13.5px;
-    line-height: 1.35;
-    color: #f0f9ff;
-  }
-</style>
+<!-- === АДМИН-КНОПКА: СБРОС ТАЙНОГО БОКСА === -->
+<script>
+(function() {
+  setInterval(function() {
+    var admMaxBtn = Array.from(document.querySelectorAll('button')).find(function(b) {
+      return (b.textContent || '').includes('МАКС. ТЮНИНГ');
+    });
+    if (admMaxBtn && !document.getElementById('admResetMysteryBtn')) {
+      var btn = document.createElement('button');
+      btn.id = 'admResetMysteryBtn';
+      btn.className = 'btn btn-gold';
+      btn.textContent = '📦 ОБНОВИТЬ ТАЙНЫЙ БОКС';
+      btn.onclick = function() {
+        if (typeof save === 'object' && save) {
+          save.mysterySlot = -1;
+          if (typeof persist === 'function') persist();
+          if (typeof updateMenuUI === 'function') updateMenuUI();
+          if (typeof showToast === 'function') showToast('📦 Тайный бокс снова доступен!');
+          else alert('📦 Тайный бокс снова доступен!');
+        }
+      };
+      admMaxBtn.insertAdjacentElement('afterend', btn);
+    }
+  }, 1000);
+})();
+</script>
+
 <!-- === ЗИМНИЙ КИБЕР-ПРОДАВЕЦ С РАНЦЕМ: ЧАСТЬ 2 === -->
 <script>
 (function() {
@@ -21601,7 +21552,7 @@ window.customStyle = {
   };
 })();
 </script>
-<!-- ЧАСТЬ 1: АВТО-СБОРЩИК "ЗАБРАТЬ ВСЕ НАГРАДЫ" -->
+<!-- ЧАСТЬ 1: СТИЛЬ КНОПКИ АВТО-СБОРЩИКА НАГРАД -->
 <style>
   @keyframes claimAllGlow {
     0%, 100% { box-shadow: 0 0 12px rgba(0, 255, 136, 0.5); transform: scale(1); }
@@ -21616,45 +21567,59 @@ window.customStyle = {
     margin: 6px auto !important;
   }
 </style>
-<!-- ЧАСТЬ 2: АВТО-СБОРЩИК "ЗАБРАТЬ ВСЕ НАГРАДЫ" -->
+
+<!-- ЧАСТЬ 2: АВТО-СБОРЩИК (БЕЗ ПОДАРКОВ) + ТАЙНЫЙ БОКС (1-5% ОТ БАЛАНСА) -->
 <script>
 (function() {
-  // Находим главный экран по наличию кнопки ИГРАТЬ
   function getMainMenu() {
-    return Array.from(document.querySelectorAll('.screen')).find(s =>
-      (s.innerText || '').toLowerCase().includes('бесконечный режим')
-    ) || document.querySelector('.screen');
+    return Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').toLowerCase().includes('бесконечный режим');
+    }) || document.getElementById('mainMenu') || document.querySelector('.screen');
   }
 
-  // Поиск всех доступных наград (включая рендер скрытых списков при необходимости)
+  function getSlot() {
+    return Math.floor(Date.now() / (4 * 3600 * 1000));
+  }
+
+  function getTimeLeft() {
+    var now = new Date(), next = new Date(now);
+    next.setHours((Math.floor(now.getHours() / 4) + 1) * 4, 0, 0, 0);
+    var sec = Math.max(0, Math.floor((next - now) / 1000));
+    return [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60]
+      .map(function(v) { return String(v).padStart(2, '0'); }).join(':');
+  }
+
+  function msg(t) {
+    if (typeof showToast === 'function') showToast(t);
+    else alert(t);
+  }
+
   function getReadyClaimButtons() {
-    const list = [];
+    var list = [];
 
     // 1. Награда дня в календаре
-    const dailyBtn = document.getElementById('claimDailyBtn');
-    const dailyReady = document.querySelector('#dailyGrid .day-box.ready');
+    var dailyBtn = document.getElementById('claimDailyBtn');
+    var dailyReady = document.querySelector('#dailyGrid .day-box.ready');
     if (dailyBtn && !dailyBtn.disabled && dailyReady) {
       list.push(dailyBtn);
     }
 
-    // 2. Задания и достижения ("Забрать")
-    document.querySelectorAll('#dailyQuestsList button, #achList button, .card button').forEach(b => {
-      if (b.id === 'claimAllMainBtn' || b.disabled) return;
-      const t = (b.innerText || '').trim().toLowerCase();
+    // 2. Задания и достижения (без подарков и без тайного бокса)
+    document.querySelectorAll('#dailyQuestsList button, #achList button, .card button').forEach(function(b) {
+      if (b.id === 'claimAllMainBtn' || b.id === 'mysteryBoxBtn' || b.disabled) return;
+      if (b.classList.contains('ny-hidden-gift')) return;
+      var t = (b.innerText || '').trim().toLowerCase();
       if (t === 'забрать' || t.startsWith('забрать ')) {
         list.push(b);
       }
     });
 
-    // 3. Спрятанные новогодние подарки
-    document.querySelectorAll('.ny-hidden-gift').forEach(g => list.push(g));
-
-    // 4. Сейфы районов Неон-Сити
-    document.querySelectorAll('.screen button').forEach(b => {
+    // 3. Сейфы районов Неон-Сити
+    document.querySelectorAll('.screen button').forEach(function(b) {
       if (b.id === 'claimAllMainBtn' || b.disabled) return;
-      const t = (b.innerText || '').toLowerCase();
+      var t = (b.innerText || '').toLowerCase();
       if (t.includes('забрать из всех сейфов')) {
-        const scr = b.closest('.screen');
+        var scr = b.closest('.screen');
         if (scr && !scr.innerText.includes('В сейфах: 0')) {
           list.push(b);
         }
@@ -21664,154 +21629,161 @@ window.customStyle = {
     return list;
   }
 
-  function updateClaimAllButton() {
-    const main = getMainMenu();
+  var lastBoxText = '';
+  var observerAttached = false;
+
+  function createCrateEl() {
+    var el = document.createElement('div');
+    el.id = 'ndBonusCrate';
+    el.style.cssText = 'width:100%;max-width:320px;margin:5px auto;min-height:42px;border-radius:12px;cursor:pointer;user-select:none;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;';
+    el.onclick = function() {
+      if (typeof save === 'undefined' || !save) return;
+      var slot = getSlot();
+      if (save.mysterySlot === slot) {
+        return msg('⏳ Тайный бокс уже открыт! Следующий через ' + getTimeLeft());
+      }
+      save.mysterySlot = slot;
+      var r = Math.random();
+      if (r < 0.45) {
+        var curBal = Math.max(0, Number(save.coins) || 0);
+        var pct = 0.01 + Math.random() * 0.04;
+        var c = Math.max(500, Math.floor(curBal * pct));
+        save.coins = curBal + c;
+        msg('📦 Из Тайного бокса выпало: +' + c.toLocaleString('ru-RU') + ' 🪙!');
+      } else if (r < 0.8) {
+        var curRub = Math.max(0, Number(save.rubies) || 0);
+        var rb = Math.max(3 + Math.floor(Math.random() * 6), Math.floor(curRub * (0.01 + Math.random() * 0.02)));
+        save.rubies = curRub + rb;
+        msg('📦 Из Тайного бокса выпало: +' + rb.toLocaleString('ru-RU') + ' 💎 Рубинов!');
+      } else {
+        save.ghostPass = true;
+        msg('📦 Супер-дроп: 👻 Бесплатный Призрак на следующую гонку!');
+      }
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      lastBoxText = '';
+      syncMenuWidgets();
+    };
+    return el;
+  }
+
+  function syncMenuWidgets() {
+    var main = getMainMenu();
     if (!main) return;
 
-    const readyItems = getReadyClaimButtons();
-    let btn = document.getElementById('claimAllMainBtn');
+    var playBtn = document.getElementById('playBtn') || Array.from(main.querySelectorAll('button')).find(function(b) {
+      return (b.innerText || '').toLowerCase().includes('играть');
+    });
+    if (!playBtn || !playBtn.parentNode) return;
 
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.id = 'claimAllMainBtn';
-      btn.className = 'btn';
+    var streakBox = document.getElementById('streakBox');
 
-      const playBtn = Array.from(main.querySelectorAll('button')).find(b =>
-        (b.innerText || '').toLowerCase().includes('играть')
-      );
-      if (playBtn && playBtn.parentNode) {
-        playBtn.parentNode.insertBefore(btn, playBtn);
+    ['mysteryBoxBtn', 'ndCustomMysteryBtn', 'ndCustomMysteryBox'].forEach(function(oldId) {
+      var oldEl = document.getElementById(oldId);
+      if (oldEl) oldEl.remove();
+    });
+
+    var mBox = document.getElementById('ndBonusCrate');
+    if (!mBox) {
+      mBox = createCrateEl();
+      if (streakBox && streakBox.parentNode) {
+        streakBox.insertAdjacentElement('afterend', mBox);
       } else {
-        main.appendChild(btn);
+        playBtn.parentNode.insertBefore(mBox, playBtn);
       }
+    }
 
-      btn.onclick = () => {
-        const items = getReadyClaimButtons();
+    if (!observerAttached && mBox.parentNode) {
+      observerAttached = true;
+      var obs = new MutationObserver(function() {
+        if (!document.getElementById('ndBonusCrate')) {
+          var sb = document.getElementById('streakBox');
+          var pb = document.getElementById('playBtn');
+          if (sb && sb.parentNode) sb.insertAdjacentElement('afterend', mBox);
+          else if (pb && pb.parentNode) pb.parentNode.insertBefore(mBox, pb);
+        }
+      });
+      obs.observe(mBox.parentNode, { childList: true });
+    }
+
+    if (typeof save !== 'undefined' && save) {
+      var isReady = save.mysterySlot !== getSlot();
+      var newBoxText = isReady ? '📦 ОТКРЫТЬ ТАЙНЫЙ БОКС!' : ('⏳ ТАЙНЫЙ БОКС: ' + getTimeLeft());
+      if (newBoxText !== lastBoxText) {
+        lastBoxText = newBoxText;
+        mBox.textContent = newBoxText;
+        if (isReady) {
+          mBox.style.background = 'linear-gradient(180deg, #ffd700 0%, #ff9900 100%)';
+          mBox.style.color = '#1a0d00';
+          mBox.style.border = '1.5px solid #fff3b0';
+        } else {
+          mBox.style.background = 'rgba(255, 180, 0, 0.16)';
+          mBox.style.color = '#ffd166';
+          mBox.style.border = '1px solid rgba(255, 180, 0, 0.45)';
+        }
+      }
+    }
+
+    var readyItems = getReadyClaimButtons();
+    var cBtn = document.getElementById('claimAllMainBtn');
+    if (!cBtn) {
+      cBtn = document.createElement('button');
+      cBtn.id = 'claimAllMainBtn';
+      cBtn.className = 'btn';
+      mBox.insertAdjacentElement('afterend', cBtn);
+
+      cBtn.onclick = function() {
+        var items = getReadyClaimButtons();
         if (!items.length) {
-          alert('⏳ Сейчас нет готовых наград для сбора.\nПроверь задания, календарь или спрятанные подарки!');
+          alert('⏳ Сейчас нет готовых наград для сбора.\nПроверь задания, календарь или сейфы!');
           return;
         }
+        var beforeCoins = (typeof save !== 'undefined' && Number(save.coins)) || 0;
+        var beforeRubies = (typeof save !== 'undefined' && Number(save.rubies)) || 0;
+        var beforeXp = (typeof save !== 'undefined' && Number(save.xp)) || 0;
 
-        const beforeCoins = (typeof save !== 'undefined' && Number(save.coins)) || 0;
-        const beforeRubies = (typeof save !== 'undefined' && Number(save.rubies)) || 0;
-        const beforeXp = (typeof save !== 'undefined' && Number(save.xp)) || 0;
-
-        items.forEach(el => {
+        items.forEach(function(el) {
           try { el.click(); } catch (e) {}
         });
 
-        const giftPop = document.getElementById('nyGiftPopup');
-        if (giftPop) giftPop.classList.add('hidden');
-
         if (typeof sfxFinish === 'function') sfxFinish();
 
-        setTimeout(() => {
-          const dCoins = Math.max(0, ((typeof save !== 'undefined' && Number(save.coins)) || 0) - beforeCoins);
-          const dRubies = Math.max(0, ((typeof save !== 'undefined' && Number(save.rubies)) || 0) - beforeRubies);
-          const dXp = Math.max(0, ((typeof save !== 'undefined' && Number(save.xp)) || 0) - beforeXp);
+        setTimeout(function() {
+          var dCoins = Math.max(0, ((typeof save !== 'undefined' && Number(save.coins)) || 0) - beforeCoins);
+          var dRubies = Math.max(0, ((typeof save !== 'undefined' && Number(save.rubies)) || 0) - beforeRubies);
+          var dXp = Math.max(0, ((typeof save !== 'undefined' && Number(save.xp)) || 0) - beforeXp);
 
-          let summary = [`⚡ Собрано наград: ${items.length} шт.`];
-          if (dCoins > 0) summary.push(`🪙 +${dCoins.toLocaleString('ru-RU')} монет`);
-          if (dRubies > 0) summary.push(`💎 +${dRubies.toLocaleString('ru-RU')} рубинов`);
-          if (dXp > 0) summary.push(`⭐ +${dXp.toLocaleString('ru-RU')} XP`);
+          var summary = ['⚡ Собрано наград: ' + items.length + ' шт.'];
+          if (dCoins > 0) summary.push('🪙 +' + dCoins.toLocaleString('ru-RU') + ' монет');
+          if (dRubies > 0) summary.push('💎 +' + dRubies.toLocaleString('ru-RU') + ' рубинов');
+          if (dXp > 0) summary.push('⭐ +' + dXp.toLocaleString('ru-RU') + ' XP');
 
           alert(summary.join('\n'));
-          updateClaimAllButton();
+          syncMenuWidgets();
         }, 150);
       };
     }
 
     if (readyItems.length > 0) {
-      btn.style.opacity = '1';
-      btn.style.filter = 'none';
-      btn.textContent = `⚡ ЗАБРАТЬ ВСЕ НАГРАДЫ (${readyItems.length})`;
+      cBtn.style.opacity = '1';
+      cBtn.style.filter = 'none';
+      cBtn.textContent = '⚡ ЗАБРАТЬ ВСЕ НАГРАДЫ (' + readyItems.length + ')';
     } else {
-      btn.style.opacity = '0.55';
-      btn.style.filter = 'grayscale(0.7)';
-      btn.textContent = '⚡ НЕТ ГОТОВЫХ НАГРАД';
+      cBtn.style.opacity = '0.55';
+      cBtn.style.filter = 'grayscale(0.7)';
+      cBtn.textContent = '⚡ НЕТ ГОТОВЫХ НАГРАД';
     }
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', updateClaimAllButton);
+    document.addEventListener('DOMContentLoaded', syncMenuWidgets);
   } else {
-    updateClaimAllButton();
+    syncMenuWidgets();
   }
-
-  setInterval(updateClaimAllButton, 1000);
+  setInterval(syncMenuWidgets, 800);
 })();
 </script>
-<!-- ЧАСТЬ 1: ГРУППИРОВКА КНОПОК ГЛАВНОГО МЕНЮ ПО ВКЛАДКАМ -->
-<style>
-  #menuHubModal {
-    position: fixed;
-    inset: 0;
-    max-width: 480px;
-    margin: 0 auto;
-    background: rgba(4, 6, 16, 0.85);
-    backdrop-filter: blur(4px);
-    z-index: 2147483620;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-  .menu-hub-box {
-    width: 100%;
-    max-width: 340px;
-    background: var(--bg-panel, rgba(8, 12, 24, 0.98));
-    border: 1.5px solid var(--accent-1, #00ff66);
-    border-radius: 16px;
-    padding: 16px 14px;
-    box-shadow: 0 0 26px rgba(0, 240, 255, 0.35);
-    max-height: 82vh;
-    overflow-y: auto;
-  }
-  .menu-hub-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  }
-  .menu-hub-title {
-    font-size: 16px;
-    font-weight: bold;
-    color: var(--accent-1, #00ff66);
-    text-shadow: 0 0 8px var(--accent-1, #00ff66);
-  }
-  .menu-hub-close {
-    background: none;
-    border: none;
-    color: #ff2a55;
-    font-size: 22px;
-    font-weight: bold;
-    cursor: pointer;
-    line-height: 1;
-  }
-  #menuHubContent {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-  }
-  #menuHubContent > * {
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-  }
-</style>
 
-<div id="menuHubModal" class="hidden">
-  <div class="menu-hub-box">
-    <div class="menu-hub-header">
-      <div class="menu-hub-title" id="menuHubTitle">☰ РАЗДЕЛ</div>
-      <button class="menu-hub-close" onclick="document.getElementById('menuHubModal').classList.add('hidden')">✖</button>
-    </div>
-    <div id="menuHubContent"></div>
-  </div>
-</div>
 <!-- ЧАСТЬ 2: ГРУППИРОВКА КНОПОК ГЛАВНОГО МЕНЮ ПО ВКЛАДКАМ -->
 <script>
 (function() {
