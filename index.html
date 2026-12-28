@@ -12301,7 +12301,7 @@ window.NeonMechSeason = (function() {
 })();
 </script>
 
-<!-- ЧАСТЬ 4: СЕЗОН МЕХАНИКИ (ТАЙМЕР ДО 1 ФЕВРАЛЯ, АВТО-СКРЫТИЕ И АДМИНКА) -->
+<!-- ЧАСТЬ 4: СЕЗОН МЕХАНИКИ (ТАЙМЕР ДО 1 ФЕВРАЛЯ, АВТО-СКРЫТИЕ И АДМИНКА БЕЗ МИГАНИЯ) -->
 <script>
 (function() {
   let wasPlaying = false;
@@ -12318,7 +12318,7 @@ window.NeonMechSeason = (function() {
     const premBtn = document.getElementById('buyMechPremBtn');
     if (premBtn && !premBtn.dataset.bound) {
       premBtn.dataset.bound = '1';
-      premBtn.onclick = () => {
+      premBtn.onclick = function() {
         const api = window.NeonMechSeason;
         if (!api || typeof save === 'undefined') return;
         const st = api.loadState();
@@ -12339,7 +12339,7 @@ window.NeonMechSeason = (function() {
     const gearsBtn = document.getElementById('buyMechGearsBtn');
     if (gearsBtn && !gearsBtn.dataset.bound) {
       gearsBtn.dataset.bound = '1';
-      gearsBtn.onclick = () => {
+      gearsBtn.onclick = function() {
         const api = window.NeonMechSeason;
         if (!api || typeof save === 'undefined') return;
         if ((Number(save.rubies) || 0) < 50) { alert('⚠️ Нужно 50 💎!'); return; }
@@ -12369,39 +12369,34 @@ window.NeonMechSeason = (function() {
 
     const leftStr = api.formatCountdown();
     const timerLbl = document.getElementById('mechSeasonTimerLabel');
-    if (timerLbl) timerLbl.textContent = `⏳ До 1 февр: ${leftStr}`;
+    if (timerLbl) timerLbl.textContent = '⏳ До 1 февр: ' + leftStr;
 
-    const main = Array.from(document.querySelectorAll('.screen')).find(s =>
-      (s.innerText || '').toLowerCase().includes('бесконечный режим')
-    );
+    const main = Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').toLowerCase().indexOf('бесконечный режим') !== -1;
+    });
     if (main && !menuBtn) {
       const btn = document.createElement('button');
       btn.id = 'openMechSeasonBtn';
       btn.className = 'btn btn-mech';
       btn.onclick = openMechSeason;
 
-      const winterBtn = Array.from(main.querySelectorAll('button')).find(b =>
-        (b.innerText || '').toLowerCase().includes('зимнее событие')
-      );
+      const winterBtn = Array.from(main.querySelectorAll('button')).find(function(b) {
+        return (b.innerText || '').toLowerCase().indexOf('зимнее событие') !== -1;
+      });
       if (winterBtn && winterBtn.parentNode) winterBtn.parentNode.insertBefore(btn, winterBtn.nextSibling);
       else main.appendChild(btn);
     }
 
-    const curMenuBtn = document.getElementById('openMechSeasonBtn');
-    if (curMenuBtn) {
-      curMenuBtn.innerHTML = `⚙️ СЕЗОН МЕХАНИКИ <span style="font-size:11px;opacity:0.9;">(${leftStr})</span>`;
-    }
-
-    const adminScr = Array.from(document.querySelectorAll('.screen')).find(s =>
-      (s.innerText || '').toLowerCase().includes('админ-панель')
-    );
+    const adminScr = Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').toLowerCase().indexOf('админ-панель') !== -1;
+    });
     if (adminScr && !adminBtn) {
       const aBtn = document.createElement('button');
       aBtn.id = 'adminAddGearsBtn';
       aBtn.className = 'btn btn-mech';
       aBtn.style.marginTop = '6px';
       aBtn.textContent = '🔩 +500 СКРАПА (МЕХ-ПАСС)';
-      aBtn.onclick = () => {
+      aBtn.onclick = function() {
         if (window.NeonMechSeason) window.NeonMechSeason.addScrap(500);
         if (typeof sfxBuy === 'function') sfxBuy();
         alert('🔩 Начислено +500 скрапа в Сезон Механики!');
@@ -12412,7 +12407,7 @@ window.NeonMechSeason = (function() {
     }
   }
 
-  setInterval(() => {
+  setInterval(function() {
     setupButtons();
     syncEventAndTimers();
 
@@ -12428,7 +12423,7 @@ window.NeonMechSeason = (function() {
 
   const modalBg = document.getElementById('mechSeasonModal');
   if (modalBg) {
-    modalBg.addEventListener('click', (e) => {
+    modalBg.addEventListener('click', function(e) {
       if (e.target === modalBg) modalBg.classList.add('hidden');
     });
   }
@@ -13475,7 +13470,14 @@ window.NeonMechShop = (function() {
 })();
 </script>
 
-<!-- ЧАСТЬ 9: НЕОН-БОТ (АВТО-ПОСТ ПРО МЕХАНИКУ ДАЖЕ ПОСЛЕ ОЧИСТКИ ИСТОРИИ) -->
+<!-- ЧАСТЬ 9: НЕОН-БОТ В НОВОСТЯХ (БЕЗ МОРГАНИЯ NEW И БЕЗ ПЕРЕРИСОВКИ) -->
+<style>
+  .news-new-pill {
+    animation: none !important;
+    transition: none !important;
+  }
+</style>
+
 <script>
 (function() {
   const NEWS_KEY = 'neonDrift_customNews_v1';
@@ -13498,8 +13500,7 @@ window.NeonMechShop = (function() {
     };
   }
 
-  function ensureNewsInStorageAndDOM() {
-    // 1. Всегда держим пост в localStorage, даже если историю очистили
+  function initMechNewsOnce() {
     try {
       let list = [];
       const raw = localStorage.getItem(NEWS_KEY);
@@ -13510,9 +13511,14 @@ window.NeonMechShop = (function() {
       }
     } catch (e) {}
 
-    // 2. Прямая вставка карточки в открытое окно "НОВОСТИ И ОБНОВЛЕНИЯ" над "Новое зимнее обновление"
-    if (document.getElementById('mechBotDirectNewsCard')) return;
+    const btn = document.getElementById('openNewsMainBtn');
+    if (btn && btn.innerHTML.indexOf('NEW') === -1) {
+      btn.innerHTML = '📰 НОВОСТИ И ОБНОВЛЕНИЯ <span class="news-new-pill">NEW</span>';
+    }
+  }
 
+  function renderNewsCardOnOpen() {
+    if (document.getElementById('mechBotDirectNewsCard')) return;
     const allDivs = document.querySelectorAll('div');
     let targetCard = null;
     for (let i = 0; i < allDivs.length; i++) {
@@ -13544,135 +13550,726 @@ window.NeonMechShop = (function() {
 
       targetCard.parentNode.insertBefore(card, targetCard);
     }
-
-    // 3. Подсвечиваем кнопку новостей бейджем NEW
-    const btn = document.getElementById('openNewsMainBtn');
-    if (btn && btn.innerHTML.indexOf('NEW') === -1) {
-      btn.innerHTML = '📰 НОВОСТИ И ОБНОВЛЕНИЯ <span class="news-new-pill">NEW</span>';
-    }
   }
 
-  setInterval(ensureNewsInStorageAndDOM, 350);
+  setTimeout(initMechNewsOnce, 400);
+  const newsBtn = document.getElementById('openNewsMainBtn');
+  if (newsBtn) {
+    newsBtn.addEventListener('click', function() {
+      setTimeout(renderNewsCardOnOpen, 80);
+    });
+  }
 })();
 </script>
-<!-- ЧАСТЬ 10: ПЛАШКА АВТОРА В НОВОСТЯХ (ИКОНКА, НИК И ПРИВИЛЕГИЯ "ВЛАДЕЛЕЦ") -->
+
+<!-- ЧАСТЬ 10А: РЕЙТИНГ ЛИТЕЙНОГО ЦЕХА (СКРАП + МП) И ПЛАШКА ПРОФИЛЯ (СТИЛИ) -->
+<style>
+  .mech-mp-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    margin: 6px 0;
+    border-radius: 10px;
+    background: linear-gradient(90deg, rgba(64, 28, 6, 0.94), rgba(28, 12, 3, 0.96));
+    border: 1.5px solid #ff9900;
+    box-shadow: 0 0 12px rgba(255, 140, 0, 0.3);
+    font-size: 11.5px;
+    font-weight: bold;
+    color: #ffd700;
+  }
+  #mechLeaderModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    background: rgba(10, 5, 2, 0.92);
+    backdrop-filter: blur(4px);
+    z-index: 2147483641;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .mech-lb-box {
+    width: 100%;
+    max-width: 350px;
+    height: 82vh;
+    max-height: 590px;
+    background: linear-gradient(180deg, #1f1208 0%, #0d0703 100%);
+    border: 2.5px solid #ff8800;
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: 0 0 30px rgba(255, 110, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+  }
+  #mechLbList {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 8px;
+    padding-right: 2px;
+  }
+  .mech-lb-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(38, 20, 8, 0.92);
+    border: 1px solid #8c4a12;
+    text-align: left;
+  }
+  .mech-lb-row.me {
+    border: 1.5px solid #ffd700;
+    background: linear-gradient(90deg, rgba(92, 42, 8, 0.96), rgba(46, 20, 4, 0.98));
+    box-shadow: 0 0 12px rgba(255, 180, 0, 0.35);
+  }
+</style>
+<!-- ЧАСТЬ 10Б: ОКНО РЕЙТИНГА ТОП-10 ПО СКРАПУ И МП (МИР PASS) -->
+<div id="mechLeaderModal" class="hidden">
+  <div class="mech-lb-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="text-align:left;">
+        <div style="font-size:15px;font-weight:900;color:#ffaa00;">🏆 ТОП-10 ЛИТЕЙНОГО ЦЕХА</div>
+        <div style="font-size:11px;color:#d9a066;">Рейтинг по Скрапу (🔩) и уровням МП</div>
+      </div>
+      <button style="background:none;border:none;color:#ff4444;font-size:21px;font-weight:bold;cursor:pointer;" onclick="document.getElementById('mechLeaderModal').classList.add('hidden')">✖</button>
+    </div>
+
+    <div id="mechLbMySummary" class="mech-mp-pill"></div>
+    <div id="mechLbList"></div>
+  </div>
+</div>
+
+<script>
+window.NeonMechLeaderboard = (function() {
+  const RIVALS = [
+    { nick: 'Iron_Tyrant',    ava: '👑', scrap: 16800, mpLvl: 49, title: '👑 ЖЕЛЕЗНЫЙ ТИРАН' },
+    { nick: 'Molten_Core',    ava: '🔥', scrap: 13450, mpLvl: 42, title: '🔥 ПОВЕЛИТЕЛЬ КОТЛОВ' },
+    { nick: 'GearMaster_99',  ava: '⚙️', scrap: 10200, mpLvl: 34, title: '⚙️ ГЛАВНЫЙ ИНЖЕНЕР' },
+    { nick: 'Rust_Valkyrie',  ava: '🚜', scrap: 7600,  mpLvl: 27, title: '🔧 СТАЛЬНОЙ МАСТЕР' },
+    { nick: 'Cyber_Piston',   ava: '🤖', scrap: 5300,  mpLvl: 21, title: '🔧 МЕХАНИК' },
+    { nick: 'Steam_Drifter',  ava: '🚂', scrap: 3400,  mpLvl: 15, title: '⚙️ УЧЕНИК МЕХАНИКА' },
+    { nick: 'Spark_Welder',   ava: '🛰', scrap: 1950,  mpLvl: 10, title: '🔩 СБОРЩИК СКРАПА' },
+    { nick: 'Copper_Bolt',    ava: '🔩', scrap: 920,   mpLvl: 6,  title: 'Гонщик Цеха' },
+    { nick: 'Ash_Runner',     ava: '🌋', scrap: 380,   mpLvl: 3,  title: 'Новичок' }
+  ];
+
+  function getMyStats() {
+    const api = window.NeonMechSeason;
+    const st = api ? api.loadState() : { gears: 0 };
+    const scrap = Number(st.gears) || 0;
+    const mpLvl = (api && api.getCurrentLevel) ? api.getCurrentLevel(scrap) : 0;
+    const maxMp = (api && api.MAX_LVL) ? api.MAX_LVL : 50;
+    const nick = (typeof save !== 'undefined' && save.nick) ? save.nick : 'Ты';
+    const ava = (typeof save !== 'undefined' && (save.avatar || save.ava)) ? (save.avatar || save.ava) : '🏎️';
+    const title = (typeof save !== 'undefined' && save.title) ? save.title : 'Гонщик';
+    return { nick: nick, ava: ava, scrap: scrap, mpLvl: mpLvl, maxMp: maxMp, title: title, isMe: true };
+  }
+
+  function render() {
+    const me = getMyStats();
+    const listEl = document.getElementById('mechLbList');
+    const sumEl = document.getElementById('mechLbMySummary');
+    if (!listEl) return;
+
+    const all = RIVALS.slice();
+    all.push(me);
+    all.sort(function(a, b) { return b.scrap - a.scrap; });
+
+    const myRank = all.findIndex(function(x) { return x.isMe; }) + 1;
+    if (sumEl) {
+      sumEl.innerHTML =
+        '<span>🏅 Место: #' + myRank + '</span>' +
+        '<span>🔩 ' + me.scrap.toLocaleString('ru-RU') + '</span>' +
+        '<span>⚙️ МП: ' + me.mpLvl + ' / ' + me.maxMp + ' ур.</span>';
+    }
+
+    let html = '';
+    for (let i = 0; i < all.length; i++) {
+      const p = all[i];
+      const place = i + 1;
+      const medal = place === 1 ? '🥇' : (place === 2 ? '🥈' : (place === 3 ? '🥉' : '#' + place));
+      html +=
+        '<div class="mech-lb-row ' + (p.isMe ? 'me' : '') + '">' +
+          '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+            '<div style="font-size:13px;font-weight:900;color:#ffd700;width:26px;text-align:center;">' + medal + '</div>' +
+            '<div style="font-size:18px;">' + p.ava + '</div>' +
+            '<div style="min-width:0;">' +
+              '<div style="font-size:12.5px;font-weight:bold;color:' + (p.isMe ? '#ffd700' : '#fff') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+                p.nick + (p.isMe ? ' (Вы)' : '') +
+              '</div>' +
+              '<div style="font-size:10px;color:#d9a066;">' + p.title + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="text-align:right;flex-shrink:0;">' +
+            '<div style="font-size:12px;font-weight:900;color:#ffaa00;">🔩 ' + p.scrap.toLocaleString('ru-RU') + '</div>' +
+            '<div style="font-size:10.5px;font-weight:bold;color:#00ff88;">⚙️ МП: ' + p.mpLvl + ' / ' + me.maxMp + '</div>' +
+          '</div>' +
+        '</div>';
+    }
+    listEl.innerHTML = html;
+  }
+
+  function open() {
+    render();
+    if (typeof sfxClick === 'function') sfxClick();
+    document.getElementById('mechLeaderModal').classList.remove('hidden');
+  }
+
+  return { open: open, render: render, getMyStats: getMyStats };
+})();
+</script>
+<!-- ЧАСТЬ 10В: ПЛАШКА СКРАП + МП В ПРОФИЛЕ, КНОПКА ТОП-10 И АВТО-УЧЁТ ВАЛЮТ -->
 <script>
 (function() {
-  const NEWS_KEY = 'neonDrift_customNews_v1';
+  function syncProfileAndMenuPills() {
+    const lb = window.NeonMechLeaderboard;
+    const api = window.NeonMechSeason;
+    if (!lb || !api || !api.isEventActive()) return;
 
-  function getOwnerMeta() {
-    let nick = 'Игрок';
-    let ava = '🏎️';
-    try {
-      if (typeof save !== 'undefined') {
-        if (save.nick) nick = save.nick;
-        if (save.avatar) ava = save.avatar;
-        else if (save.ava) ava = save.ava;
-      }
-      const domAva = document.querySelector('#profAva, .prof-ava, #avatarPreview');
-      if (domAva && (domAva.textContent || '').trim().length <= 4 && (domAva.textContent || '').trim().length > 0) {
-        ava = domAva.textContent.trim();
-      }
-    } catch (e) {}
-    return { nick: nick, ava: ava };
-  }
+    const me = lb.getMyStats();
+    const pillText =
+      '<span>🔩 Скрап: <b>' + me.scrap.toLocaleString('ru-RU') + '</b></span>' +
+      '<span>⚙️ МП: <b>' + me.mpLvl + ' / ' + me.maxMp + ' ур.</b></span>';
 
-  // Сохраняем автора в localStorage при каждой публикации из админки
-  function bindPublishButton() {
-    const btns = document.querySelectorAll('button');
-    for (let i = 0; i < btns.length; i++) {
-      const b = btns[i];
-      if ((b.textContent || '').indexOf('ОПУБЛИКОВАТЬ') !== -1 && !b.dataset.ownerBound) {
-        b.dataset.ownerBound = '1';
-        b.addEventListener('click', function() {
-          const meta = getOwnerMeta();
-          setTimeout(function() {
-            try {
-              const raw = localStorage.getItem(NEWS_KEY);
-              if (!raw) return;
-              const list = JSON.parse(raw) || [];
-              if (list.length > 0 && !list[0].isBot) {
-                list[0].authorNick = meta.nick;
-                list[0].authorAva = meta.ava;
-                list[0].authorRole = '👑 ВЛАДЕЛЕЦ';
-                localStorage.setItem(NEWS_KEY, JSON.stringify(list));
-              }
-            } catch (e) {}
-          }, 120);
-        });
+    // 1. Добавляем кнопку "🏆 Топ-10 Цеха" прямо в шапку Сезона Механики
+    const tabShop = document.getElementById('tabMechShopBtn');
+    if (tabShop && tabShop.parentNode && !document.getElementById('openMechLbBtn')) {
+      const lbBtn = document.createElement('button');
+      lbBtn.id = 'openMechLbBtn';
+      lbBtn.className = 'btn btn-dark';
+      lbBtn.style.cssText = 'margin:0;padding:7px 8px;font-size:11.5px;border-color:#ffd700;color:#ffd700;flex-shrink:0;';
+      lbBtn.textContent = '🏆 ТОП-10';
+      lbBtn.onclick = lb.open;
+      tabShop.parentNode.appendChild(lbBtn);
+    }
+
+    // 2. Вставляем плашку "Скрап + МП" в экран Профиля
+    const profScr = Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').toLowerCase().indexOf('профиль') !== -1 && s.id !== 'mechSeasonModal';
+    });
+    if (profScr) {
+      let profPill = document.getElementById('profMechMpPill');
+      if (!profPill) {
+        profPill = document.createElement('div');
+        profPill.id = 'profMechMpPill';
+        profPill.className = 'mech-mp-pill';
+        profPill.style.cursor = 'pointer';
+        profPill.title = 'Нажми, чтобы открыть Топ-10 Литейного Цеха';
+        profPill.onclick = lb.open;
+        const firstCard = profScr.querySelector('.card, .rank-card');
+        if (firstCard && firstCard.parentNode) {
+          firstCard.parentNode.insertBefore(profPill, firstCard.nextSibling);
+        } else {
+          profScr.appendChild(profPill);
+        }
       }
+      profPill.innerHTML = pillText + '<span style="font-size:10px;color:#00ff88;">🏆 ТОП ▸</span>';
+    }
+
+    // 3. Обновляем подпись на кнопке в Главном меню, чтобы сразу было видно и Скрап, и МП
+    const mainBtn = document.getElementById('openMechSeasonBtn');
+    if (mainBtn) {
+      const left = api.formatCountdown();
+      mainBtn.innerHTML =
+        '⚙️ СЕЗОН МЕХАНИКИ <span style="font-size:10.5px;">(' + left + ')</span>' +
+        '<div style="font-size:10.5px;color:#ffd700;margin-top:2px;">🔩 ' + me.scrap.toLocaleString('ru-RU') + ' • ⚙️ МП: ' + me.mpLvl + '/' + me.maxMp + ' ур.</div>';
     }
   }
 
-  // Отрисовываем красивую плашку автора внутри каждой новости в окне "НОВОСТИ И ОБНОВЛЕНИЯ"
-  function injectAuthorBadges() {
-    const allDivs = document.querySelectorAll('div');
-    let newsModal = null;
-    for (let i = 0; i < allDivs.length; i++) {
-      const t = allDivs[i].innerText || '';
-      if (t.indexOf('НОВОСТИ И ОБНОВЛЕНИЯ') !== -1 && t.indexOf('ЗАКРЫТЬ') !== -1 && allDivs[i].offsetParent !== null) {
-        newsModal = allDivs[i];
-        break;
-      }
+  // Автоматический реестр всех валют игры для Неон-Бота и ботов-помощников
+  window.NeonCurrencyRegistry = {
+    coins:  { icon: '🪙', name: 'Монеты' },
+    rubies: { icon: '💎', name: 'Рубины' },
+    xp:     { icon: '⭐', name: 'Опыт (XP)' },
+    scrap:  { icon: '🔩', name: 'Скрап (Сезон Механики)' }
+  };
+
+  setInterval(syncProfileAndMenuPills, 700);
+
+  const lbBg = document.getElementById('mechLeaderModal');
+  if (lbBg) {
+    lbBg.addEventListener('click', function(e) {
+      if (e.target === lbBg) lbBg.classList.add('hidden');
+    });
+  }
+})();
+</script>
+<!-- ЧАСТЬ 11: АДМИН-УПРАВЛЕНИЕ МЕХ-ПАССОМ И СКРАПОМ (+500 / -500 СЕБЕ И ИГРОКУ) -->
+<script>
+(function() {
+  function injectAdminMpControls() {
+    // Прячем старую одиночную кнопку +500, чтобы всё было в одном аккуратном блоке
+    const oldSingleBtn = document.getElementById('adminAddGearsBtn');
+    if (oldSingleBtn) oldSingleBtn.style.display = 'none';
+
+    const adminScr = Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').toLowerCase().indexOf('админ-панель') !== -1;
+    });
+    if (!adminScr || document.getElementById('adminMpControlBox')) return;
+
+    const box = document.createElement('div');
+    box.id = 'adminMpControlBox';
+    box.style.cssText =
+      'margin-top:8px;padding:9px;border-radius:12px;' +
+      'background:linear-gradient(145deg,rgba(56,24,6,0.94),rgba(22,9,2,0.97));' +
+      'border:1.5px solid #ff9900;box-shadow:0 0 14px rgba(255,140,0,0.28);';
+
+    box.innerHTML =
+      '<div style="font-size:12px;font-weight:900;color:#ffaa00;margin-bottom:6px;text-align:center;">⚙️ УПРАВЛЕНИЕ МЕХ-ПАССОМ И СКРАПОМ</div>' +
+      '<div style="display:flex;gap:5px;margin-bottom:5px;">' +
+        '<button class="btn btn-mech" id="admScrapPlus500Btn" style="margin:0;padding:7px;font-size:11px;flex:1;">🔩 +500 СКРАПА</button>' +
+        '<button class="btn btn-dark" id="admScrapMinus500Btn" style="margin:0;padding:7px;font-size:11px;flex:1;border-color:#ff5252;color:#ff8a80;">🔩 -500 СКРАПА</button>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:5px;">' +
+        '<button class="btn btn-dark" id="admMpRevokePremBtn" style="margin:0;padding:7px;font-size:11px;border-color:#ff9900;color:#ffd700;">🔄 СНЯТЬ ИНЖЕНЕР-ПАСС (ТЕСТ ПОКУПКИ 500 💎)</button>' +
+        '<button class="btn btn-mech" id="admMpFullSelfBtn" style="margin:0;padding:7px;font-size:11px;">👑 ВЫДАТЬ СЕБЕ ФУЛЛ МП (50 УР. + ПРЕМИУМ)</button>' +
+        '<button class="btn btn-dark" id="admMpResetSelfBtn" style="margin:0;padding:7px;font-size:11px;border-color:#ff4444;color:#ff8a80;">🗑 ОБНУЛИТЬ СЕБЕ ВЕСЬ МП (0 🔩 И 0 УР.)</button>' +
+        '<button class="btn btn-dark" id="admMpPlayerBtn" style="margin:0;padding:7px;font-size:11px;border-color:#00e676;color:#69f0ae;">👤 УПРАВЛЕНИЕ МП / ±СКРАПОМ ИГРОКА ПО НИКУ</button>' +
+      '</div>';
+
+    const anchor = document.getElementById('adminCarDiscountBox') || adminScr.lastElementChild;
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    } else {
+      adminScr.appendChild(box);
     }
-    if (!newsModal) return;
 
-    let savedList = [];
-    try {
-      const raw = localStorage.getItem(NEWS_KEY);
-      if (raw) savedList = JSON.parse(raw) || [];
-    } catch (e) {}
+    // +500 Скрапа себе
+    document.getElementById('admScrapPlus500Btn').onclick = function() {
+      const api = window.NeonMechSeason;
+      if (!api) return;
+      api.addScrap(500);
+      if (typeof sfxBuy === 'function') sfxBuy();
+      alert('🔩 Начислено +500 скрапа!');
+    };
 
-    const meta = getOwnerMeta();
-    const cards = newsModal.querySelectorAll('div');
+    // -500 Скрапа себе
+    document.getElementById('admScrapMinus500Btn').onclick = function() {
+      const api = window.NeonMechSeason;
+      if (!api) return;
+      const st = api.loadState();
+      st.gears = Math.max(0, (st.gears || 0) - 500);
+      api.saveState(st);
+      api.renderUI();
+      if (window.NeonMechShop) window.NeonMechShop.render();
+      if (typeof sfxClick === 'function') sfxClick();
+      alert('🔩 Списано -500 скрапа! Текущий баланс: ' + st.gears + ' 🔩');
+    };
 
-    for (let j = 0; j < cards.length; j++) {
-      const card = cards[j];
-      const txt = card.innerText || '';
-      // Ищем карточки новостей (где есть дата формата ДД.ММ.ГГГГ и заголовок, но это не карточка Неон-Бота)
-      if (
-        /\d{2}\.\d{2}\.\d{4}/.test(txt) &&
-        txt.indexOf('НОВОСТИ И ОБНОВЛЕНИЯ') === -1 &&
-        txt.indexOf('Неон-Бот:') === -1 &&
-        card.querySelectorAll('div').length >= 2 &&
-        card.querySelectorAll('div').length <= 8 &&
-        !card.querySelector('.news-owner-badge')
-      ) {
-        // Ищем сохранённого автора по совпадению заголовка
-        let nick = meta.nick;
-        let ava = meta.ava;
-        let role = '👑 ВЛАДЕЛЕЦ';
-        for (let k = 0; k < savedList.length; k++) {
-          if (savedList[k] && savedList[k].title && txt.indexOf(savedList[k].title) !== -1) {
-            if (savedList[k].authorNick) nick = savedList[k].authorNick;
-            if (savedList[k].authorAva) ava = savedList[k].authorAva;
-            if (savedList[k].authorRole) role = savedList[k].authorRole;
-            break;
+    // Снять только Инженер-Пасс, чтобы протестировать его покупку за 500 💎
+    document.getElementById('admMpRevokePremBtn').onclick = function() {
+      const api = window.NeonMechSeason;
+      if (!api) return;
+      const st = api.loadState();
+      st.premium = false;
+      st.premClaimed = [];
+      api.saveState(st);
+      api.renderUI();
+      if (typeof sfxClick === 'function') sfxClick();
+      alert('🔄 Инженер-Пасс снят! Теперь зайди в Сезон Механики и проверь покупку за 500 💎.');
+    };
+
+    // Выдать себе фулл МП (50 уровней = 17 250 Скрапа + Премиум)
+    document.getElementById('admMpFullSelfBtn').onclick = function() {
+      const api = window.NeonMechSeason;
+      if (!api) return;
+      const st = api.loadState();
+      st.gears = Math.max(st.gears || 0, 17250);
+      st.premium = true;
+      api.saveState(st);
+      api.renderUI();
+      if (typeof sfxFinish === 'function') sfxFinish();
+      alert('👑 Выдан ФУЛЛ Мех-Пасс (50/50 уровней + Инженер-Пасс активирован)!');
+    };
+
+    // Полностью обнулить себе МП
+    document.getElementById('admMpResetSelfBtn').onclick = function() {
+      const api = window.NeonMechSeason;
+      if (!api) return;
+      if (!confirm('Точно полностью обнулить твой Мех-Пасс до 0 Скрапа и 0 уровня?')) return;
+      api.saveState({
+        gears: 0,
+        premium: false,
+        freeClaimed: [],
+        premClaimed: [],
+        shopOwned: []
+      });
+      api.renderUI();
+      if (typeof sfxClick === 'function') sfxClick();
+      alert('🗑 Твой Мех-Пасс полностью обнулён (0 🔩, 0 ур., без Премиума)!');
+    };
+
+    // Управление МП и ±Скрапом любого игрока по нику
+    document.getElementById('admMpPlayerBtn').onclick = function() {
+      const targetNick = prompt('Введи точный ник игрока:');
+      if (!targetNick || !targetNick.trim()) return;
+      const cleanNick = targetNick.trim();
+
+      const action = prompt(
+        'Игрок: ' + cleanNick + '\n' +
+        'Введи цифру действия:\n' +
+        '1 — Выдать ФУЛЛ МП (50 ур. + Инженер-Пасс)\n' +
+        '2 — Обнулить МП игрока до 0\n' +
+        '3 — Изменить Скрап игрока (например +500 или -500)'
+      );
+      if (action !== '1' && action !== '2' && action !== '3') return;
+
+      let scrapDelta = 0;
+      if (action === '3') {
+        const rawDelta = prompt('Сколько Скрапа начислить или списать игроку «' + cleanNick + '»?\n(Например: +500 или -500)');
+        if (!rawDelta) return;
+        scrapDelta = parseInt(rawDelta.replace(/\s+/g, ''), 10);
+        if (isNaN(scrapDelta) || scrapDelta === 0) {
+          alert('⚠️ Введи корректное число, например +500 или -500.');
+          return;
+        }
+      }
+
+      const giftKey = 'neonDrift_mpAdminGifts_v1';
+      let gifts = {};
+      try {
+        const raw = localStorage.getItem(giftKey);
+        if (raw) gifts = JSON.parse(raw) || {};
+      } catch (e) {}
+
+      const actName = action === '1' ? 'full' : (action === '2' ? 'reset' : 'scrap');
+      gifts[cleanNick.toLowerCase()] = {
+        action: actName,
+        delta: scrapDelta,
+        ts: Date.now()
+      };
+      try { localStorage.setItem(giftKey, JSON.stringify(gifts)); } catch (e) {}
+
+      // Если введён свой же ник — применяем мгновенно
+      const myNick = (typeof save !== 'undefined' && save.nick) ? String(save.nick).trim().toLowerCase() : '';
+      if (myNick && myNick === cleanNick.toLowerCase()) {
+        delete gifts[myNick];
+        try { localStorage.setItem(giftKey, JSON.stringify(gifts)); } catch (e) {}
+        const api = window.NeonMechSeason;
+        if (api) {
+          if (actName === 'full') document.getElementById('admMpFullSelfBtn').click();
+          else if (actName === 'reset') {
+            api.saveState({ gears: 0, premium: false, freeClaimed: [], premClaimed: [], shopOwned: [] });
+            api.renderUI();
+            alert('🗑 Мех-Пасс игрока ' + cleanNick + ' обнулён!');
+          } else if (actName === 'scrap') {
+            const st = api.loadState();
+            st.gears = Math.max(0, (st.gears || 0) + scrapDelta);
+            api.saveState(st);
+            api.renderUI();
+            if (window.NeonMechShop) window.NeonMechShop.render();
+            alert('🔩 Баланс Скрапа игрока ' + cleanNick + ' изменён на ' + (scrapDelta > 0 ? '+' + scrapDelta : scrapDelta) + ' 🔩 (теперь: ' + st.gears + ' 🔩)');
           }
         }
-
-        const badge = document.createElement('div');
-        badge.className = 'news-owner-badge';
-        badge.style.cssText =
-          'display:flex;align-items:center;gap:7px;margin-bottom:7px;padding:4px 8px;' +
-          'border-radius:8px;background:rgba(0,0,0,0.45);border:1px solid rgba(255,68,68,0.45);width:fit-content;';
-        badge.innerHTML =
-          '<span style="font-size:16px;line-height:1;">' + ava + '</span>' +
-          '<span style="font-size:12px;font-weight:900;color:#ffffff;">' + nick + '</span>' +
-          '<span style="font-size:10px;font-weight:900;padding:2px 6px;border-radius:5px;' +
-          'background:linear-gradient(90deg,#d50000,#ff5252);color:#fff;letter-spacing:0.3px;">' + role + '</span>';
-
-        card.insertBefore(badge, card.firstChild);
+        return;
       }
-    }
+
+      if (typeof sfxFinish === 'function') sfxFinish();
+      if (actName === 'full') alert('👑 Игроку «' + cleanNick + '» назначен ФУЛЛ Мех-Пасс!');
+      else if (actName === 'reset') alert('🗑 Игроку «' + cleanNick + '» назначено обнуление Мех-Пасса!');
+      else alert('🔩 Игроку «' + cleanNick + '» назначено изменение Скрапа: ' + (scrapDelta > 0 ? '+' + scrapDelta : scrapDelta) + ' 🔩!');
+    };
+  }
+
+  // Автопроверка входящих админ-команд по нику игрока
+  function checkIncomingMpGift() {
+    const api = window.NeonMechSeason;
+    if (!api || typeof save === 'undefined' || !save.nick) return;
+    const myNick = String(save.nick).trim().toLowerCase();
+    const giftKey = 'neonDrift_mpAdminGifts_v1';
+
+    try {
+      const raw = localStorage.getItem(giftKey);
+      if (!raw) return;
+      const gifts = JSON.parse(raw) || {};
+      const order = gifts[myNick];
+      if (!order) return;
+
+      delete gifts[myNick];
+      localStorage.setItem(giftKey, JSON.stringify(gifts));
+
+      if (order.action === 'full') {
+        const st = api.loadState();
+        st.gears = Math.max(st.gears || 0, 17250);
+        st.premium = true;
+        api.saveState(st);
+        api.renderUI();
+        alert('👑 Администратор выдал тебе ФУЛЛ Мех-Пасс (50 уровней + Инженер-Пасс)!');
+      } else if (order.action === 'reset') {
+        api.saveState({ gears: 0, premium: false, freeClaimed: [], premClaimed: [], shopOwned: [] });
+        api.renderUI();
+        alert('⚠️ Администратор обнулил твой прогресс Мех-Пасса.');
+      } else if (order.action === 'scrap') {
+        const st = api.loadState();
+        const d = Number(order.delta) || 0;
+        st.gears = Math.max(0, (st.gears || 0) + d);
+        api.saveState(st);
+        api.renderUI();
+        if (window.NeonMechShop) window.NeonMechShop.render();
+        alert('🔩 Администратор изменил твой Скрап: ' + (d > 0 ? '+' + d : d) + ' 🔩 (теперь: ' + st.gears + ' 🔩)');
+      }
+    } catch (e) {}
   }
 
   setInterval(function() {
-    bindPublishButton();
-    injectAuthorBadges();
-  }, 400);
+    injectAdminMpControls();
+    checkIncomingMpGift();
+  }, 800);
 })();
 </script>
+<!-- ЧАСТЬ 12А: КАТАЛОГ МЕХ-ТАЧЕК И ТИТУЛОВ + ЛОГИКА ВЫБОРА -->
+<script>
+window.NeonMechGarageAndTitles = (function() {
+  const CARS_LIST = [
+    { id: 'mech_car_titan',       icon: '🚜', name: 'Броневик «Ржавый Титан»',     desc: '+25% скорость, бронированный корпус • HP: 6' },
+    { id: 'mech_car_train',       icon: '🚂', name: 'Паровой «Паровоз-9000»',       desc: '+30% скорость, тяжёлый локомотив • HP: 8' },
+    { id: 'mech_car_hammer',      icon: '🔨', name: 'Таранящий «Молот Тирана V8»',  desc: '+35% скорость, пробивной таран • HP: 7' },
+    { id: 'mech_car_mecha',       icon: '🤖', name: 'Экзоскелет «Титан-X»',         desc: '+42% скорость, реактивные ускорители • HP: 8' },
+    { id: 'mech_car_drill',       icon: '🛸', name: 'Плазменный Бур «Крот-М3»',     desc: '+48% скорость, плазменный щит и бур • HP: 9' },
+    { id: 'mech_car_inferno',     icon: '🌋', name: 'Литейный «Инферно-Дредноут»',  desc: '+55% скорость, огненный залп титана • HP: 10' },
+    { id: 'pass_car_bucket',      icon: '🚜', name: 'Тачка «Ржавый Ковш»',          desc: 'Награда 10 ур. МП • +22% скорость • HP: 6' },
+    { id: 'pass_car_piston',      icon: '🏎', name: 'Тачка «Турбо-Поршень GT»',     desc: 'Награда 20 ур. МП • +32% скорость • HP: 7' },
+    { id: 'pass_car_punisher',    icon: '🚜', name: 'Броневик «Каратель-V12»',      desc: 'Награда 30 ур. МП • +38% скорость • HP: 8' },
+    { id: 'pass_car_hephaestus',  icon: '🚂', name: 'Локомотив «Гефест»',           desc: 'Награда 40 ур. МП • +45% скорость • HP: 9' },
+    { id: 'pass_car_iron_tyrant', icon: '🚜', name: 'Тачка «Железный Тиран»',       desc: 'Награда 50 ур. МП • +52% скорость • HP: 10' },
+    { id: 'pass_car_omega',       icon: '🛸', name: 'Болид «Омега-Реактор»',        desc: 'Финал Инженер-Пасса 50 ур. • +60% скорость • HP: 12' }
+  ];
+
+  const TITLES_LIST = [
+    { id: 'mech_title_mech',       text: '🔧 МЕХАНИК',              hint: 'Куплено в Магазине Скрапа (200 🔩)',   grad: 'linear-gradient(90deg,#b85a14,#ff9900)' },
+    { id: 'mech_title_engineer',   text: '⚙️ ГЛАВНЫЙ ИНЖЕНЕР',      hint: 'Куплено в Магазине Скрапа (500 🔩)',   grad: 'linear-gradient(90deg,#d9530f,#ffb700)' },
+    { id: 'mech_title_furnace',    text: '🔥 ПОВЕЛИТЕЛЬ КОТЛОВ',    hint: 'Куплено в Магазине Скрапа (850 🔩)',   grad: 'linear-gradient(90deg,#d50000,#ff6d00)' },
+    { id: 'mech_title_tyrant',     text: '👑 ЖЕЛЕЗНЫЙ ТИРАН',       hint: 'Куплено в Магазине Скрапа (1 400 🔩)', grad: 'linear-gradient(90deg,#b71c1c,#ff8f00,#ffd700)' },
+    { id: 'mech_title_god',        text: '⚡ БОГ ШЕСТЕРЁНОК',       hint: 'Куплено в Магазине Скрапа (2 200 🔩)', grad: 'linear-gradient(90deg,#ff1744,#ff9100,#ffee58)' },
+    { id: 'pass_title_5',          text: '🔩 СБОРЩИК СКРАПА',       hint: 'Награда 5 ур. Инженер-Пасса',          grad: 'linear-gradient(90deg,#8c4a12,#e67e22)' },
+    { id: 'pass_title_10',         text: '⚙️ УЧЕНИК МЕХАНИКА',      hint: 'Награда 10 ур. Мех-Пасса',             grad: 'linear-gradient(90deg,#9e5316,#ff9900)' },
+    { id: 'pass_title_20',         text: '🔧 СТАЛЬНОЙ МАСТЕР',      hint: 'Награда 20 ур. Мех-Пасса',             grad: 'linear-gradient(90deg,#b86214,#ffaa00)' },
+    { id: 'pass_title_30',         text: '🔥 КОЧЕГАР ПЕЧЕЙ',        hint: 'Награда 30 ур. Мех-Пасса',             grad: 'linear-gradient(90deg,#bf360c,#ff6e40)' },
+    { id: 'pass_title_35',         text: '👑 ВЛАДЫКА МЕХАНИЗМОВ',   hint: 'Награда 35 ур. Инженер-Пасса',         grad: 'linear-gradient(90deg,#c62828,#ff8f00)' },
+    { id: 'pass_title_45',         text: '⚡ АРХИТЕКТОР ЦЕХА',      hint: 'Награда 45 ур. Мех-Пасса',             grad: 'linear-gradient(90deg,#ad1457,#ff6f00)' },
+    { id: 'pass_title_50',         text: '🔥 БОГ МЕХАНИКИ 50 LVL',  hint: 'Финал 50 ур. Инженер-Пасса',           grad: 'linear-gradient(90deg,#d50000,#ff6d00,#ffd600)' }
+  ];
+
+  function getUnlocked() {
+    const cars = new Set();
+    const titles = new Set();
+
+    try {
+      if (typeof save !== 'undefined') {
+        if (Array.isArray(save.mechCars)) save.mechCars.forEach(function(c) { cars.add(c); });
+        if (save.activeMechCar) cars.add(save.activeMechCar);
+        if (Array.isArray(save.unlockedTitles)) save.unlockedTitles.forEach(function(t) { titles.add(t); });
+        if (save.title) titles.add(save.title);
+      }
+      const act = localStorage.getItem('neonDrift_activeMechTitle');
+      if (act) titles.add(act);
+
+      const api = window.NeonMechSeason;
+      if (api) {
+        const st = api.loadState();
+        if (Array.isArray(st.shopOwned)) {
+          st.shopOwned.forEach(function(id) {
+            if (id.indexOf('mech_car_') === 0) cars.add(id);
+            const tObj = TITLES_LIST.find(function(x) { return x.id === id; });
+            if (tObj) titles.add(tObj.text);
+          });
+        }
+        const fCl = st.freeClaimed || [];
+        const pCl = st.premClaimed || [];
+        if (fCl.includes(10)) titles.add('⚙️ УЧЕНИК МЕХАНИКА');
+        if (fCl.includes(20)) titles.add('🔧 СТАЛЬНОЙ МАСТЕР');
+        if (fCl.includes(30)) titles.add('🔥 КОЧЕГАР ПЕЧЕЙ');
+        if (fCl.includes(45)) titles.add('⚡ АРХИТЕКТОР ЦЕХА');
+        if (fCl.includes(50)) cars.add('pass_car_iron_tyrant');
+
+        if (pCl.includes(5))  titles.add('🔩 СБОРЩИК СКРАПА');
+        if (pCl.includes(10)) cars.add('pass_car_bucket');
+        if (pCl.includes(20)) cars.add('pass_car_piston');
+        if (pCl.includes(30)) cars.add('pass_car_punisher');
+        if (pCl.includes(35)) titles.add('👑 ВЛАДЫКА МЕХАНИЗМОВ');
+        if (pCl.includes(40)) cars.add('pass_car_hephaestus');
+        if (pCl.includes(50)) {
+          titles.add('🔥 БОГ МЕХАНИКИ 50 LVL');
+          cars.add('pass_car_omega');
+        }
+      }
+    } catch (e) {}
+
+    return { cars: cars, titles: titles };
+  }
+
+  function equipCar(carId) {
+    if (typeof save === 'undefined') return;
+    if (!Array.isArray(save.mechCars)) save.mechCars = [];
+    if (!save.mechCars.includes(carId)) save.mechCars.push(carId);
+    save.activeMechCar = carId;
+    try {
+      if (typeof saveGame === 'function') saveGame();
+      else if (typeof saveProgress === 'function') saveProgress();
+      if (typeof sfxClick === 'function') sfxClick();
+    } catch (e) {}
+  }
+
+  function equipTitle(titleText) {
+    localStorage.setItem('neonDrift_activeMechTitle', titleText);
+    if (typeof save !== 'undefined') {
+      save.title = titleText;
+      save.customTitle = titleText;
+      if (!Array.isArray(save.unlockedTitles)) save.unlockedTitles = [];
+      if (!save.unlockedTitles.includes(titleText)) save.unlockedTitles.push(titleText);
+      try {
+        if (typeof saveGame === 'function') saveGame();
+        else if (typeof saveProgress === 'function') saveProgress();
+      } catch (e) {}
+    }
+    const rankEl = document.querySelector('#rankTitle, .rank-title');
+    if (rankEl) rankEl.textContent = titleText;
+    if (typeof sfxClick === 'function') sfxClick();
+  }
+
+  return {
+    CARS_LIST: CARS_LIST,
+    TITLES_LIST: TITLES_LIST,
+    getUnlocked: getUnlocked,
+    equipCar: equipCar,
+    equipTitle: equipTitle
+  };
+})();
+</script>
+<!-- ЧАСТЬ 12Б: ОТРИСОВКА МЕХ-ТАЧЕК В ГАРАЖЕ И МЕХ-ТИТУЛОВ В ПРОФИЛЕ (БЕЗ МИГАНИЯ) -->
+<script>
+(function() {
+  const helper = window.NeonMechGarageAndTitles;
+  if (!helper) return;
+
+  function renderGarage() {
+    const garageScr = Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').indexOf('Стрит-Стандарт') !== -1;
+    });
+    if (!garageScr) return;
+
+    const unlocked = helper.getUnlocked();
+    const myCars = helper.CARS_LIST.filter(function(c) { return unlocked.cars.has(c.id); });
+    if (myCars.length === 0) return;
+
+    let wrap = document.getElementById('garageMechCarsWrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'garageMechCarsWrap';
+      wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:10px;';
+      const firstCard = Array.from(garageScr.querySelectorAll('.card')).find(function(c) {
+        return (c.innerText || '').indexOf('Стрит-Стандарт') !== -1;
+      });
+      if (firstCard && firstCard.parentNode) firstCard.parentNode.insertBefore(wrap, firstCard);
+      else garageScr.appendChild(wrap);
+    }
+
+    const activeId = (typeof save !== 'undefined' && save.activeMechCar) ? save.activeMechCar : '';
+    let html = '<div style="font-size:12px;font-weight:900;color:#ffaa00;text-align:center;padding:5px;border-radius:8px;background:rgba(60,24,4,0.88);border:1px solid #ff8800;">⚙️ МЕХАНИЧЕСКИЙ АВТОПАРК (' + myCars.length + ')</div>';
+
+    for (let i = 0; i < myCars.length; i++) {
+      const c = myCars[i];
+      const isSel = activeId === c.id;
+      const btnCss = isSel
+        ? 'background:#3a3f47;color:#9aa3ad;border:1px solid #555;padding:8px 12px;border-radius:8px;font-weight:900;font-size:11px;'
+        : 'background:linear-gradient(90deg,#ff5500,#ff9900);color:#fff;border:1px solid #ffd700;padding:8px 12px;border-radius:8px;font-weight:900;font-size:11px;cursor:pointer;';
+
+      html +=
+        '<div class="card" style="border:1.5px solid #ff8800 !important;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;">' +
+          '<div style="text-align:left;">' +
+            '<div style="font-size:14px;font-weight:900;color:#ffb700;">' + c.icon + ' ' + c.name + '</div>' +
+            '<div style="font-size:11px;color:#d9a066;margin-top:2px;">' + c.desc + '</div>' +
+            '<div style="font-size:11px;color:#00ff88;font-weight:bold;margin-top:2px;">✅ Получено в Сезоне Механики</div>' +
+          '</div>' +
+          '<button data-mech-car="' + c.id + '" style="' + btnCss + '">' + (isSel ? 'ВЫБРАНО' : 'ВЫБРАТЬ') + '</button>' +
+        '</div>';
+    }
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll('button[data-mech-car]').forEach(function(btn) {
+      btn.onclick = function() {
+        helper.equipCar(btn.dataset.mechCar);
+        renderGarage();
+      };
+    });
+  }
+
+  function renderTitles() {
+    const profScr = Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').indexOf('Гонщик Улиц') !== -1 || (s.innerText || '').indexOf('Биржевой Олигарх') !== -1;
+    });
+    if (!profScr) return;
+
+    const unlocked = helper.getUnlocked();
+    const myTitles = helper.TITLES_LIST.filter(function(t) { return unlocked.titles.has(t.text); });
+    if (myTitles.length === 0) return;
+
+    let wrap = document.getElementById('profileMechTitlesWrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'profileMechTitlesWrap';
+      wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:8px;';
+      const anchor = Array.from(profScr.querySelectorAll('.card, div')).find(function(el) {
+        const txt = el.innerText || '';
+        return (txt.indexOf('Биржевой Олигарх') !== -1 || txt.indexOf('Гонщик Улиц') !== -1) && el.querySelectorAll('button').length === 1;
+      });
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(wrap, anchor);
+      else profScr.appendChild(wrap);
+    }
+
+    const curTitle = (typeof save !== 'undefined' && save.title) ? save.title : (localStorage.getItem('neonDrift_activeMechTitle') || '');
+    let html = '';
+
+    for (let i = 0; i < myTitles.length; i++) {
+      const t = myTitles[i];
+      const isEq = curTitle === t.text;
+      const btnCss = isEq
+        ? 'background:#3a3f47;color:#9aa3ad;border:none;padding:8px 12px;border-radius:8px;font-weight:900;font-size:11px;'
+        : 'background:linear-gradient(90deg,#00c853,#00e676);color:#041a0b;border:none;padding:8px 12px;border-radius:8px;font-weight:900;font-size:11px;cursor:pointer;';
+
+      html +=
+        '<div class="card" style="border:1.5px solid #ff8800 !important;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;">' +
+          '<div style="text-align:left;">' +
+            '<div style="display:inline-block;padding:3px 10px;border-radius:12px;background:' + t.grad + ';color:#fff;font-size:12px;font-weight:900;text-shadow:0 1px 2px #000;">' + t.text + '</div>' +
+            '<div style="font-size:11px;color:#ff8a80;margin-top:4px;">📌 ' + t.hint + '</div>' +
+            '<div style="font-size:11px;color:#00e676;font-weight:bold;margin-top:2px;">✅ Открыто</div>' +
+          '</div>' +
+          '<button data-mech-title="' + t.text + '" style="' + btnCss + '">' + (isEq ? 'НАДЕТО' : 'НАДЕТЬ') + '</button>' +
+        '</div>';
+    }
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll('button[data-mech-title]').forEach(function(btn) {
+      btn.onclick = function() {
+        helper.equipTitle(btn.dataset.mechTitle);
+        renderTitles();
+      };
+    });
+  }
+
+  // Обновляем только по клику (без фонового мигания) и один раз при старте
+  document.addEventListener('click', function() {
+    setTimeout(function() {
+      renderGarage();
+      renderTitles();
+    }, 80);
+  });
+
+  setTimeout(function() {
+    renderGarage();
+    renderTitles();
+  }, 500);
+})();
+</script>
+
 
 <!-- ===== МОДУЛЬ: НЕОН-БИРЖА (NEON COINS + VIP-МАГАЗИН) — ЧАСТЬ 1 ===== -->
 <div id="neonExchangeMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:98;overflow-y:auto;">
@@ -20695,11 +21292,10 @@ window.customStyle = {
       id: 'hubSocialBtn',
       title: '👑 КЛАНЫ, ПРЕСТИЖ И ИНФО',
       cls: 'btn btn-dark',
-      keys: ['престиж', 'кланы', 'правила', 'связь с разработчиком', 'ник игрока']
+      keys: ['престиж', 'кланы', 'правила', 'связь с разработчиком']
     }
   ];
 
-  // Храним ссылки на реальные элементы для каждого хаба
   const hubItemsMap = { hubEventsBtn: [], hubCityBtn: [], hubSocialBtn: [] };
 
   function openHub(hub) {
@@ -20713,38 +21309,15 @@ window.customStyle = {
 
     const items = hubItemsMap[hub.id] || [];
     items.forEach(origEl => {
-      // Если это блок поиска игрока (input + кнопка) — клонируем с пробросом действий
-      if (origEl.querySelector('input')) {
-        const wrap = document.createElement('div');
-        wrap.style.cssText = 'display:flex;gap:6px;align-items:center;';
-        const origInp = origEl.querySelector('input');
-        const origBtn = origEl.querySelector('button');
-
-        const inp = origInp.cloneNode(true);
-        inp.value = origInp.value;
-        inp.oninput = () => { origInp.value = inp.value; };
-
-        const b = origBtn.cloneNode(true);
-        b.onclick = () => {
-          origInp.value = inp.value;
-          modal.classList.add('hidden');
-          origBtn.click();
-        };
-        wrap.appendChild(inp);
-        wrap.appendChild(b);
-        contentEl.appendChild(wrap);
-      } else {
-        // Обычная кнопка или карточка аукциона
-        const clone = origEl.cloneNode(true);
-        clone.classList.remove('hidden');
-        clone.style.display = '';
-        clone.onclick = (e) => {
-          e.stopPropagation();
-          modal.classList.add('hidden');
-          origEl.click();
-        };
-        contentEl.appendChild(clone);
-      }
+      const clone = origEl.cloneNode(true);
+      clone.classList.remove('hidden');
+      clone.style.display = '';
+      clone.onclick = (e) => {
+        e.stopPropagation();
+        modal.classList.add('hidden');
+        origEl.click();
+      };
+      contentEl.appendChild(clone);
     });
 
     modal.classList.remove('hidden');
@@ -20756,23 +21329,25 @@ window.customStyle = {
     );
     if (!main) return;
 
-    // 1. Создаём 3 кнопки-хаба, если их ещё нет
+    // 1. Создаём 3 кнопки-хаба сразу после «Гаража»
     const anchor = Array.from(main.querySelectorAll('button')).find(b =>
       (b.innerText || '').toLowerCase().includes('гараж')
     ) || main.lastElementChild;
 
+    // Фиксируем точку вставки один раз — иначе порядок хабов переворачивается
+    const refNode = (anchor && anchor.parentNode) ? anchor.nextSibling : null;
+
     HUBS.forEach(hub => {
-      if (!document.getElementById(hub.id)) {
-        const b = document.createElement('button');
-        b.id = hub.id;
-        b.className = hub.cls;
-        b.textContent = hub.title;
-        b.onclick = () => openHub(hub);
-        if (anchor && anchor.parentNode) {
-          anchor.parentNode.insertBefore(b, anchor.nextSibling);
-        } else {
-          main.appendChild(b);
-        }
+      if (document.getElementById(hub.id)) return;
+      const b = document.createElement('button');
+      b.id = hub.id;
+      b.className = hub.cls;
+      b.textContent = hub.title;
+      b.onclick = () => openHub(hub);
+      if (anchor && anchor.parentNode) {
+        anchor.parentNode.insertBefore(b, refNode);
+      } else {
+        main.appendChild(b);
       }
     });
 
@@ -20783,21 +21358,22 @@ window.customStyle = {
       if (HUBS.some(h => h.id === el.id)) return;
       if (el.id === 'claimAllMainBtn' || el.id === 'nyGiftBadge') return;
 
+      // Блок с инпутом (поиск игрока) не трогаем — он остаётся в главном меню
+      if (el.querySelector('input')) return;
+
       const txt = (el.innerText || '').toLowerCase();
-      const ph = (el.querySelector('input')?.placeholder || '').toLowerCase();
-      const combined = txt + ' ' + ph;
 
       // Не трогаем главные кнопки игры и саму ёлку
-      if (combined.includes('играть') || combined.includes('бесконечный') ||
-          combined.includes('новогодняя ёлка') || combined.includes('зимнее событие') ||
-          combined.includes('награды (задания') || combined.includes('режимы (') ||
-          combined.includes('онлайн (') || combined.includes('магазин') ||
-          combined.includes('гараж') || combined.includes('серия побед')) {
+      if (txt.includes('играть') || txt.includes('бесконечный') ||
+          txt.includes('новогодняя ёлка') || txt.includes('зимнее событие') ||
+          txt.includes('награды (задания') || txt.includes('режимы (') ||
+          txt.includes('онлайн (') || txt.includes('магазин') ||
+          txt.includes('гараж') || txt.includes('серия побед')) {
         return;
       }
 
       for (const hub of HUBS) {
-        if (hub.keys.some(k => combined.includes(k))) {
+        if (hub.keys.some(k => txt.includes(k))) {
           hubItemsMap[hub.id].push(el);
           el.style.display = 'none';
           break;
@@ -20829,6 +21405,7 @@ window.customStyle = {
   setInterval(organizeMainMenu, 800);
 })();
 </script>
+
 <!-- ЧАСТЬ 1: ПОЧАСОВЫЕ СКИДКИ В ГАРАЖЕ (1% - 50%) -->
 <style>
   #garageDiscountBanner {
