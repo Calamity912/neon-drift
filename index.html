@@ -3897,6 +3897,246 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
 
 })();
 </script>
+<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ (СТАТУСЫ + ОТВЕТЫ + TELEGRAM) === -->
+<div id="nd-support-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
+    <div style="background: linear-gradient(180deg, #09171a 0%, #050a0c 100%); border: 2px solid #00d4ff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 212, 255, 0.35); color: #fff; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 212, 255, 0.12); border-bottom: 1px solid rgba(0, 212, 255, 0.3);">
+            <div style="font-size: 16px; font-weight: 800; color: #00d4ff; letter-spacing: 0.5px;">👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ</div>
+            <button onclick="document.getElementById('nd-support-modal').style.display='none'" style="background: rgba(255,68,68,0.15); border: 1px solid #ff4444; color: #ff4444; width: 30px; height: 30px; border-radius: 8px; font-weight: bold; cursor: pointer;">✖</button>
+        </div>
+        <div style="padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: left;">
+            <a id="ndTgLinkBtn" href="https://t.me" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; background: linear-gradient(90deg, #0088cc, #00aaff); color: #fff; text-decoration: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; box-shadow: 0 0 12px rgba(0,136,204,0.4);">
+                ✈️ НАПИСАТЬ В TELEGRAM (@wSubnatica)
+            </a>
+            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin: 2px 0;"></div>
+            <label style="font-size: 12px; color: #00d4ff; font-weight: bold;">Тема обращения в игре:</label>
+            <select id="ndSupportTopic" style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13.5px;">
+                <option value="❓ Вопрос по игре">❓ Вопрос по игре</option>
+                <option value="🐞 Нашёл баг / ошибку">🐞 Нашёл баг / ошибку</option>
+                <option value="💡 Предложение / идея">💡 Предложение / идея</option>
+                <option value="🔨 Обжалование бана">🔨 Обжалование бана</option>
+                <option value="🚨 Жалоба на игрока">🚨 Жалоба на игрока</option>
+            </select>
+            <textarea id="ndSupportText" rows="3" maxlength="300" placeholder="Напиши вопрос или жалобу (до 300 символов)..." style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13px; resize: none; font-family: inherit;"></textarea>
+            <button id="ndSupportSendBtn" style="width: 100%; padding: 11px; background: #00ff88; color: #04120a; border: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; cursor: pointer;">
+                📨 ОТПРАВИТЬ В ИГРЕ
+            </button>
+            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin-top: 4px; padding-top: 8px;">
+                <div style="font-size: 12.5px; font-weight: bold; color: #ffd54f; margin-bottom: 6px;">📬 МОИ ТИКЕТЫ И СТАТУСЫ:</div>
+                <div id="ndMyTicketsList" style="max-height: 180px; overflow-y: auto; font-size: 12.5px; color: #ccc;">Загрузка...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+  let lastTicketSent = 0;
+
+  function getSenderNick() {
+    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim();
+    if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim();
+    return 'Гость';
+  }
+
+  function renderStatusBadge(status) {
+    if (status === 'working') return '<span style="background:rgba(255,193,7,0.2);color:#ffd54f;border:1px solid #ffd54f;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">🛠️ В работе</span>';
+    if (status === 'closed') return '<span style="background:rgba(255,68,68,0.2);color:#ff6b6b;border:1px solid #ff4444;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">🔒 Закрыт</span>';
+    return '<span style="background:rgba(0,212,255,0.2);color:#00d4ff;border:1px solid #00d4ff;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">⏳ В ожидании</span>';
+  }
+  async function loadMySupportReplies() {
+    const listEl = document.getElementById('ndMyTicketsList');
+    if (!listEl) return;
+    const myNick = getSenderNick().toLowerCase();
+    let all = [];
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+      try {
+        const rem = await onlineGet('/supportTickets');
+        if (rem && typeof rem === 'object') all = Object.values(rem);
+      } catch (e) {}
+    }
+    if (!all.length) {
+      try { all = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]'); } catch (e) {}
+    }
+
+    const mine = all.filter(t => (t.nick || '').toLowerCase() === myNick).sort((a, b) => (b.at || 0) - (a.at || 0));
+    if (!mine.length) {
+      listEl.innerHTML = '<div style="color:#777;font-size:12px;">Ты ещё не отправлял вопросов.</div>';
+      return;
+    }
+
+    listEl.innerHTML = mine.map(t => `
+      <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(0,212,255,0.25);border-radius:8px;padding:8px;margin-bottom:7px;opacity:${t.status === 'closed' ? '0.75' : '1'};">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span style="color:#00d4ff;font-size:11px;">${String(t.topic).replace(/</g,'&lt;')} • ${t.time || ''}</span>
+          ${renderStatusBadge(t.status)}
+        </div>
+        <div style="color:#fff;margin:3px 0;"><b>Ты:</b> ${String(t.text).replace(/</g,'&lt;')}</div>
+        ${t.reply 
+          ? `<div style="background:rgba(0,255,136,0.12);border-left:3px solid #00ff88;padding:5px;border-radius:5px;color:#00ff88;margin-top:4px;"><b>👨‍💻 Разработчик:</b> ${String(t.reply).replace(/</g,'&lt;')}</div>`
+          : ''
+        }
+        ${t.status === 'closed' ? '<div style="color:#ff8a80;font-size:11px;margin-top:4px;">🔒 Обращение закрыто разработчиком.</div>' : ''}
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('ndSupportSendBtn').onclick = async () => {
+    const now = Date.now();
+    if (now - lastTicketSent < 60000) return alert('⏳ Подожди 1 минуту перед отправкой следующего сообщения!');
+
+    const topic = document.getElementById('ndSupportTopic').value;
+    const text = (document.getElementById('ndSupportText').value || '').trim();
+    if (text.length < 4) return alert('Напиши вопрос подробнее (минимум 4 символа)!');
+
+    const nick = getSenderNick();
+    const ticketId = 't_' + now + '_' + Math.floor(Math.random() * 1000);
+    const ticketObj = {
+      id: ticketId,
+      nick: nick,
+      topic: topic,
+      text: text,
+      reply: '',
+      status: 'pending',
+      time: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      at: now
+    };
+
+    try {
+      const loc = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]');
+      loc.push(ticketObj);
+      localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
+    } catch (e) {}
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+      try { await onlinePut('/supportTickets/' + ticketId, ticketObj); } catch (e) {}
+    }
+
+    lastTicketSent = now;
+    document.getElementById('ndSupportText').value = '';
+    alert('✅ Тикет создан! Статус: В ожидании.');
+    loadMySupportReplies();
+  };
+
+  window.ndUpdateTicket = async function(ticketId, action) {
+    let replyText = null;
+    if (action === 'reply') {
+      const ans = prompt('Введи ответ игроку:');
+      if (ans === null || !ans.trim()) return;
+      replyText = ans.trim();
+    } else if (action === 'close') {
+      if (!confirm('Закрыть этот тикет? Он закроется и у тебя, и у игрока.')) return;
+    }
+
+    try {
+      const loc = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]');
+      const idx = loc.findIndex(x => x.id === ticketId);
+      if (idx !== -1) {
+        if (action === 'work') loc[idx].status = 'working';
+        if (action === 'reply') { loc[idx].reply = replyText; if (loc[idx].status === 'pending') loc[idx].status = 'working'; }
+        if (action === 'close') loc[idx].status = 'closed';
+        localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
+      }
+    } catch (e) {}
+
+    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function') {
+      try {
+        const item = await onlineGet('/supportTickets/' + ticketId);
+        if (item) {
+          if (action === 'work') item.status = 'working';
+          if (action === 'reply') { item.reply = replyText; if (item.status === 'pending') item.status = 'working'; }
+          if (action === 'close') item.status = 'closed';
+          await onlinePut('/supportTickets/' + ticketId, item);
+        }
+      } catch (e) {}
+    }
+
+    const loadBtn = document.getElementById('admLoadTicketsBtn');
+    if (loadBtn) loadBtn.click();
+  };
+  function injectSupportUI() {
+    const rulesBtn = document.getElementById('rulesBtn');
+    if (rulesBtn && !document.getElementById('devSupportMenuBtn')) {
+      const btn = document.createElement('button');
+      btn.id = 'devSupportMenuBtn';
+      btn.className = 'btn btn-dark';
+      btn.innerHTML = '👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ';
+      btn.onclick = () => {
+        document.getElementById('nd-support-modal').style.display = 'flex';
+        loadMySupportReplies();
+      };
+      rulesBtn.parentNode.insertBefore(btn, rulesBtn.nextSibling);
+    }
+
+    const adm = document.getElementById('adminPanel');
+    const anchor = document.getElementById('admResetAllBtn');
+    if (adm && anchor && !document.getElementById('admSupportBox')) {
+      const box = document.createElement('div');
+      box.id = 'admSupportBox';
+      box.style.cssText = 'width:100%;max-width:330px;background:rgba(0,212,255,0.08);border:1.5px solid #00d4ff;border-radius:10px;padding:9px;margin:8px 0;';
+      box.innerHTML = `
+        <div style="font-size:12.5px;font-weight:bold;color:#00d4ff;margin-bottom:6px;text-align:center;">📩 ТИКЕТЫ ИГРОКОВ</div>
+        <div style="display:flex;gap:6px;margin-bottom:6px;">
+          <button class="btn btn-dark" id="admLoadTicketsBtn" style="flex:1;padding:7px;font-size:12px;margin:0;border-color:#00d4ff;color:#00d4ff;">🔄 ОБНОВИТЬ</button>
+          <button class="btn btn-danger" id="admClearTicketsBtn" style="flex:1;padding:7px;font-size:12px;margin:0;">🗑️ УДАЛИТЬ ВСЕ</button>
+        </div>
+        <div id="admTicketsList" style="max-height:250px;overflow-y:auto;font-size:12px;text-align:left;color:#ddd;">Нажми «Обновить», чтобы загрузить тикеты</div>
+      `;
+      anchor.parentNode.insertBefore(box, anchor);
+
+      document.getElementById('admLoadTicketsBtn').onclick = async () => {
+        const listEl = document.getElementById('admTicketsList');
+        listEl.innerHTML = 'Загрузка...';
+        let items = [];
+        if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
+          try {
+            const rem = await onlineGet('/supportTickets');
+            if (rem && typeof rem === 'object') items = Object.values(rem);
+          } catch (e) {}
+        }
+        if (!items.length) {
+          try { items = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]'); } catch (e) {}
+        }
+        items.sort((a, b) => (b.at || 0) - (a.at || 0));
+        if (!items.length) {
+          listEl.innerHTML = '<div style="text-align:center;color:#888;padding:6px;">Тикетов пока нет</div>';
+          return;
+        }
+        listEl.innerHTML = items.map(t => `
+          <div style="background:rgba(0,0,0,0.45);border-left:3px solid ${t.status === 'closed' ? '#ff4444' : (t.status === 'working' ? '#ffd54f' : '#00d4ff')};padding:7px;margin-bottom:6px;border-radius:6px;opacity:${t.status === 'closed' ? '0.65' : '1'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="color:#00d4ff;font-weight:bold;">${String(t.nick).replace(/</g,'&lt;')}</span>
+              ${renderStatusBadge(t.status)}
+            </div>
+            <div style="color:#ffd54f;font-size:11px;margin:2px 0;">${String(t.topic).replace(/</g,'&lt;')} • ${t.time || ''}</div>
+            <div style="color:#fff;margin-bottom:5px;">${String(t.text).replace(/</g,'&lt;')}</div>
+            ${t.reply ? `<div style="color:#00ff88;font-size:11px;margin-bottom:5px;">✅ Ответ: ${String(t.reply).replace(/</g,'&lt;')}</div>` : ''}
+            ${t.status !== 'closed' ? `
+              <div style="display:flex;gap:4px;margin-top:4px;">
+                ${t.status !== 'working' ? `<button onclick="ndUpdateTicket('${t.id}','work')" style="flex:1;padding:5px;background:#ffd54f;color:#000;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">🛠️ В РАБОТУ</button>` : ''}
+                <button onclick="ndUpdateTicket('${t.id}','reply')" style="flex:1;padding:5px;background:#00d4ff;color:#000;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">💬 ОТВЕТИТЬ</button>
+                <button onclick="ndUpdateTicket('${t.id}','close')" style="flex:1;padding:5px;background:#ff4444;color:#fff;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">🔒 ЗАКРЫТЬ</button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('');
+      };
+
+      document.getElementById('admClearTicketsBtn').onclick = async () => {
+        if (!confirm('Удалить все тикеты из базы?')) return;
+        localStorage.removeItem('nd_support_tickets');
+        if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+          try { await onlinePut('/supportTickets', null); } catch (e) {}
+        }
+        document.getElementById('admTicketsList').innerHTML = '<div style="text-align:center;color:#888;padding:6px;">Список очищен</div>';
+      };
+    }
+  }
+
+  setInterval(injectSupportUI, 1000);
+})();
+</script>
 <!-- === ЧАСТЬ 3: МАГАЗИН ЗА СНЕЖИНКИ (ИСПРАВЛЕННАЯ) === -->
 <script>
 (function() {
@@ -7116,6 +7356,340 @@ try {
     if (st && st.gifts.every(g => g.ok) && st.resetAt && Date.now() >= st.resetAt) render(false);
     else if (st) updateBadge(st);
   }, 1000);
+})();
+</script>
+<!-- БЛОК: ПОДДЕРЖКА РУССКОГО И АНГЛИЙСКОГО ЯЗЫКА ВО ВСЕХ ПОЛЯХ -->
+<script>
+(function() {
+  function enableRussianEverywhere() {
+    document.querySelectorAll('input, textarea').forEach(el => {
+      if (el.type === 'number' || el.type === 'checkbox' || el.type === 'radio') return;
+      el.setAttribute('lang', 'ru');
+      if (el.getAttribute('inputmode') === 'latin') {
+        el.removeAttribute('inputmode');
+      }
+      if (el.placeholder) {
+        el.placeholder = el.placeholder
+          .replace(/\s*\(только A-Z, 0-9\)/gi, '')
+          .replace(/\s*\(only English\)/gi, '');
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', enableRussianEverywhere);
+  } else {
+    enableRussianEverywhere();
+  }
+  setInterval(enableRussianEverywhere, 1500);
+})();
+</script>
+<!-- ЧАСТЬ 1: СНЕЖИНКИ И СТАТИСТИКА СЕССИИ (FPS) -->
+<style>
+  @keyframes nySnowFly {
+    0% { transform: translate(0, 0) rotate(0deg) scale(0.9); opacity: 0; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) rotate(360deg) scale(1.1); opacity: 0; }
+  }
+  .ny-flying-flake {
+    position: fixed;
+    z-index: 2147483500;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 240, 255, 0.35) 0%, rgba(255, 255, 255, 0.15) 65%, transparent 100%);
+    border: 1.5px solid #00f0ff;
+    box-shadow: 0 0 14px #00f0ff, inset 0 0 8px #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    animation: nySnowFly 3.6s linear forwards;
+  }
+  .ny-flying-flake.gold {
+    border-color: #ffd700;
+    background: radial-gradient(circle, rgba(255, 215, 0, 0.4) 0%, rgba(255, 0, 127, 0.2) 70%, transparent 100%);
+    box-shadow: 0 0 16px #ffd700, inset 0 0 8px #ff007f;
+  }
+  .ny-flake-toast {
+    position: fixed;
+    z-index: 2147483550;
+    font-size: 14px;
+    font-weight: bold;
+    color: #00f0ff;
+    text-shadow: 0 0 8px #000, 0 0 12px #00f0ff;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: all 0.9s ease-out;
+  }
+  #sessionFpsPill {
+    position: fixed;
+    top: 8px;
+    left: 10px;
+    z-index: 2147482900;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: bold;
+    border-radius: 10px;
+    background: rgba(10, 12, 28, 0.82);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    color: #9beeff;
+    cursor: pointer;
+    user-select: none;
+    backdrop-filter: blur(2px);
+  }
+  body.playing-mode #sessionFpsPill {
+    top: auto;
+    bottom: 8px;
+    left: 10px;
+    opacity: 0.75;
+  }
+  #sessionStatsModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    background: rgba(5, 5, 18, 0.85);
+    z-index: 2147483630;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .session-box {
+    width: 100%;
+    max-width: 310px;
+    background: var(--card-bg, #13132b);
+    border: 1.5px solid var(--accent-1, #00f0ff);
+    border-radius: 16px;
+    padding: 18px 14px;
+    text-align: center;
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.4);
+  }
+  .session-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 10px;
+    margin: 5px 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    font-size: 13px;
+  }
+</style>
+
+<div id="sessionFpsPill" title="Нажми для статистики сессии">FPS: 60 • 📊</div>
+
+<div id="sessionStatsModal" class="hidden">
+  <div class="session-box">
+    <div style="font-size: 17px; font-weight: bold; color: #00f0ff; margin-bottom: 4px;">📊 СТАТИСТИКА ЗА СЕССИЮ</div>
+    <div id="sessionTimeTxt" style="font-size: 11px; color: #aaa; margin-bottom: 10px;">В игре: 0 мин</div>
+    <div class="session-row"><span>🪙 Заработано монет:</span><strong id="sesCoins" style="color:#ffd700;">+0</strong></div>
+    <div class="session-row"><span>💎 Получено рубинов:</span><strong id="sesRubies" style="color:#ff4d6d;">+0</strong></div>
+    <div class="session-row"><span>⭐ Набрано опыта:</span><strong id="sesXp" style="color:#00ff88;">+0</strong></div>
+    <div class="session-row" id="sesFlakeRow"><span>❄️ Поймано снежинок:</span><strong id="sesFlakes" style="color:#00f0ff;">0</strong></div>
+    <button class="btn" style="margin-top: 12px;" onclick="document.getElementById('sessionStatsModal').classList.add('hidden')">ЗАКРЫТЬ</button>
+  </div>
+</div>
+<!-- ЧАСТЬ 2: СНЕЖИНКИ И СТАТИСТИКА СЕССИИ (FPS) -->
+<script>
+(function() {
+  const EVENT_END = new Date('2027-01-01T00:00:00').getTime();
+  const FPS_KEY = 'neonDrift_showFps';
+  const expired = () => Date.now() >= EVENT_END;
+
+  let showFps = localStorage.getItem(FPS_KEY) !== '0';
+  let startTime = Date.now();
+  let baseCoins = null, baseRubies = null, baseXp = null;
+  let caughtFlakes = 0;
+
+  function applyFpsVisibility() {
+    const pill = document.getElementById('sessionFpsPill');
+    if (pill) pill.style.display = showFps ? 'block' : 'none';
+  }
+  applyFpsVisibility();
+
+  // Добавляем строку с галочкой в экран Настроек
+  function injectFpsSetting() {
+    if (document.getElementById('fpsSettingRow')) return;
+    const settingsScr = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('тряска камеры')
+    );
+    if (!settingsScr) return;
+
+    const row = document.createElement('div');
+    row.id = 'fpsSettingRow';
+    row.className = 'toggle-row';
+    row.innerHTML = `<span>Показ FPS и статистики:</span><input type="checkbox" id="fpsToggleChk" ${showFps ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent-1,#00f0ff);cursor:pointer;">`;
+
+    const shakeRow = Array.from(settingsScr.querySelectorAll('.toggle-row')).find(r =>
+      (r.innerText || '').toLowerCase().includes('тряска камеры')
+    );
+    if (shakeRow && shakeRow.parentNode) {
+      shakeRow.parentNode.insertBefore(row, shakeRow.nextSibling);
+    } else {
+      settingsScr.appendChild(row);
+    }
+
+    const chk = document.getElementById('fpsToggleChk');
+    if (chk) {
+      chk.onchange = () => {
+        showFps = chk.checked;
+        localStorage.setItem(FPS_KEY, showFps ? '1' : '0');
+        applyFpsVisibility();
+        if (typeof sfxClick === 'function') sfxClick();
+      };
+    }
+  }
+
+  // Живой подсчёт FPS
+  let frames = 0, lastFpsTime = performance.now(), curFps = 60;
+  function fpsLoop(now) {
+    frames++;
+    if (now - lastFpsTime >= 1000) {
+      curFps = Math.round((frames * 1000) / (now - lastFpsTime));
+      frames = 0;
+      lastFpsTime = now;
+      const pill = document.getElementById('sessionFpsPill');
+      if (pill && showFps) {
+        const col = curFps >= 50 ? '#00ff88' : (curFps >= 30 ? '#ffd700' : '#ff2a55');
+        pill.innerHTML = `<span style="color:${col}">FPS: ${curFps}</span> • 📊`;
+      }
+    }
+    requestAnimationFrame(fpsLoop);
+  }
+  requestAnimationFrame(fpsLoop);
+
+  function captureBase() {
+    if (typeof save !== 'undefined' && baseCoins === null) {
+      baseCoins = Number(save.coins) || 0;
+      baseRubies = Number(save.rubies) || 0;
+      baseXp = Number(save.xp) || 0;
+    }
+  }
+
+  function formatDiff(val) {
+    return val >= 0 ? `+${val.toLocaleString('ru-RU')}` : val.toLocaleString('ru-RU');
+  }
+
+  function openSessionModal() {
+    captureBase();
+    const mins = Math.max(1, Math.floor((Date.now() - startTime) / 60000));
+    document.getElementById('sessionTimeTxt').textContent = `В игре: ${mins} мин • Текущий FPS: ${curFps}`;
+
+    if (typeof save !== 'undefined' && baseCoins !== null) {
+      document.getElementById('sesCoins').textContent = formatDiff((Number(save.coins) || 0) - baseCoins);
+      document.getElementById('sesRubies').textContent = formatDiff((Number(save.rubies) || 0) - baseRubies);
+      document.getElementById('sesXp').textContent = formatDiff((Number(save.xp) || 0) - baseXp);
+    }
+    const flakeRow = document.getElementById('sesFlakeRow');
+    if (expired()) {
+      if (flakeRow) flakeRow.style.display = 'none';
+    } else {
+      document.getElementById('sesFlakes').textContent = caughtFlakes;
+    }
+    document.getElementById('sessionStatsModal').classList.remove('hidden');
+  }
+
+  const pillEl = document.getElementById('sessionFpsPill');
+  if (pillEl) pillEl.onclick = openSessionModal;
+
+  function calcFlakeLoot(isGold) {
+    const mult = isGold ? 2 : 1;
+    const r = Math.random();
+    if (typeof save === 'undefined') return '🪙 +500';
+    if (r < 0.5) {
+      const cur = Math.max(0, Number(save.coins) || 0);
+      const a = Math.max(250, Math.floor(cur * (0.005 + Math.random() * 0.02))) * mult;
+      save.coins = cur + a;
+      if (typeof sfxCoin === 'function') sfxCoin();
+      return `🪙 +${a.toLocaleString('ru-RU')}`;
+    }
+    if (r < 0.8) {
+      const cur = Math.max(0, Number(save.rubies) || 0);
+      const a = Math.max(2, Math.floor(cur * (0.005 + Math.random() * 0.02))) * mult;
+      save.rubies = cur + a;
+      if (typeof sfxRuby === 'function') sfxRuby();
+      return `💎 +${a}`;
+    }
+    const cur = Math.max(0, Number(save.xp) || 0);
+    const a = Math.max(150, Math.floor(cur * (0.005 + Math.random() * 0.02))) * mult;
+    save.xp = cur + a;
+    if (typeof sfxCase === 'function') sfxCase();
+    return `⭐ +${a.toLocaleString('ru-RU')} XP`;
+  }
+
+  function showToast(x, y, text, isGold) {
+    const t = document.createElement('div');
+    t.className = 'ny-flake-toast';
+    t.style.left = x + 'px';
+    t.style.top = y + 'px';
+    if (isGold) t.style.color = '#ffd700';
+    t.textContent = text;
+    document.body.appendChild(t);
+    requestAnimationFrame(() => {
+      t.style.top = (y - 55) + 'px';
+      t.style.opacity = '0';
+    });
+    setTimeout(() => t.remove(), 950);
+  }
+
+  function spawnFlyingFlake() {
+    if (expired()) {
+      document.querySelectorAll('.ny-flying-flake').forEach(e => e.remove());
+      return;
+    }
+    if (document.body.classList.contains('playing-mode')) return;
+    if (document.querySelector('.ny-flying-flake')) return;
+
+    const isGold = Math.random() < 0.22;
+    const f = document.createElement('div');
+    f.className = 'ny-flying-flake' + (isGold ? ' gold' : '');
+    f.textContent = isGold ? '🌟' : '❄️';
+
+    const fromLeft = Math.random() < 0.5;
+    const startX = fromLeft ? -30 : window.innerWidth + 10;
+    const startY = 80 + Math.random() * (window.innerHeight * 0.55);
+    const dx = (fromLeft ? 1 : -1) * (window.innerWidth + 80);
+    const dy = (Math.random() - 0.5) * 180;
+
+    f.style.left = startX + 'px';
+    f.style.top = startY + 'px';
+    f.style.setProperty('--dx', dx + 'px');
+    f.style.setProperty('--dy', dy + 'px');
+
+    f.onclick = (e) => {
+      e.stopPropagation();
+      if (expired()) { f.remove(); return; }
+      captureBase();
+      caughtFlakes++;
+      const rew = calcFlakeLoot(isGold);
+      try {
+        if (typeof saveGame === 'function') saveGame();
+        else if (typeof saveProgress === 'function') saveProgress();
+        if (typeof updateUI === 'function') updateUI();
+      } catch (err) {}
+      showToast(e.clientX || startX, e.clientY || startY, rew, isGold);
+      f.remove();
+    };
+
+    document.body.appendChild(f);
+    setTimeout(() => { if (f.parentNode) f.remove(); }, 3700);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectFpsSetting);
+  else injectFpsSetting();
+
+  setTimeout(captureBase, 1000);
+  setInterval(() => {
+    injectFpsSetting();
+    captureBase();
+    if (!expired()) spawnFlyingFlake();
+  }, 55000);
+  setTimeout(() => { if (!expired()) spawnFlyingFlake(); }, 12000);
 })();
 </script>
 
@@ -11205,6 +11779,1901 @@ window.NeonWheel4 = (function() {
   }, 300);
 })();
 </script>
+<!-- ЧАСТЬ 1: СЕЗОН МЕХАНИКИ (СТИЛИ ТРУБ И ШЕСТЕРЁНОК) -->
+<style>
+  @keyframes gearSpinCW {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes gearSpinCCW {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+  }
+  .mech-gear-cw {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: gearSpinCW 6s linear infinite;
+  }
+  .mech-gear-ccw {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: gearSpinCCW 4.5s linear infinite;
+  }
+  .btn-mech {
+    background: linear-gradient(90deg, #4e2a0c, #b86214, #ff9900, #b86214, #4e2a0c) !important;
+    border: 1.5px solid #ffaa00 !important;
+    color: #fff !important;
+    text-shadow: 0 1px 3px #000;
+    box-shadow: 0 0 14px rgba(255, 153, 0, 0.45);
+  }
+  #mechSeasonModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    background: rgba(10, 6, 2, 0.92);
+    backdrop-filter: blur(4px);
+    z-index: 2147483639;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .mech-box {
+    width: 100%;
+    max-width: 350px;
+    height: 86vh;
+    max-height: 620px;
+    background: linear-gradient(180deg, #1c1209 0%, #0e0905 100%);
+    border: 3px solid #c87528;
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: 0 0 30px rgba(255, 140, 0, 0.5), inset 0 0 18px rgba(184, 115, 51, 0.35);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .mech-pipe-bar {
+    height: 10px;
+    width: 100%;
+    border-radius: 5px;
+    background: repeating-linear-gradient(
+      45deg,
+      #ff9900,
+      #ff9900 8px,
+      #22160a 8px,
+      #22160a 16px
+    );
+    border: 1px solid #8c4a12;
+    margin: 6px 0;
+  }
+  .mech-prog-wrap {
+    width: 100%;
+    height: 12px;
+    background: #090502;
+    border: 1.5px solid #b86214;
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 6px 0;
+  }
+  #mechProgFill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ff6600, #ffd700);
+    transition: width 0.3s ease;
+  }
+  #mechTiersList {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 2px;
+  }
+  .mech-tier-card {
+    background: rgba(38, 24, 12, 0.9);
+    border: 1px solid #8c4a12;
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+  }
+  .mech-tier-card.unlocked {
+    border-color: #ffaa00;
+    box-shadow: inset 0 0 10px rgba(255, 170, 0, 0.2);
+  }
+  .mech-claim-btn {
+    padding: 6px 9px;
+    font-size: 11px;
+    font-weight: bold;
+    border-radius: 7px;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(90deg, #ff8800, #ffd700);
+    color: #1a0d00;
+  }
+  .mech-claim-btn:disabled {
+    background: #332214;
+    color: #775533;
+    cursor: not-allowed;
+  }
+</style>
+<!-- ЧАСТЬ 2: СЕЗОН МЕХАНИКИ (ОКНО НА 50 ЭТАПОВ И ТОЧНЫЙ ОГОНЁК "САМАЯ СЛОЖНАЯ") -->
+<style>
+  @keyframes mechFlameWiggle {
+    0%, 100% { transform: scale(1) rotate(-1.5deg); filter: drop-shadow(0 2px 6px rgba(255, 60, 0, 0.8)); }
+    50% { transform: scale(1.06) rotate(1.5deg); filter: drop-shadow(0 2px 11px rgba(255, 160, 0, 0.95)); }
+  }
+  .mech-hardest-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 52px;
+    flex-shrink: 0;
+    animation: mechFlameWiggle 1.9s ease-in-out infinite;
+    user-select: none;
+  }
+</style>
+
+<div id="mechSeasonModal" class="hidden">
+  <div class="mech-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+        <svg width="36" height="32" viewBox="0 0 64 56" fill="none" style="flex-shrink:0;">
+          <g class="mech-gear-cw">
+            <circle cx="22" cy="24" r="12" stroke="#ff9900" stroke-width="5" stroke-dasharray="5 3"/>
+            <circle cx="22" cy="24" r="5" fill="#2b1808" stroke="#ffd700" stroke-width="2"/>
+          </g>
+          <g class="mech-gear-ccw">
+            <circle cx="44" cy="36" r="9" stroke="#d97724" stroke-width="4" stroke-dasharray="4 2.5"/>
+            <circle cx="44" cy="36" r="3.5" fill="#2b1808" stroke="#ffaa00" stroke-width="1.5"/>
+          </g>
+        </svg>
+        <div style="text-align:left;min-width:0;">
+          <div style="font-size:13px;font-weight:900;color:#ffaa00;letter-spacing:0.2px;white-space:nowrap;">СЕЗОН МЕХАНИКИ</div>
+          <div id="mechSeasonTimerLabel" style="font-size:10px;color:#00ff88;font-weight:bold;">⏳ До 1 февр: загрузка...</div>
+        </div>
+      </div>
+
+      <!-- Точный 4-языковый огонёк "Самая Сложная" как на 2-м скриншоте -->
+      <div class="mech-hardest-badge" title="Самая сложная эпоха!">
+        <svg width="72" height="52" viewBox="0 0 96 68" fill="none">
+          <defs>
+            <linearGradient id="ctrFlameGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e61c00"/>
+              <stop offset="48%" stop-color="#ff5e00"/>
+              <stop offset="100%" stop-color="#ffbe00"/>
+            </linearGradient>
+          </defs>
+          <!-- Силуэт пламени с 4 острыми языками и толстой тёмной обводкой -->
+          <path d="M18 58 C9 50, 10 34, 21 25 C20 31, 23 33, 25 29 C23 17, 32 8, 41 3 C39 11, 43 16, 48 11 C50 6, 56 2, 60 2 C58 10, 62 15, 67 12 C74 18, 76 26, 72 31 C76 29, 79 25, 79 21 C87 30, 86 49, 76 58 C65 65, 29 65, 18 58 Z"
+                fill="url(#ctrFlameGrad)" stroke="#240500" stroke-width="3.8" stroke-linejoin="round"/>
+          <!-- Белый текст с толстой тёмной мультяшной обводкой -->
+          <text x="48" y="38" text-anchor="middle" fill="#ffffff" stroke="#240500" stroke-width="3.6"
+                style="paint-order:stroke fill;font-family:'Trebuchet MS',sans-serif;font-weight:900;font-size:13.5px;letter-spacing:0.2px;">Самая</text>
+          <text x="48" y="53" text-anchor="middle" fill="#ffffff" stroke="#240500" stroke-width="3.6"
+                style="paint-order:stroke fill;font-family:'Trebuchet MS',sans-serif;font-weight:900;font-size:13.5px;letter-spacing:0.2px;">Сложная</text>
+        </svg>
+      </div>
+
+      <button style="background:none;border:none;color:#ff4444;font-size:21px;font-weight:bold;cursor:pointer;flex-shrink:0;" onclick="document.getElementById('mechSeasonModal').classList.add('hidden')">✖</button>
+    </div>
+
+    <div class="mech-pipe-bar"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#ffd700;font-weight:bold;">
+      <span id="mechGearsCount">🔩 Скрап: 0</span>
+      <span id="mechTierLabel">Уровень: 0 / 50</span>
+    </div>
+    <div id="mechNextGoalLabel" style="font-size:10.5px;color:#d9a066;text-align:right;margin-top:2px;"></div>
+    <div class="mech-prog-wrap"><div id="mechProgFill"></div></div>
+
+    <div style="display:flex;gap:6px;margin:4px 0 6px;">
+      <button class="btn btn-mech" id="tabMechPassBtn" style="margin:0;padding:7px;font-size:12px;">⚙️ МЕХ-ПАСС (50 УР.)</button>
+      <button class="btn btn-dark" id="tabMechShopBtn" style="margin:0;padding:7px;font-size:12px;border-color:#ff9900;">🔩 МАГАЗИН СКРАПА</button>
+    </div>
+
+    <div id="mechPassSection" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+      <div style="display:flex;gap:5px;margin-bottom:6px;">
+        <button class="btn btn-mech" id="buyMechPremBtn" style="margin:0;padding:6px;font-size:10.5px;">👑 ИНЖЕНЕР-ПАСС (500 💎)</button>
+        <button class="btn btn-dark" id="buyMechGearsBtn" style="margin:0;padding:6px;font-size:10.5px;border-color:#b86214;">🔩 +300 (50 💎)</button>
+      </div>
+      <div id="mechTiersList"></div>
+    </div>
+
+    <div id="mechShopSection" class="hidden" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;"></div>
+  </div>
+</div>
+
+
+<!-- ЧАСТЬ 3А: НАГРАДЫ И ПРОГРЕССИЯ 50 УРОВНЕЙ МЕХ-ПАССА -->
+<script>
+window.NeonMechSeason = (function() {
+  const KEY = 'neonDrift_mechSeason_v1';
+  const MAX_LVL = 50;
+  const END_DATE_MS = new Date('2027-02-01T00:00:00').getTime();
+
+  function isEventActive() {
+    return Date.now() < END_DATE_MS;
+  }
+
+  function formatCountdown() {
+    const diff = END_DATE_MS - Date.now();
+    if (diff <= 0) return 'Сезон завершён';
+    const totalSec = Math.floor(diff / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hrs = String(Math.floor((totalSec % 86400) / 3600)).padStart(2, '0');
+    const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const secs = String(totalSec % 60).padStart(2, '0');
+    return days + 'д ' + hrs + ':' + mins + ':' + secs;
+  }
+
+  const MILESTONES = {
+    5:  { free: { type: 'scrap',  val: 150,                   label: '🔩 +150 Скрапа' },
+          prem: { type: 'title',  val: '🔩 СБОРЩИК СКРАПА',   label: '🏅 Титул «Сборщик Скрапа»' } },
+    10: { free: { type: 'title',  val: '⚙️ УЧЕНИК МЕХАНИКА',  label: '🏅 Титул «Ученик Механика»' },
+          prem: { type: 'car',    val: 'pass_car_bucket',     label: '🚜 Тачка «Ржавый Ковш»' } },
+    15: { free: { type: 'upg',    val: 1,                     label: '⚙️ +1 ур. Пушки и Нитро' },
+          prem: { type: 'trail',  val: 'pass_trail_spark',    label: '💨 Выхлоп «Искра-М1»' } },
+    20: { free: { type: 'title',  val: '🔧 СТАЛЬНОЙ МАСТЕР',  label: '🏅 Титул «Стальной Мастер»' },
+          prem: { type: 'car',    val: 'pass_car_piston',     label: '🏎 Тачка «Турбо-Поршень GT»' } },
+    25: { free: { type: 'scrap',  val: 350,                   label: '🔩 +350 Скрапа' },
+          prem: { type: 'drone',  val: 'pass_drone_wrench',   label: '🛰 Мини-Дрон «Гайковёрт»' } },
+    30: { free: { type: 'title',  val: '🔥 КОЧЕГАР ПЕЧЕЙ',    label: '🏅 Титул «Кочегар Печей»' },
+          prem: { type: 'car',    val: 'pass_car_punisher',   label: '🚜 Броневик «Каратель-V12»' } },
+    35: { free: { type: 'upgAll', val: 2,                     label: '🚀 +2 ур. ко всему тюнингу' },
+          prem: { type: 'title',  val: '👑 ВЛАДЫКА МЕХАНИЗМОВ',label: '🏅 Титул «Владыка Механизмов»' } },
+    40: { free: { type: 'scrap',  val: 600,                   label: '🔩 +600 Скрапа' },
+          prem: { type: 'car',    val: 'pass_car_hephaestus', label: '🚂 Локомотив «Гефест»' } },
+    45: { free: { type: 'title',  val: '⚡ АРХИТЕКТОР ЦЕХА',  label: '🏅 Титул «Архитектор Цеха»' },
+          prem: { type: 'relic',  val: 'pass_relic_engine',   label: '🏵 Амулет «Вечный Двигатель»' } },
+    50: { free: { type: 'car',    val: 'pass_car_iron_tyrant',label: '🚜 Тачка «Железный Тиран»' },
+          prem: { type: 'omega',  val: '🔥 БОГ МЕХАНИКИ 50 LVL', label: '👑 Титул «Бог Механики» + 🛸 Омега-Реактор' } }
+  };
+
+  const TIERS = [];
+  let cumulativeScrap = 0;
+  for (let lvl = 1; lvl <= MAX_LVL; lvl++) {
+    const stepCost = 100 + (lvl - 1) * 10;
+    cumulativeScrap += stepCost;
+
+    const mod = lvl % 3;
+    const freeType = mod === 1 ? 'coins' : (mod === 2 ? 'xp' : 'rubies');
+    const premType = mod === 1 ? 'rubies' : (mod === 2 ? 'coins' : 'xp');
+    const mult = 1 + (lvl - 1) * 0.16;
+
+    TIERS.push({
+      lvl: lvl,
+      stepCost: stepCost,
+      reqScrap: cumulativeScrap,
+      freeType: freeType,
+      freePct: Number((0.012 * mult).toFixed(4)),
+      freeMin: Math.floor((freeType === 'coins' ? 1500 : (freeType === 'xp' ? 900 : 12)) * mult),
+      premType: premType,
+      premPct: Number((0.022 * mult).toFixed(4)),
+      premMin: Math.floor((premType === 'coins' ? 3500 : (premType === 'xp' ? 2000 : 25)) * mult),
+      special: MILESTONES[lvl] || null
+    });
+  }
+
+  function getCurrentLevel(scrap) {
+    let lvl = 0;
+    for (let i = 0; i < TIERS.length; i++) {
+      if (scrap >= TIERS[i].reqScrap) lvl = TIERS[i].lvl;
+      else break;
+    }
+    return lvl;
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s && typeof s.gears === 'number') {
+          if (!Array.isArray(s.shopOwned)) s.shopOwned = [];
+          return s;
+        }
+      }
+    } catch (e) {}
+    return { gears: 120, premium: false, freeClaimed: [], premClaimed: [], shopOwned: [] };
+  }
+
+  function saveState(st) {
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+  }
+
+  function addScrap(amount) {
+    if (!isEventActive()) return;
+    const st = loadState();
+    st.gears = Math.max(0, (st.gears || 0) + amount);
+    saveState(st);
+    if (window.NeonMechSeason && window.NeonMechSeason.renderUI) window.NeonMechSeason.renderUI();
+    if (window.NeonMechShop) window.NeonMechShop.render();
+  }
+
+  return {
+    MAX_LVL: MAX_LVL,
+    TIERS: TIERS,
+    isEventActive: isEventActive,
+    formatCountdown: formatCountdown,
+    getCurrentLevel: getCurrentLevel,
+    loadState: loadState,
+    saveState: saveState,
+    addScrap: addScrap,
+    addGears: addScrap
+  };
+})();
+</script>
+<!-- ЧАСТЬ 3Б: ОТРИСОВКА И ВЫДАЧА НАГРАД 50 УРОВНЕЙ МЕХ-ПАССА -->
+<script>
+(function() {
+  const api = window.NeonMechSeason;
+  if (!api) return;
+
+  function calcRewardAmount(type, pct, minVal) {
+    if (typeof save === 'undefined') return minVal;
+    const base = type === 'coins' ? (Number(save.coins) || 0)
+               : type === 'rubies' ? (Number(save.rubies) || 0)
+               : (Number(save.xp) || 0);
+    return Math.max(minVal, Math.floor(base * pct));
+  }
+
+  function formatReward(type, amount) {
+    const short = amount >= 1000000 ? (amount / 1000000).toFixed(1).replace('.0', '') + 'M'
+                : amount >= 10000 ? Math.floor(amount / 1000) + 'K'
+                : amount.toLocaleString('ru-RU');
+    if (type === 'coins') return '🪙 ' + short;
+    if (type === 'rubies') return '💎 ' + short;
+    return '⭐ ' + short + ' XP';
+  }
+
+  function applyTitleNow(titleStr) {
+    try {
+      localStorage.setItem('neonDrift_activeMechTitle', titleStr);
+      if (typeof save !== 'undefined') {
+        save.title = titleStr;
+        save.customTitle = titleStr;
+        if (!Array.isArray(save.unlockedTitles)) save.unlockedTitles = [];
+        if (!save.unlockedTitles.includes(titleStr)) save.unlockedTitles.push(titleStr);
+      }
+      const rankEl = document.querySelector('#rankTitle, .rank-title');
+      if (rankEl) rankEl.textContent = titleStr;
+    } catch (e) {}
+  }
+
+  function grantSpecialReward(spec) {
+    if (!spec) return;
+    const st = api.loadState();
+    if (spec.type === 'scrap') {
+      st.gears = (st.gears || 0) + spec.val;
+      api.saveState(st);
+    } else if (spec.type === 'title') {
+      applyTitleNow(spec.val);
+    } else if (spec.type === 'car' && typeof save !== 'undefined') {
+      if (!Array.isArray(save.mechCars)) save.mechCars = [];
+      if (!save.mechCars.includes(spec.val)) save.mechCars.push(spec.val);
+      save.activeMechCar = spec.val;
+    } else if (spec.type === 'trail' && typeof save !== 'undefined') {
+      save.mechSteamTrail = true;
+    } else if (spec.type === 'drone' && typeof save !== 'undefined') {
+      save.mechDroneWelder = true;
+    } else if (spec.type === 'relic' && typeof save !== 'undefined') {
+      save.mechGoldenGear = true;
+    } else if (spec.type === 'upg' && typeof save !== 'undefined' && save.upgrades) {
+      save.upgrades.gun = (Number(save.upgrades.gun) || 0) + spec.val;
+      save.upgrades.nitro = (Number(save.upgrades.nitro) || 0) + spec.val;
+    } else if (spec.type === 'upgAll' && typeof save !== 'undefined' && save.upgrades) {
+      Object.keys(save.upgrades).forEach(function(k) {
+        save.upgrades[k] = (Number(save.upgrades[k]) || 0) + spec.val;
+      });
+    } else if (spec.type === 'omega') {
+      applyTitleNow(spec.val);
+      if (typeof save !== 'undefined') {
+        if (!Array.isArray(save.mechCars)) save.mechCars = [];
+        if (!save.mechCars.includes('pass_car_omega')) save.mechCars.push('pass_car_omega');
+        save.activeMechCar = 'pass_car_omega';
+      }
+    }
+
+    if (typeof sfxFinish === 'function') sfxFinish();
+    try {
+      if (typeof saveGame === 'function') saveGame();
+      else if (typeof saveProgress === 'function') saveProgress();
+      if (typeof updateUI === 'function') updateUI();
+    } catch (e) {}
+    alert('🎉 Получена особая награда Мех-Пасса:\n' + spec.label + '!');
+  }
+
+  function grantReward(type, amount) {
+    if (typeof save === 'undefined') return;
+    if (type === 'coins') { save.coins = (Number(save.coins) || 0) + amount; if (typeof sfxCoin === 'function') sfxCoin(); }
+    else if (type === 'rubies') { save.rubies = (Number(save.rubies) || 0) + amount; if (typeof sfxRuby === 'function') sfxRuby(); }
+    else { save.xp = (Number(save.xp) || 0) + amount; if (typeof sfxCase === 'function') sfxCase(); }
+    try {
+      if (typeof saveGame === 'function') saveGame();
+      else if (typeof saveProgress === 'function') saveProgress();
+      if (typeof updateUI === 'function') updateUI();
+    } catch (e) {}
+  }
+
+  api.renderUI = function() {
+    const st = api.loadState();
+    const curTier = api.getCurrentLevel(st.gears);
+    const nextObj = api.TIERS.find(function(x) { return x.lvl === curTier + 1; });
+
+    const gEl = document.getElementById('mechGearsCount');
+    const tEl = document.getElementById('mechTierLabel');
+    const nEl = document.getElementById('mechNextGoalLabel');
+    const fEl = document.getElementById('mechProgFill');
+    const pBtn = document.getElementById('buyMechPremBtn');
+    const gearBuyBtn = document.getElementById('buyMechGearsBtn');
+
+    if (gEl) gEl.textContent = '🔩 Скрап: ' + st.gears.toLocaleString('ru-RU');
+    if (tEl) tEl.textContent = 'Уровень: ' + curTier + ' / ' + api.MAX_LVL;
+    if (gearBuyBtn) gearBuyBtn.textContent = '🔩 +300 (50 💎)';
+
+    if (nextObj) {
+      const prevReq = curTier > 0 ? api.TIERS[curTier - 1].reqScrap : 0;
+      const inStep = Math.max(0, st.gears - prevReq);
+      const pct = Math.min(100, (inStep / nextObj.stepCost) * 100);
+      if (fEl) fEl.style.width = pct + '%';
+      if (nEl) nEl.textContent = 'До ур. ' + nextObj.lvl + ': ' + st.gears.toLocaleString('ru-RU') + ' / ' + nextObj.reqScrap.toLocaleString('ru-RU') + ' 🔩 (+' + nextObj.stepCost + ' 🔩 за этап)';
+    } else {
+      if (fEl) fEl.style.width = '100%';
+      if (nEl) nEl.textContent = '👑 Максимальный 50-й уровень достигнут!';
+    }
+
+    if (pBtn) {
+      pBtn.disabled = !!st.premium;
+      pBtn.textContent = st.premium ? '👑 ИНЖЕНЕР-ПАСС АКТИВЕН' : '👑 ИНЖЕНЕР-ПАСС (500 💎)';
+    }
+
+    const listEl = document.getElementById('mechTiersList');
+    if (!listEl) return;
+
+    let html = '';
+    for (let i = 0; i < api.TIERS.length; i++) {
+      const t = api.TIERS[i];
+      const unlocked = curTier >= t.lvl;
+      const freeDone = st.freeClaimed.includes(t.lvl);
+      const premDone = st.premClaimed.includes(t.lvl);
+
+      const freeText = t.special
+        ? '<span style="color:#00ff88;">' + t.special.free.label + '</span>'
+        : '<b>' + formatReward(t.freeType, calcRewardAmount(t.freeType, t.freePct, t.freeMin)) + '</b>';
+
+      const premText = t.special
+        ? '<span style="color:#ffd700;">' + t.special.prem.label + '</span>'
+        : '<b style="color:#ffd700;">' + formatReward(t.premType, calcRewardAmount(t.premType, t.premPct, t.premMin)) + '</b>';
+
+      const cardStyle = t.special ? 'border:1.5px solid #ffd700;background:rgba(68,36,10,0.95);' : '';
+      const titleCol = t.special ? '#ffd700' : (unlocked ? '#ffaa00' : '#886644');
+      const freeDis = (!unlocked || freeDone) ? 'disabled' : '';
+      const premDis = (!unlocked || !st.premium || premDone) ? 'disabled' : '';
+      const premLbl = premDone ? '✅' : (st.premium ? '👑' : '🔒');
+
+      html += '<div class="mech-tier-card ' + (unlocked ? 'unlocked' : '') + '" style="' + cardStyle + '">' +
+        '<div>' +
+          '<div style="font-size:12px;font-weight:bold;color:' + titleCol + ';">' +
+            (t.special ? '🌟' : '⚙️') + ' Уровень ' + t.lvl + ' • ' + t.reqScrap.toLocaleString('ru-RU') + ' 🔩 <span style="font-size:10px;color:#b87a3d;">(+' + t.stepCost + ')</span>' +
+          '</div>' +
+          '<div style="font-size:11px;color:#eee;margin-top:3px;">' +
+            'Обычн: ' + freeText + ' • Инж: ' + premText +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:4px;">' +
+          '<button class="mech-claim-btn" data-lvl="' + t.lvl + '" data-track="free" ' + freeDis + '>' + (freeDone ? '✅' : 'ЗАБРАТЬ') + '</button>' +
+          '<button class="mech-claim-btn" data-lvl="' + t.lvl + '" data-track="prem" ' + premDis + '>' + premLbl + '</button>' +
+        '</div>' +
+      '</div>';
+    }
+    listEl.innerHTML = html;
+
+    listEl.querySelectorAll('.mech-claim-btn').forEach(function(btn) {
+      btn.onclick = function() {
+        const lvl = Number(btn.dataset.lvl);
+        const track = btn.dataset.track;
+        const curSt = api.loadState();
+        const tierObj = api.TIERS.find(function(x) { return x.lvl === lvl; });
+        if (!tierObj || api.getCurrentLevel(curSt.gears) < lvl) return;
+
+        if (track === 'free' && !curSt.freeClaimed.includes(lvl)) {
+          curSt.freeClaimed.push(lvl);
+          api.saveState(curSt);
+          if (tierObj.special) grantSpecialReward(tierObj.special.free);
+          else grantReward(tierObj.freeType, calcRewardAmount(tierObj.freeType, tierObj.freePct, tierObj.freeMin));
+        } else if (track === 'prem' && curSt.premium && !curSt.premClaimed.includes(lvl)) {
+          curSt.premClaimed.push(lvl);
+          api.saveState(curSt);
+          if (tierObj.special) grantSpecialReward(tierObj.special.prem);
+          else grantReward(tierObj.premType, calcRewardAmount(tierObj.premType, tierObj.premPct, tierObj.premMin));
+        }
+        api.renderUI();
+      };
+    });
+  };
+})();
+</script>
+
+<!-- ЧАСТЬ 4: СЕЗОН МЕХАНИКИ (ТАЙМЕР ДО 1 ФЕВРАЛЯ, АВТО-СКРЫТИЕ И АДМИНКА) -->
+<script>
+(function() {
+  let wasPlaying = false;
+
+  function openMechSeason() {
+    const api = window.NeonMechSeason;
+    if (api && !api.isEventActive()) return;
+    if (api) api.renderUI();
+    if (typeof sfxClick === 'function') sfxClick();
+    document.getElementById('mechSeasonModal').classList.remove('hidden');
+  }
+
+  function setupButtons() {
+    const premBtn = document.getElementById('buyMechPremBtn');
+    if (premBtn && !premBtn.dataset.bound) {
+      premBtn.dataset.bound = '1';
+      premBtn.onclick = () => {
+        const api = window.NeonMechSeason;
+        if (!api || typeof save === 'undefined') return;
+        const st = api.loadState();
+        if (st.premium) return;
+        if ((Number(save.rubies) || 0) < 500) {
+          alert('⚠️ Недостаточно рубинов! Нужно 500 💎 для Инженер-Пасса.');
+          return;
+        }
+        save.rubies = Number(save.rubies) - 500;
+        st.premium = true;
+        api.saveState(st);
+        api.renderUI();
+        if (typeof sfxFinish === 'function') sfxFinish();
+        try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
+      };
+    }
+
+    const gearsBtn = document.getElementById('buyMechGearsBtn');
+    if (gearsBtn && !gearsBtn.dataset.bound) {
+      gearsBtn.dataset.bound = '1';
+      gearsBtn.onclick = () => {
+        const api = window.NeonMechSeason;
+        if (!api || typeof save === 'undefined') return;
+        if ((Number(save.rubies) || 0) < 50) { alert('⚠️ Нужно 50 💎!'); return; }
+        save.rubies = Number(save.rubies) - 50;
+        api.addScrap(300);
+        if (typeof sfxBuy === 'function') sfxBuy();
+        try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
+      };
+    }
+  }
+
+  function syncEventAndTimers() {
+    const api = window.NeonMechSeason;
+    if (!api) return;
+
+    const active = api.isEventActive();
+    const menuBtn = document.getElementById('openMechSeasonBtn');
+    const adminBtn = document.getElementById('adminAddGearsBtn');
+    const modal = document.getElementById('mechSeasonModal');
+
+    if (!active) {
+      if (menuBtn) menuBtn.style.display = 'none';
+      if (adminBtn) adminBtn.style.display = 'none';
+      if (modal && !modal.classList.contains('hidden')) modal.classList.add('hidden');
+      return;
+    }
+
+    const leftStr = api.formatCountdown();
+    const timerLbl = document.getElementById('mechSeasonTimerLabel');
+    if (timerLbl) timerLbl.textContent = `⏳ До 1 февр: ${leftStr}`;
+
+    const main = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('бесконечный режим')
+    );
+    if (main && !menuBtn) {
+      const btn = document.createElement('button');
+      btn.id = 'openMechSeasonBtn';
+      btn.className = 'btn btn-mech';
+      btn.onclick = openMechSeason;
+
+      const winterBtn = Array.from(main.querySelectorAll('button')).find(b =>
+        (b.innerText || '').toLowerCase().includes('зимнее событие')
+      );
+      if (winterBtn && winterBtn.parentNode) winterBtn.parentNode.insertBefore(btn, winterBtn.nextSibling);
+      else main.appendChild(btn);
+    }
+
+    const curMenuBtn = document.getElementById('openMechSeasonBtn');
+    if (curMenuBtn) {
+      curMenuBtn.innerHTML = `⚙️ СЕЗОН МЕХАНИКИ <span style="font-size:11px;opacity:0.9;">(${leftStr})</span>`;
+    }
+
+    const adminScr = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('админ-панель')
+    );
+    if (adminScr && !adminBtn) {
+      const aBtn = document.createElement('button');
+      aBtn.id = 'adminAddGearsBtn';
+      aBtn.className = 'btn btn-mech';
+      aBtn.style.marginTop = '6px';
+      aBtn.textContent = '🔩 +500 СКРАПА (МЕХ-ПАСС)';
+      aBtn.onclick = () => {
+        if (window.NeonMechSeason) window.NeonMechSeason.addScrap(500);
+        if (typeof sfxBuy === 'function') sfxBuy();
+        alert('🔩 Начислено +500 скрапа в Сезон Механики!');
+      };
+      const anchor = document.getElementById('adminCarDiscountBox') || adminScr.lastElementChild;
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(aBtn, anchor.nextSibling);
+      else adminScr.appendChild(aBtn);
+    }
+  }
+
+  setInterval(() => {
+    setupButtons();
+    syncEventAndTimers();
+
+    const isPlaying = document.body.classList.contains('playing-mode');
+    if (isPlaying && !wasPlaying) {
+      wasPlaying = true;
+    } else if (!isPlaying && wasPlaying) {
+      wasPlaying = false;
+      const bonusMult = (typeof save !== 'undefined' && save.mechGoldenGear) ? 1.25 : 1;
+      if (window.NeonMechSeason) window.NeonMechSeason.addScrap(Math.round(40 * bonusMult));
+    }
+  }, 1000);
+
+  const modalBg = document.getElementById('mechSeasonModal');
+  if (modalBg) {
+    modalBg.addEventListener('click', (e) => {
+      if (e.target === modalBg) modalBg.classList.add('hidden');
+    });
+  }
+})();
+</script>
+
+<!-- ЧАСТЬ 5А: ТЕМА "МЕХАНИКА" В СТИЛЕ СТИХИИ ТИРАНА (СТИЛИ + УБОРКА СНЕЖИНОК) -->
+<style>
+  /* Скрываем все зимние снежинки и зимние оверлеи, когда включена тема "Механика" */
+  body.theme-mech .snowflake,
+  body.theme-mech [class*="snow"],
+  body.theme-mech #snowContainer,
+  body.theme-mech #winterSnowLayer,
+  body.theme-mech canvas[id*="snow" i] {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+  }
+
+  #mechThemeChip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: linear-gradient(180deg, #4a1504 0%, #240801 100%) !important;
+    border: 1.5px solid #ff6a00 !important;
+    color: #ffcc80 !important;
+    font-weight: bold !important;
+    box-shadow: 0 0 12px rgba(255, 85, 0, 0.55), inset 0 1px 0 rgba(255, 190, 90, 0.35) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+  }
+  body.theme-mech #mechThemeChip,
+  #mechThemeChip.mech-active-glow {
+    background: linear-gradient(90deg, #e62e00, #ff6a00, #ffaa00) !important;
+    border: 2px solid #fff3b0 !important;
+    color: #ffffff !important;
+    font-weight: 900 !important;
+    text-shadow: 0 1px 3px #000000 !important;
+    box-shadow: 0 0 22px #ff3c00, 0 0 10px #ffaa00, inset 0 0 10px rgba(255, 255, 255, 0.5) !important;
+    transform: scale(1.06) !important;
+  }
+
+  body.theme-mech {
+    --bg-main: #181a1f !important;
+    --bg-panel: rgba(28, 22, 18, 0.96) !important;
+    --accent-1: #ff6a00 !important;
+    --accent-2: #ffb700 !important;
+    --card-bg: #25201c !important;
+    --border-col: #d96b27 !important;
+    background: #14161a !important;
+  }
+  body.theme-mech:not(.playing-mode) #gameCanvas,
+  body.theme-mech:not(.playing-mode) canvas:not(#mechFactoryCanvas):not(#wheelCanvas) {
+    opacity: 0.08 !important;
+  }
+  body.theme-mech #gameContainer {
+    background: transparent !important;
+    border-left: 4px solid #8c4a12 !important;
+    border-right: 4px solid #8c4a12 !important;
+    box-shadow: 0 0 40px rgba(255, 85, 0, 0.55), inset 0 0 40px rgba(0, 0, 0, 0.85) !important;
+  }
+  body.theme-mech h1,
+  body.theme-mech h2,
+  body.theme-mech .title-wrap h1 {
+    color: #ffb700 !important;
+    text-shadow: 0 0 12px #ff3300, 0 0 26px #ff7700, 0 3px 2px #1a0500 !important;
+  }
+  body.theme-mech .card,
+  body.theme-mech .rank-card,
+  body.theme-mech .stats-bar,
+  body.theme-mech .toggle-row {
+    border: 1.5px solid #c86419 !important;
+    background: linear-gradient(165deg, rgba(46, 36, 30, 0.92), rgba(22, 18, 16, 0.96)) !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.85), 0 0 14px rgba(255, 90, 0, 0.25), inset 0 1px 0 rgba(255, 200, 120, 0.28) !important;
+  }
+  body.theme-mech .btn {
+    border: 1.5px solid #ff7700 !important;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.75), 0 0 12px rgba(255, 90, 0, 0.35) !important;
+  }
+  body.theme-mech .btn-dark {
+    background: linear-gradient(180deg, #33261f, #1a1410) !important;
+    border-color: #b85a14 !important;
+    color: #ffd8b8 !important;
+  }
+  body.theme-mech .eq-bar,
+  body.theme-mech [class*="eq"] span {
+    background: linear-gradient(180deg, #ffd700, #ff3300) !important;
+    box-shadow: 0 0 10px #ff5500 !important;
+  }
+  #mechFactoryCanvas {
+    display: none;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    pointer-events: none;
+    z-index: 1;
+  }
+  body.theme-mech #mechFactoryCanvas {
+    display: block;
+  }
+  body.playing-mode #mechFactoryCanvas {
+    opacity: 0.12;
+  }
+</style>
+<canvas id="mechFactoryCanvas"></canvas>
+
+<!-- ЧАСТЬ 5Б: УЛЬТРА-КАЧЕСТВЕННЫЙ 3D-ФОН ЗАВОДА (CANVAS) -->
+<script>
+(function() {
+  const cvs = document.getElementById('mechFactoryCanvas');
+  if (!cvs) return;
+  const ctx = cvs.getContext('2d');
+
+  let W = 360, H = 760;
+  function resize() {
+    const rect = cvs.getBoundingClientRect();
+    W = Math.max(300, Math.floor(rect.width || window.innerWidth));
+    H = Math.max(500, Math.floor(rect.height || window.innerHeight));
+    cvs.width = W;
+    cvs.height = H;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const embers = new Array();
+  for (let i = 0; i < 36; i++) {
+    embers.push({
+      x: Math.random() * 480,
+      y: Math.random() * 900,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: -0.6 - Math.random() * 1.1,
+      r: 1.2 + Math.random() * 2.4,
+      life: Math.random()
+    });
+  }
+
+  const steams = new Array();
+  for (let i = 0; i < 14; i++) {
+    steams.push({
+      x: Math.random() * 480,
+      y: Math.random() * 900,
+      vy: -0.4 - Math.random() * 0.45,
+      r: 10 + Math.random() * 16,
+      alpha: Math.random() * 0.28
+    });
+  }
+
+  function drawGear3D(cx, cy, outerR, teeth, angle, colorMain, colorRim, colorDark) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+    ctx.beginPath();
+    ctx.arc(4, 7, outerR + 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = colorMain;
+    ctx.strokeStyle = colorRim;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillRect(-4, -outerR - 5, 8, 8);
+      ctx.strokeRect(-4, -outerR - 5, 8, 8);
+      ctx.restore();
+    }
+
+    const g = ctx.createRadialGradient(-outerR * 0.3, -outerR * 0.3, 2, 0, 0, outerR);
+    g.addColorStop(0, colorRim);
+    g.addColorStop(0.6, colorMain);
+    g.addColorStop(1, colorDark);
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = colorRim;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR * 0.58, 0, Math.PI * 2);
+    ctx.fillStyle = colorDark;
+    ctx.fill();
+
+    ctx.strokeStyle = colorMain;
+    ctx.lineWidth = 3.5;
+    for (let s = 0; s < 4; s++) {
+      const sa = (s / 4) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(sa) * outerR * 0.2, Math.sin(sa) * outerR * 0.2);
+      ctx.lineTo(Math.cos(sa) * outerR * 0.58, Math.sin(sa) * outerR * 0.58);
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR * 0.24, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff6a00';
+    ctx.fill();
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawIsoTile3D(cx, cy, tw, th, isBronze, hasFurnace, isRaised, t) {
+    const lift = isRaised ? -6 : 0;
+    const y0 = cy + lift;
+
+    if (isRaised) {
+      ctx.beginPath();
+      ctx.moveTo(cx - tw / 2, y0);
+      ctx.lineTo(cx, y0 + th / 2);
+      ctx.lineTo(cx, cy + th / 2 + 4);
+      ctx.lineTo(cx - tw / 2, cy + 4);
+      ctx.closePath();
+      ctx.fillStyle = isBronze ? '#291408' : '#14171c';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cx + tw / 2, y0);
+      ctx.lineTo(cx, y0 + th / 2);
+      ctx.lineTo(cx, cy + th / 2 + 4);
+      ctx.lineTo(cx + tw / 2, cy + 4);
+      ctx.closePath();
+      ctx.fillStyle = isBronze ? '#1a0b04' : '#0d0f12';
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(cx, y0 - th / 2);
+    ctx.lineTo(cx + tw / 2, y0);
+    ctx.lineTo(cx, y0 + th / 2);
+    ctx.lineTo(cx - tw / 2, y0);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(cx - tw / 2, y0 - th / 2, cx + tw / 2, y0 + th / 2);
+    if (isBronze) {
+      grad.addColorStop(0, '#6e4226');
+      grad.addColorStop(0.5, '#472815');
+      grad.addColorStop(1, '#241208');
+    } else {
+      grad.addColorStop(0, '#464e59');
+      grad.addColorStop(0.5, '#2c323b');
+      grad.addColorStop(1, '#181b21');
+    }
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = isBronze ? '#a66232' : '#636d7a';
+    ctx.stroke();
+
+    ctx.fillStyle = '#cfd8e3';
+    ctx.beginPath(); ctx.arc(cx, y0 - th / 2 + 6, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, y0 + th / 2 - 6, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx - tw / 2 + 10, y0, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + tw / 2 - 10, y0, 1.5, 0, Math.PI * 2); ctx.fill();
+
+    if (hasFurnace) {
+      const pulse = 0.75 + Math.sin(t * 3.5 + cx * 0.05) * 0.25;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, y0 - th * 0.25);
+      ctx.lineTo(cx + tw * 0.25, y0);
+      ctx.lineTo(cx, y0 + th * 0.25);
+      ctx.lineTo(cx - tw * 0.25, y0);
+      ctx.closePath();
+
+      const lavaG = ctx.createRadialGradient(cx, y0, 1, cx, y0, tw * 0.26);
+      lavaG.addColorStop(0, `rgba(255, 240, 130, ${pulse})`);
+      lavaG.addColorStop(0.55, `rgba(255, 85, 0, ${0.92 * pulse})`);
+      lavaG.addColorStop(1, 'rgba(140, 15, 0, 0.95)');
+      ctx.fillStyle = lavaG;
+      ctx.shadowColor = '#ff5500';
+      ctx.shadowBlur = 18 * pulse;
+      ctx.fill();
+
+      ctx.strokeStyle = '#170d08';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - tw * 0.12, y0 - th * 0.12);
+      ctx.lineTo(cx + tw * 0.12, y0 + th * 0.12);
+      ctx.moveTo(cx - tw * 0.06, y0 - th * 0.18);
+      ctx.lineTo(cx + tw * 0.18, y0 + th * 0.06);
+      ctx.moveTo(cx - tw * 0.18, y0 - th * 0.06);
+      ctx.lineTo(cx + tw * 0.06, y0 + th * 0.18);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawPipeElbow(x1, y1, x2, y2) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(x1 + 2, y1 + 4); ctx.lineTo(x2 + 2, y2 + 4); ctx.stroke();
+
+    ctx.strokeStyle = '#7a3b12';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+    ctx.strokeStyle = '#e67e22';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(x1 - 1, y1 - 1); ctx.lineTo(x2 - 1, y2 - 1); ctx.stroke();
+    ctx.restore();
+  }
+
+  let startTs = performance.now();
+  function renderLoop(now) {
+    if (!document.body.classList.contains('theme-mech')) {
+      requestAnimationFrame(renderLoop);
+      return;
+    }
+    const t = (now - startTs) * 0.001;
+    ctx.clearRect(0, 0, W, H);
+
+    const tw = 118;
+    const th = 64;
+    const cols = Math.ceil(W / tw) + 2;
+    const rows = Math.ceil(H / (th / 2)) + 3;
+
+    for (let r = -1; r < rows; r++) {
+      for (let c = -1; c < cols; c++) {
+        const cx = c * tw + (r % 2 !== 0 ? tw / 2 : 0);
+        const cy = r * (th / 2);
+        const hash = Math.abs((r * 19 + c * 37) % 9);
+        const isBronze = hash === 1 || hash === 4 || hash === 7;
+        const hasFurnace = hash === 2 || hash === 6;
+        const isRaised = hash === 3 || hash === 7;
+        drawIsoTile3D(cx, cy, tw - 3, th - 3, isBronze, hasFurnace, isRaised, t);
+      }
+    }
+
+    drawPipeElbow(10, 90, 42, 108);
+    drawPipeElbow(W - 10, 210, W - 44, 228);
+    drawPipeElbow(10, H - 220, 46, H - 200);
+
+    for (let r = 0; r < rows; r += 2) {
+      for (let c = 0; c < cols; c++) {
+        const nx = c * tw;
+        const ny = r * (th / 2);
+        ctx.fillStyle = '#1b1f24';
+        ctx.beginPath(); ctx.arc(nx, ny, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#ff8800' : '#e2ecf5';
+        ctx.beginPath(); ctx.arc(nx, ny, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    drawGear3D(34, 150, 25, 10, t * 0.85, '#c86419', '#ffaa44', '#1f1108');
+    drawGear3D(68, 178, 17, 8, -t * 1.25 + 0.3, '#964610', '#e68a35', '#1f1108');
+    drawGear3D(W - 36, 265, 27, 10, -t * 0.75, '#d46b1c', '#ffb355', '#1f1108');
+    drawGear3D(W - 70, 294, 18, 8, t * 1.15, '#9e4a11', '#e68a35', '#1f1108');
+    drawGear3D(42, H - 140, 29, 12, t * 0.65, '#c86419', '#ffaa44', '#1f1108');
+
+    steams.forEach(s => {
+      s.y += s.vy;
+      if (s.y < -30) { s.y = H + 20; s.x = Math.random() * W; }
+      const g = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r);
+      g.addColorStop(0, `rgba(255, 245, 235, ${s.alpha})`);
+      g.addColorStop(1, 'rgba(255, 245, 235, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    embers.forEach(e => {
+      e.x += e.vx + Math.sin(t * 2 + e.life * 6) * 0.25;
+      e.y += e.vy;
+      if (e.y < -10) { e.y = H + 10; e.x = Math.random() * W; }
+      ctx.fillStyle = e.r > 2.3 ? '#ffd700' : '#ff5500';
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.22, W / 2, H / 2, H * 0.65);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0.12)');
+    vig.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    requestAnimationFrame(renderLoop);
+  }
+  requestAnimationFrame(renderLoop);
+})();
+</script>
+<!-- ЧАСТЬ 5В: ВРАЩАЮЩИЙСЯ МЕДАЛЬОН ТИРАНА, ТРЕК И ВОЗВРАТ СТАРОЙ МУЗЫКИ -->
+<style>
+  @keyframes tyrantGearSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .tyrant-medal-gear {
+    transform-origin: 18px 18px;
+    animation: tyrantGearSpin 8s linear infinite;
+  }
+  body.theme-mech .tyrant-medal-gear {
+    animation-duration: 3s;
+  }
+</style>
+
+<script>
+(function() {
+  const MECH_THEME_KEY = 'neonDrift_mechThemeActive';
+  let themeAudioCtx = null;
+  let themeBgmIv = null;
+
+  const MEDAL_SVG = `
+    <svg width="20" height="20" viewBox="0 0 36 36" fill="none" style="flex-shrink:0;">
+      <defs>
+        <linearGradient id="tyrantRim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#ff6a1a"/>
+          <stop offset="50%" stop-color="#d92b00"/>
+          <stop offset="100%" stop-color="#7a1100"/>
+        </linearGradient>
+        <linearGradient id="tyrantGear" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="50%" stop-color="#c4cdd6"/>
+          <stop offset="100%" stop-color="#78828c"/>
+        </linearGradient>
+      </defs>
+      <circle cx="18" cy="18" r="16" fill="url(#tyrantRim)" stroke="#ffaa55" stroke-width="1.6"/>
+      <circle cx="18" cy="18" r="12.5" fill="#3b0902" stroke="#1f0400" stroke-width="1"/>
+      <g class="tyrant-medal-gear">
+        <g fill="url(#tyrantGear)" stroke="#260601" stroke-width="0.8">
+          <rect x="16" y="4.5" width="4" height="5" rx="0.8"/>
+          <rect x="16" y="26.5" width="4" height="5" rx="0.8"/>
+          <rect x="4.5" y="16" width="5" height="4" rx="0.8"/>
+          <rect x="26.5" y="16" width="5" height="4" rx="0.8"/>
+          <rect x="8" y="8" width="4" height="4.5" rx="0.8" transform="rotate(-45 10 10.2)"/>
+          <rect x="24" y="23.5" width="4" height="4.5" rx="0.8" transform="rotate(-45 26 25.7)"/>
+          <rect x="24" y="8" width="4" height="4.5" rx="0.8" transform="rotate(45 26 10.2)"/>
+          <rect x="8" y="23.5" width="4" height="4.5" rx="0.8" transform="rotate(45 10 25.7)"/>
+        </g>
+        <circle cx="18" cy="18" r="8.2" fill="url(#tyrantGear)" stroke="#260601" stroke-width="1"/>
+        <circle cx="18" cy="18" r="3.6" fill="#4a0c02" stroke="#8a96a3" stroke-width="1"/>
+      </g>
+    </svg>
+  `;
+
+  function canPlayThemeAudio() {
+    try {
+      if (typeof save !== 'undefined' && save.settings && save.settings.sfx === false) return false;
+    } catch (e) {}
+    return true;
+  }
+
+  function getCtx() {
+    if (!themeAudioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) themeAudioCtx = new AC();
+    }
+    if (themeAudioCtx && themeAudioCtx.state === 'suspended') themeAudioCtx.resume();
+    return themeAudioCtx;
+  }
+
+  function playSynth(freq, type, dur, vol, slideDown) {
+    if (!canPlayThemeAudio()) return;
+    try {
+      const ctx = getCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      if (slideDown) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(24, freq * 0.35), ctx.currentTime + dur);
+      }
+      gain.gain.setValueAtTime(vol, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0005, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur + 0.02);
+    } catch (e) {}
+  }
+
+  function muteStandardMenuMusic() {
+    try {
+      if (typeof bgmTimer !== 'undefined' && bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+      document.querySelectorAll('audio').forEach(a => {
+        if (!a.paused) a.pause();
+      });
+    } catch (e) {}
+  }
+
+  function restoreStandardMenuMusic() {
+    try {
+      if (typeof save !== 'undefined' && save.settings) {
+        save.settings.music = true;
+        const musToggle = document.getElementById('togMusic');
+        if (musToggle) musToggle.checked = true;
+      }
+      if (typeof startMusic === 'function') {
+        startMusic();
+      } else if (typeof initAudio === 'function') {
+        initAudio();
+      }
+      const eq = document.querySelector('.eq, #eqToggle, [onclick*="Music"]');
+      if (eq && eq.classList.contains('muted')) eq.click();
+    } catch (e) {}
+  }
+
+  function startThemeMusic() {
+    muteStandardMenuMusic();
+    if (themeBgmIv) return;
+
+    const arpNotes = new Array(
+      293.66, 349.23, 440.00, 587.33, 440.00, 349.23, 329.63, 440.00,
+      293.66, 349.23, 440.00, 659.25, 587.33, 440.00, 349.23, 329.63
+    );
+    const dropLead = new Array(
+      587.33, 0, 587.33, 659.25, 698.46, 0, 659.25, 587.33,
+      523.25, 0, 587.33, 659.25, 440.00, 0, 440.00, 0
+    );
+    const bassRoot = new Array(73.42, 73.42, 58.27, 65.41);
+
+    let step = 0;
+    themeBgmIv = setInterval(() => {
+      if (!document.body.classList.contains('theme-mech')) {
+        stopThemeMusic();
+        return;
+      }
+      if (document.body.classList.contains('playing-mode')) return;
+
+      if (typeof bgmTimer !== 'undefined' && bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+
+      const bar = Math.floor(step / 16) % 4;
+      const idx = step % 16;
+
+      playSynth(arpNotes[idx], 'triangle', 0.22, 0.024, false);
+      if (idx % 4 === 0) playSynth(bassRoot[bar], 'sawtooth', 0.55, 0.035, false);
+
+      if (bar >= 1) {
+        if (idx % 4 === 0) playSynth(110, 'sine', 0.16, 0.06, true);
+        if (idx % 8 === 4) playSynth(320, 'square', 0.09, 0.025, true);
+        const lead = dropLead[idx];
+        if (lead > 0) playSynth(lead, 'sawtooth', 0.24, 0.026, false);
+      }
+
+      if (idx === 0) playSynth(880, 'sine', 0.75, 0.02, false);
+      step++;
+    }, 175);
+  }
+
+  function stopThemeMusic() {
+    if (themeBgmIv) {
+      clearInterval(themeBgmIv);
+      themeBgmIv = null;
+    }
+    restoreStandardMenuMusic();
+  }
+
+  function setMechTheme(on) {
+    const others = new Array('theme-volcano', 'theme-matrix', 'theme-gold', 'theme-synthwave', 'theme-winter');
+    const chip = document.getElementById('mechThemeChip');
+
+    if (on) {
+      others.forEach(cls => document.body.classList.remove(cls));
+      document.body.classList.add('theme-mech');
+      localStorage.setItem(MECH_THEME_KEY, '1');
+      document.querySelectorAll('.theme-chip').forEach(c => c.classList.remove('active'));
+      if (chip) {
+        chip.classList.add('active');
+        chip.classList.add('mech-active-glow');
+      }
+      startThemeMusic();
+    } else {
+      document.body.classList.remove('theme-mech');
+      localStorage.removeItem(MECH_THEME_KEY);
+      if (chip) {
+        chip.classList.remove('active');
+        chip.classList.remove('mech-active-glow');
+      }
+      stopThemeMusic();
+    }
+  }
+
+  function injectMechThemeChip() {
+    const bar = document.querySelector('.theme-bar');
+    if (!bar) return;
+
+    if (!document.getElementById('mechThemeChip')) {
+      const chip = document.createElement('button');
+      chip.id = 'mechThemeChip';
+      chip.className = 'theme-chip';
+      chip.innerHTML = `${MEDAL_SVG}<span>Механика</span>`;
+      chip.onclick = (e) => {
+        e.stopPropagation();
+        setMechTheme(true);
+        if (typeof sfxClick === 'function') sfxClick();
+      };
+      bar.appendChild(chip);
+    }
+
+    document.querySelectorAll('.theme-chip, [onclick*="setTheme"], [onclick*="winter"]').forEach(c => {
+      if (c.id !== 'mechThemeChip' && !c.dataset.mechReset) {
+        c.dataset.mechReset = '1';
+        c.addEventListener('click', () => {
+          if (document.body.classList.contains('theme-mech') || localStorage.getItem(MECH_THEME_KEY) === '1') {
+            setMechTheme(false);
+          }
+        });
+      }
+    });
+
+    if (localStorage.getItem(MECH_THEME_KEY) === '1') {
+      if (!document.body.classList.contains('theme-mech')) setMechTheme(true);
+      const chip = document.getElementById('mechThemeChip');
+      if (chip && !chip.classList.contains('mech-active-glow')) {
+        document.querySelectorAll('.theme-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        chip.classList.add('mech-active-glow');
+      }
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectMechThemeChip);
+  else injectMechThemeChip();
+
+  setInterval(injectMechThemeChip, 500);
+})();
+</script>
+<!-- ЧАСТЬ 6А: КАТАЛОГ МАГАЗИНА СКРАПА (20 ТОВАРОВ) -->
+<script>
+window.NeonMechItems = [
+  { id: 'mech_car_titan',   icon: '🚜', name: 'Броневик «Ржавый Титан»',      desc: 'Мех-тачка • +30% к урону пушек и прочности',               cost: 450,  oneTime: true },
+  { id: 'mech_car_train',   icon: '🚂', name: 'Паровой «Паровоз-9000»',        desc: 'Легендарный локомотив • Максимальная броня в гонке',       cost: 900,  oneTime: true },
+  { id: 'mech_car_hammer',  icon: '🔨', name: 'Таранящий «Молот Тирана V8»',   desc: 'Тяжёлый болид • Пробивает блоки и удваивает таран',        cost: 1250, oneTime: true },
+  { id: 'mech_car_mecha',   icon: '🤖', name: 'Экзоскелет «Титан-X»',          desc: 'Элитный мех-болид • Ультра-ускорение нитро и авто-щит',    cost: 1650, oneTime: true },
+  { id: 'mech_car_drill',   icon: '🛸', name: 'Плазменный Бур «Крот-М3»',      desc: 'Буровая машина • Срезает препятствия плазменным буром',     cost: 2100, oneTime: true },
+  { id: 'mech_car_inferno', icon: '🌋', name: 'Литейный «Инферно-Дредноут»',   desc: 'Абсолютный мех-монстр • Огненный залп +50% ко всем статам', cost: 2800, oneTime: true },
+
+  { id: 'mech_title_mech',     icon: '🔧', name: 'Титул: «Механик»',            desc: 'Уникальный титул в профиль и чат • +5% к монетам',         cost: 200,  oneTime: true, titleText: '🔧 МЕХАНИК' },
+  { id: 'mech_title_engineer', icon: '⚙️', name: 'Титул: «Главный Инженер»',    desc: 'Редкий титул Сезона • +10% к опыту (XP)',                  cost: 500,  oneTime: true, titleText: '⚙️ ГЛАВНЫЙ ИНЖЕНЕР' },
+  { id: 'mech_title_furnace',  icon: '🔥', name: 'Титул: «Повелитель Котлов»',  desc: 'Литейный титул • +15% к урону по боссам',                  cost: 850,  oneTime: true, titleText: '🔥 ПОВЕЛИТЕЛЬ КОТЛОВ' },
+  { id: 'mech_title_tyrant',   icon: '👑', name: 'Титул: «Железный Тиран»',     desc: 'Элитный титул Тирана • +20% к монетам и XP',               cost: 1400, oneTime: true, titleText: '👑 ЖЕЛЕЗНЫЙ ТИРАН' },
+  { id: 'mech_title_god',      icon: '⚡', name: 'Титул: «Бог Шестерёнок»',     desc: 'Мифический титул Сезона Механики • Выделяется в профиле',  cost: 2200, oneTime: true, titleText: '⚡ БОГ ШЕСТЕРЁНОК' },
+
+  { id: 'mech_trail_steam',  icon: '💨', name: 'Паровой Искрящийся Шлейф',     desc: 'Уникальный выхлоп с медными искрами из колёс',             cost: 250,  oneTime: true },
+  { id: 'mech_drone_welder', icon: '🛰', name: 'Дрон-Сварщик «Искра»',         desc: 'Авто-починка щита в заезде и +15% к доходу монет',        cost: 700,  oneTime: true },
+  { id: 'mech_golden_gear',  icon: '🏵', name: 'Золотая Шестерня Тирана',      desc: 'Реликвия • +25% к добыче Скрапа после каждой гонки',       cost: 1100, oneTime: true },
+
+  { id: 'mech_res_box',       icon: '📦', name: 'Секретный Ящик Механика',     desc: 'Случайный лут: рубины, монеты, XP или джекпот Скрапа!',    cost: 80,   oneTime: false },
+  { id: 'mech_res_ingot',     icon: '🧱', name: 'Медный Слиток Ресурсов',      desc: '+5% от твоих монет и +3% от рубинов (мин. 50K 🪙 и 50 💎)', cost: 120, oneTime: false },
+  { id: 'mech_res_piston',    icon: '🔩', name: 'Турбо-Поршень Инженера',      desc: '+1 уровень к пушкам и нитро + 5 000 XP',                   cost: 180,  oneTime: false },
+  { id: 'mech_res_container', icon: '🛢', name: 'Бронзовый Контейнер Лут-X',   desc: '+10% от твоих монет и +5% от рубинов (мин. 120K 🪙 и 100 💎)', cost: 260, oneTime: false },
+  { id: 'mech_res_reactor',   icon: '☢️', name: 'Реактор Мега-Прибыли',        desc: '+18% от твоих монет и +10% от рубинов (мин. 300K 🪙 и 250 💎)', cost: 450, oneTime: false },
+  { id: 'mech_res_overclock', icon: '🚀', name: 'Разгон Всех Систем (+3 ур.)', desc: '+3 уровня ко всем улучшениям тюнинга + 25 000 XP',          cost: 550,  oneTime: false }
+];
+</script>
+<!-- ЧАСТЬ 6Б: ЛОГИКА МАГАЗИНА СКРАПА (20 ТОВАРОВ И ТИТУЛЫ) -->
+<script>
+window.NeonMechShop = (function() {
+  function applyMechTitle(titleStr) {
+    if (!titleStr) return;
+    try {
+      localStorage.setItem('neonDrift_activeMechTitle', titleStr);
+      if (typeof save !== 'undefined') {
+        save.title = titleStr;
+        save.customTitle = titleStr;
+        if (!Array.isArray(save.unlockedTitles)) save.unlockedTitles = [];
+        if (!save.unlockedTitles.includes(titleStr)) save.unlockedTitles.push(titleStr);
+      }
+      const rankEl = document.querySelector('#rankTitle, .rank-title');
+      if (rankEl) rankEl.textContent = titleStr;
+    } catch (e) {}
+  }
+
+  function buyItem(item) {
+    const api = window.NeonMechSeason;
+    if (!api) return;
+    const st = api.loadState();
+
+    if (item.oneTime && st.shopOwned.includes(item.id)) {
+      if (item.titleText) {
+        applyMechTitle(item.titleText);
+        alert('✅ Титул «' + item.titleText + '» снова активирован в твоём профиле!');
+      } else {
+        alert('✅ Этот уникальный предмет уже куплен!');
+      }
+      return;
+    }
+    if ((st.gears || 0) < item.cost) {
+      alert('⚠️ Недостаточно скрапа! Нужно ' + item.cost + ' 🔩 (у тебя ' + (st.gears || 0) + ' 🔩).');
+      return;
+    }
+
+    st.gears -= item.cost;
+    if (item.oneTime) st.shopOwned.push(item.id);
+    api.saveState(st);
+
+    let msg = '✅ Куплено: ' + item.icon + ' ' + item.name + '!';
+
+    if (typeof save !== 'undefined') {
+      if (item.id.indexOf('mech_car_') === 0) {
+        if (!Array.isArray(save.mechCars)) save.mechCars = [];
+        if (!save.mechCars.includes(item.id)) save.mechCars.push(item.id);
+        save.activeMechCar = item.id;
+        msg += '\n🚜 Уникальная механическая машина активирована и добавлена в твой парк!';
+      } else if (item.titleText) {
+        applyMechTitle(item.titleText);
+        msg += '\n🏅 Уникальный титул «' + item.titleText + '» установлен в твой профиль!';
+      } else if (item.id === 'mech_drone_welder') {
+        save.mechDroneWelder = true;
+        msg += '\n🛰 Дрон-Сварщик «Искра» теперь сопровождает твою машину!';
+      } else if (item.id === 'mech_trail_steam') {
+        save.mechSteamTrail = true;
+        msg += '\n💨 Паровой искрящийся шлейф активирован!';
+      } else if (item.id === 'mech_golden_gear') {
+        save.mechGoldenGear = true;
+        msg += '\n🏵 Золотая Шестерня активирована — теперь ты получаешь +25% Скрапа!';
+      } else if (item.id === 'mech_res_ingot') {
+        const addC = Math.max(50000, Math.floor((Number(save.coins) || 0) * 0.05));
+        const addR = Math.max(50, Math.floor((Number(save.rubies) || 0) * 0.03));
+        save.coins = (Number(save.coins) || 0) + addC;
+        save.rubies = (Number(save.rubies) || 0) + addR;
+        msg += '\n💰 Получено: +' + addC.toLocaleString('ru-RU') + ' 🪙 и +' + addR.toLocaleString('ru-RU') + ' 💎!';
+      } else if (item.id === 'mech_res_container') {
+        const addC = Math.max(120000, Math.floor((Number(save.coins) || 0) * 0.10));
+        const addR = Math.max(100, Math.floor((Number(save.rubies) || 0) * 0.05));
+        save.coins = (Number(save.coins) || 0) + addC;
+        save.rubies = (Number(save.rubies) || 0) + addR;
+        msg += '\n🛢 Из контейнера получено: +' + addC.toLocaleString('ru-RU') + ' 🪙 и +' + addR.toLocaleString('ru-RU') + ' 💎!';
+      } else if (item.id === 'mech_res_reactor') {
+        const addC = Math.max(300000, Math.floor((Number(save.coins) || 0) * 0.18));
+        const addR = Math.max(250, Math.floor((Number(save.rubies) || 0) * 0.10));
+        save.coins = (Number(save.coins) || 0) + addC;
+        save.rubies = (Number(save.rubies) || 0) + addR;
+        msg += '\n☢️ МЕГА-ПРИБЫЛЬ: +' + addC.toLocaleString('ru-RU') + ' 🪙 и +' + addR.toLocaleString('ru-RU') + ' 💎!';
+      } else if (item.id === 'mech_res_piston') {
+        if (save.upgrades) {
+          save.upgrades.gun = (Number(save.upgrades.gun) || 0) + 1;
+          save.upgrades.nitro = (Number(save.upgrades.nitro) || 0) + 1;
+        }
+        save.xp = (Number(save.xp) || 0) + 5000;
+        msg += '\n🔩 Улучшены пушки и нитро (+1 ур.) + 5 000 XP!';
+      } else if (item.id === 'mech_res_overclock') {
+        if (save.upgrades) {
+          Object.keys(save.upgrades).forEach(function(k) {
+            save.upgrades[k] = (Number(save.upgrades[k]) || 0) + 3;
+          });
+        }
+        save.xp = (Number(save.xp) || 0) + 25000;
+        msg += '\n🚀 Все системы тюнинга прокачаны на +3 уровня + 25 000 XP!';
+      } else if (item.id === 'mech_res_box') {
+        const r = Math.random();
+        if (r < 0.35) {
+          const c = Math.max(30000, Math.floor((Number(save.coins) || 0) * 0.03));
+          save.coins = (Number(save.coins) || 0) + c;
+          msg += '\n🪙 Из ящика выпало: +' + c.toLocaleString('ru-RU') + ' монет!';
+        } else if (r < 0.7) {
+          const rb = Math.max(35, Math.floor((Number(save.rubies) || 0) * 0.02));
+          save.rubies = (Number(save.rubies) || 0) + rb;
+          msg += '\n💎 Из ящика выпало: +' + rb.toLocaleString('ru-RU') + ' рубинов!';
+        } else {
+          st.gears += 160;
+          api.saveState(st);
+          msg += '\n🔩 ДЖЕКПОТ! Из ящика выпало 160 Скрапа!';
+        }
+      }
+
+      try {
+        if (typeof saveGame === 'function') saveGame();
+        else if (typeof saveProgress === 'function') saveProgress();
+        if (typeof updateUI === 'function') updateUI();
+      } catch (e) {}
+    }
+
+    if (typeof sfxFinish === 'function') sfxFinish();
+    api.renderUI();
+    render();
+    alert(msg);
+  }
+
+  function render() {
+    const shopEl = document.getElementById('mechShopSection');
+    const api = window.NeonMechSeason;
+    const items = window.NeonMechItems || [];
+    if (!shopEl || !api) return;
+
+    const st = api.loadState();
+    let html = '';
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const owned = item.oneTime && st.shopOwned.includes(item.id);
+      const canAfford = (st.gears || 0) >= item.cost;
+      const isTitle = !!item.titleText;
+      const btnText = owned ? (isTitle ? '🏅 НАДЕТЬ' : '✅ КУПЛЕНО') : ('🔩 ' + item.cost);
+      const disAttr = (!owned && !canAfford) ? 'disabled' : '';
+
+      html += '<div class="mech-tier-card ' + (owned ? 'unlocked' : '') + '">' +
+        '<div style="flex:1;">' +
+          '<div style="font-size:13px;font-weight:bold;color:#ffaa00;">' + item.icon + ' ' + item.name + '</div>' +
+          '<div style="font-size:11px;color:#d9a066;margin-top:2px;">' + item.desc + '</div>' +
+        '</div>' +
+        '<button class="mech-claim-btn" data-shop-id="' + item.id + '" ' + disAttr + '>' + btnText + '</button>' +
+      '</div>';
+    }
+    shopEl.innerHTML = html;
+
+    shopEl.querySelectorAll('button[data-shop-id]').forEach(function(btn) {
+      btn.onclick = function() {
+        const found = items.find(function(x) { return x.id === btn.dataset.shopId; });
+        if (found) buyItem(found);
+      };
+    });
+  }
+
+  setInterval(function() {
+    const passBtn = document.getElementById('tabMechPassBtn');
+    const shopBtn = document.getElementById('tabMechShopBtn');
+    const passSec = document.getElementById('mechPassSection');
+    const shopSec = document.getElementById('mechShopSection');
+
+    if (passBtn && shopBtn && passSec && shopSec && !passBtn.dataset.bound) {
+      passBtn.dataset.bound = '1';
+      passBtn.onclick = function() {
+        passSec.classList.remove('hidden');
+        shopSec.classList.add('hidden');
+        passBtn.className = 'btn btn-mech';
+        shopBtn.className = 'btn btn-dark';
+        if (typeof sfxClick === 'function') sfxClick();
+      };
+      shopBtn.onclick = function() {
+        passSec.classList.add('hidden');
+        shopSec.classList.remove('hidden');
+        shopSec.style.display = 'flex';
+        shopBtn.className = 'btn btn-mech';
+        passBtn.className = 'btn btn-dark';
+        render();
+        if (typeof sfxClick === 'function') sfxClick();
+      };
+    }
+  }, 600);
+
+  return { render: render };
+})();
+</script>
+<!-- ЧАСТЬ 7: БОТ-МЕХАНИК В МАГАЗИНЕ СКРАПА (СТИЛИ БЕЗ ОБРЕЗАНИЯ) -->
+<style>
+  @keyframes mechJawTalk {
+    0%, 100% { transform: scaleY(0.28); }
+    50% { transform: scaleY(1.25); }
+  }
+  @keyframes mechSteamPuff {
+    0% { transform: translateY(0) scale(0.7); opacity: 0.85; }
+    100% { transform: translateY(-16px) scale(1.4); opacity: 0; }
+  }
+  @keyframes mechLensBlink {
+    0%, 90%, 100% { transform: scaleY(1); }
+    95% { transform: scaleY(0.15); }
+  }
+  @keyframes mechHeadBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+  }
+  .mech-bot-card {
+    position: relative;
+    flex-shrink: 0 !important;
+    min-height: 155px;
+    overflow: visible !important;
+    background:
+      repeating-linear-gradient(90deg, rgba(140, 74, 18, 0.14) 0px, rgba(140, 74, 18, 0.14) 6px, transparent 6px, transparent 22px),
+      linear-gradient(135deg, #3b2009 0%, #1a0d04 100%);
+    border: 2px solid #ffaa00;
+    border-radius: 12px;
+    padding: 12px 10px 10px;
+    margin-bottom: 6px;
+    box-shadow: 0 0 16px rgba(255, 153, 0, 0.35), inset 0 0 14px rgba(0, 0, 0, 0.75);
+    text-align: left;
+  }
+  .mech-bot-bg-gear {
+    position: absolute;
+    right: -6px;
+    top: -6px;
+    opacity: 0.2;
+    pointer-events: none;
+  }
+  .mech-bot-ava {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+    background: radial-gradient(circle, #381e08 0%, #120802 90%);
+    border: 2px solid #ff9900;
+    box-shadow: 0 0 12px rgba(255, 153, 0, 0.5), inset 0 0 8px #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .mech-bot-ava.talking {
+    border-color: #ffd700;
+    box-shadow: 0 0 18px rgba(255, 215, 0, 0.85);
+  }
+  .mech-bot-head { animation: mechHeadBob 2.4s ease-in-out infinite; }
+  .mech-bot-lens { transform-origin: center; transform-box: fill-box; animation: mechLensBlink 4.2s infinite; }
+  .mech-bot-jaw { transform-origin: center; transform-box: fill-box; transform: scaleY(0.28); }
+  .mech-bot-ava.talking .mech-bot-jaw { fill: #ffd700; animation: mechJawTalk 0.22s linear infinite; }
+  .mech-steam-dot { animation: mechSteamPuff 1.6s ease-out infinite; }
+  .mech-bot-reply {
+    position: relative;
+    z-index: 2;
+    margin-top: 8px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: rgba(10, 5, 2, 0.78);
+    border: 1px solid rgba(255, 170, 0, 0.45);
+    font-size: 11.5px;
+    color: #ffe6b3;
+    line-height: 1.38;
+    white-space: pre-line;
+  }
+</style>
+
+<!-- ЧАСТЬ 8: БОТ-МЕХАНИК В МАГАЗИНЕ СКРАПА (АКТУАЛЬНЫЙ ДИАЛОГ) -->
+<script>
+(function() {
+  let jawTimer = null;
+
+  function talkMechBot(ms) {
+    const ava = document.getElementById('mechShopBotAva');
+    if (!ava) return;
+    ava.classList.add('talking');
+    if (jawTimer) clearTimeout(jawTimer);
+    jawTimer = setTimeout(function() { ava.classList.remove('talking'); }, ms || 1800);
+  }
+
+  function handleMechBotQuestion(raw) {
+    const q = (raw || '').toLowerCase().trim();
+    const replyEl = document.getElementById('mechShopBotReply');
+    const goGuideBtn = document.getElementById('mechGoToGuideBtn');
+    if (!replyEl) return;
+
+    const isAboutScrap = /(скрап|скраб|шестер|детал|где взять|как получ|фарм)/.test(q);
+
+    if (isAboutScrap) {
+      replyEl.style.color = '#ffe6b3';
+      replyEl.textContent =
+        '🔩 Вот где добывается Скрап (🔩):\n' +
+        '1. 🏁 Участвуй в гонках — за каждый заезд начисляется +40 🔩 (а с Золотой Шестернёй Тирана +50 🔩 за гонку!).\n' +
+        '2. 💎 Во вкладке «Мех-Пасс» можно обменять 50 💎 на крупный пакет +300 🔩.\n' +
+        '3. 📦 В этой лавке есть «Секретный Ящик Механика» (80 🔩) — оттуда может выпасть джекпот +160 🔩!';
+      if (goGuideBtn) goGuideBtn.classList.add('hidden');
+      if (typeof sfxCoin === 'function') sfxCoin();
+      talkMechBot(2400);
+    } else {
+      replyEl.style.color = '#ff8a80';
+      replyEl.textContent =
+        '🔧 Не знаю, я только по гайкам и скрапу! Идите к Кибер-Гиду в главное меню — он вам всё ответит.';
+      if (goGuideBtn) goGuideBtn.classList.remove('hidden');
+      if (typeof sfxClick === 'function') sfxClick();
+      talkMechBot(1500);
+    }
+  }
+
+  function injectMechShopBot() {
+    const shopSec = document.getElementById('mechShopSection');
+    if (!shopSec || document.getElementById('mechShopBotCard')) return;
+
+    const card = document.createElement('div');
+    card.id = 'mechShopBotCard';
+    card.className = 'mech-bot-card';
+    card.innerHTML =
+      '<svg class="mech-bot-bg-gear mech-gear-cw" width="76" height="76" viewBox="0 0 64 64" fill="none">' +
+        '<circle cx="32" cy="32" r="20" stroke="#ff9900" stroke-width="7" stroke-dasharray="6 4"/>' +
+        '<circle cx="32" cy="32" r="8" stroke="#ffd700" stroke-width="2.5"/>' +
+      '</svg>' +
+      '<div style="position:relative;z-index:2;display:flex;align-items:center;gap:9px;">' +
+        '<div class="mech-bot-ava" id="mechShopBotAva">' +
+          '<svg width="52" height="52" viewBox="0 0 64 64" fill="none">' +
+            '<path d="M4 14 H16 V54" stroke="#8c4a12" stroke-width="5" stroke-linecap="round"/>' +
+            '<path d="M60 18 H48 V54" stroke="#b86214" stroke-width="5" stroke-linecap="round"/>' +
+            '<circle cx="16" cy="14" r="3" fill="#ffd700"/>' +
+            '<circle cx="48" cy="18" r="3" fill="#ffd700"/>' +
+            '<circle class="mech-steam-dot" cx="10" cy="10" r="3" fill="#ffffff" opacity="0.6"/>' +
+            '<circle class="mech-steam-dot" cx="54" cy="13" r="2.5" fill="#ffd700" opacity="0.6" style="animation-delay:0.8s;"/>' +
+            '<g class="mech-bot-head">' +
+              '<path d="M18 18 C18 10, 46 10, 46 18 Z" fill="#d97724" stroke="#ffd700" stroke-width="1.8"/>' +
+              '<rect x="28" y="8" width="8" height="5" rx="2" fill="#ffd700"/>' +
+              '<rect x="16" y="18" width="32" height="32" rx="8" fill="#2b1808" stroke="#ff9900" stroke-width="2.2"/>' +
+              '<circle cx="25" cy="30" r="5.5" fill="#0d0702" stroke="#ffd700" stroke-width="2"/>' +
+              '<circle cx="39" cy="30" r="5.5" fill="#0d0702" stroke="#ffd700" stroke-width="2"/>' +
+              '<circle class="mech-bot-lens" cx="25" cy="30" r="2.5" fill="#ff9900"/>' +
+              '<circle class="mech-bot-lens" cx="39" cy="30" r="2.5" fill="#ff9900"/>' +
+              '<rect x="22" y="40" width="20" height="7" rx="3" fill="#0d0702" stroke="#b86214" stroke-width="1.5"/>' +
+              '<rect class="mech-bot-jaw" x="24" y="41" width="16" height="5" rx="2" fill="#ffaa00"/>' +
+            '</g>' +
+          '</svg>' +
+        '</div>' +
+        '<div style="flex:1;">' +
+          '<div style="font-size:12.5px;font-weight:bold;color:#ffaa00;">🔧 РОБОТ-МЕХАНИК</div>' +
+          '<div style="font-size:10.5px;color:#d9a066;">Отвечаю только про Скрап!</div>' +
+        '</div>' +
+        '<button class="mech-claim-btn" id="mechAskScrapQuickBtn" style="font-size:10.5px;padding:5px 8px;">🔩 Где взять скрап?</button>' +
+      '</div>' +
+      '<div id="mechShopBotReply" class="mech-bot-reply">🔧 Привет! Я местный механик. Спрашивай, где взять скрап — остальное не ко мне.</div>' +
+      '<div style="position:relative;z-index:2;display:flex;gap:5px;margin-top:6px;">' +
+        '<input type="text" id="mechBotInput" placeholder="Спроси: где взять скрап..." style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid #b86214;background:#120a04;color:#fff;font-size:12px;outline:none;">' +
+        '<button class="mech-claim-btn" id="mechBotSendBtn" style="padding:6px 11px;">➤</button>' +
+      '</div>' +
+      '<button class="btn hidden" id="mechGoToGuideBtn" style="position:relative;z-index:2;display:none;margin-top:6px;padding:6px;font-size:11px;background:linear-gradient(90deg,#00b0ff,#00e676);color:#04120c;">🤖 ПЕРЕЙТИ К КИБЕР-ГИДУ</button>';
+
+    shopSec.insertBefore(card, shopSec.firstChild);
+
+    const quickBtn = document.getElementById('mechAskScrapQuickBtn');
+    const sendBtn = document.getElementById('mechBotSendBtn');
+    const inp = document.getElementById('mechBotInput');
+    const goBtn = document.getElementById('mechGoToGuideBtn');
+
+    quickBtn.onclick = function() { handleMechBotQuestion('Где взять скрап?'); };
+    sendBtn.onclick = function() { const v = inp.value; inp.value = ''; handleMechBotQuestion(v); };
+    inp.onkeydown = function(e) { if (e.key === 'Enter') { const v = inp.value; inp.value = ''; handleMechBotQuestion(v); } };
+    goBtn.onclick = function() {
+      document.getElementById('mechSeasonModal').classList.add('hidden');
+      const mainGuideBtn = document.getElementById('openGuideBotBtn');
+      if (mainGuideBtn) mainGuideBtn.click();
+    };
+  }
+
+  setInterval(function() {
+    const shopSec = document.getElementById('mechShopSection');
+    if (shopSec && !shopSec.classList.contains('hidden')) injectMechShopBot();
+    const goBtn = document.getElementById('mechGoToGuideBtn');
+    if (goBtn) goBtn.style.display = goBtn.classList.contains('hidden') ? 'none' : 'block';
+  }, 400);
+})();
+</script>
+
+<!-- ЧАСТЬ 9: НЕОН-БОТ (АВТО-ПОСТ ПРО МЕХАНИКУ ДАЖЕ ПОСЛЕ ОЧИСТКИ ИСТОРИИ) -->
+<script>
+(function() {
+  const NEWS_KEY = 'neonDrift_customNews_v1';
+
+  function buildMechPost() {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('ru-RU');
+    const nick = (typeof save !== 'undefined' && save.nick) ? save.nick : 'Гонщик';
+
+    return {
+      id: 9999992027,
+      date: dateStr,
+      title: '🤖 Неон-Бот: Сезон Механики (50 ур. + 20 товаров)',
+      body:
+        'Привет, ' + nick + '! Я просканировал игру после обновления — запущен «Сезон Механики» (до 1 февраля):\n' +
+        '• ⚙️ Мех-Пасс на 50 уровней с титулами, тачками, дроном и растущей ценой Скрапа!\n' +
+        '• 🔩 «Магазин Скрапа» на 20 товаров: 6 мех-тачек, 5 титулов (Механик, Главный Инженер, Железный Тиран, Бог Шестерёнок) и ресурсы.\n' +
+        '• 🔧 В лавке ждёт Робот-Механик, а в теме «Механика» крутится медальон Тирана на фоне 3D-завода!',
+      isBot: true
+    };
+  }
+
+  function ensureNewsInStorageAndDOM() {
+    // 1. Всегда держим пост в localStorage, даже если историю очистили
+    try {
+      let list = [];
+      const raw = localStorage.getItem(NEWS_KEY);
+      if (raw) list = JSON.parse(raw) || [];
+      if (!list.some(function(x) { return x && x.id === 9999992027; })) {
+        list.unshift(buildMechPost());
+        localStorage.setItem(NEWS_KEY, JSON.stringify(list.slice(0, 30)));
+      }
+    } catch (e) {}
+
+    // 2. Прямая вставка карточки в открытое окно "НОВОСТИ И ОБНОВЛЕНИЯ" над "Новое зимнее обновление"
+    if (document.getElementById('mechBotDirectNewsCard')) return;
+
+    const allDivs = document.querySelectorAll('div');
+    let targetCard = null;
+    for (let i = 0; i < allDivs.length; i++) {
+      const txt = allDivs[i].innerText || '';
+      if (
+        (txt.indexOf('Новое зимнее обновление') !== -1 || txt.indexOf('Неон-Бот: Обзор') !== -1) &&
+        allDivs[i].offsetParent !== null &&
+        allDivs[i].querySelectorAll('div').length <= 6
+      ) {
+        targetCard = allDivs[i];
+        break;
+      }
+    }
+
+    if (targetCard && targetCard.parentNode) {
+      const post = buildMechPost();
+      const card = document.createElement('div');
+      card.id = 'mechBotDirectNewsCard';
+      card.style.cssText =
+        'border:1.5px solid #ff8800;border-radius:12px;padding:11px 12px;margin-bottom:10px;' +
+        'background:linear-gradient(155deg,rgba(56,22,4,0.96),rgba(22,7,1,0.98));' +
+        'box-shadow:0 0 14px rgba(255,106,0,0.35);text-align:left;';
+      card.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">' +
+          '<div style="font-size:13px;font-weight:900;color:#ffaa00;line-height:1.25;">' + post.title + '</div>' +
+          '<div style="font-size:11px;color:#d9a066;white-space:nowrap;">' + post.date + '</div>' +
+        '</div>' +
+        '<div style="font-size:11.5px;color:#ffe6b3;line-height:1.42;white-space:pre-line;">' + post.body + '</div>';
+
+      targetCard.parentNode.insertBefore(card, targetCard);
+    }
+
+    // 3. Подсвечиваем кнопку новостей бейджем NEW
+    const btn = document.getElementById('openNewsMainBtn');
+    if (btn && btn.innerHTML.indexOf('NEW') === -1) {
+      btn.innerHTML = '📰 НОВОСТИ И ОБНОВЛЕНИЯ <span class="news-new-pill">NEW</span>';
+    }
+  }
+
+  setInterval(ensureNewsInStorageAndDOM, 350);
+})();
+</script>
+<!-- ЧАСТЬ 10: ПЛАШКА АВТОРА В НОВОСТЯХ (ИКОНКА, НИК И ПРИВИЛЕГИЯ "ВЛАДЕЛЕЦ") -->
+<script>
+(function() {
+  const NEWS_KEY = 'neonDrift_customNews_v1';
+
+  function getOwnerMeta() {
+    let nick = 'Игрок';
+    let ava = '🏎️';
+    try {
+      if (typeof save !== 'undefined') {
+        if (save.nick) nick = save.nick;
+        if (save.avatar) ava = save.avatar;
+        else if (save.ava) ava = save.ava;
+      }
+      const domAva = document.querySelector('#profAva, .prof-ava, #avatarPreview');
+      if (domAva && (domAva.textContent || '').trim().length <= 4 && (domAva.textContent || '').trim().length > 0) {
+        ava = domAva.textContent.trim();
+      }
+    } catch (e) {}
+    return { nick: nick, ava: ava };
+  }
+
+  // Сохраняем автора в localStorage при каждой публикации из админки
+  function bindPublishButton() {
+    const btns = document.querySelectorAll('button');
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      if ((b.textContent || '').indexOf('ОПУБЛИКОВАТЬ') !== -1 && !b.dataset.ownerBound) {
+        b.dataset.ownerBound = '1';
+        b.addEventListener('click', function() {
+          const meta = getOwnerMeta();
+          setTimeout(function() {
+            try {
+              const raw = localStorage.getItem(NEWS_KEY);
+              if (!raw) return;
+              const list = JSON.parse(raw) || [];
+              if (list.length > 0 && !list[0].isBot) {
+                list[0].authorNick = meta.nick;
+                list[0].authorAva = meta.ava;
+                list[0].authorRole = '👑 ВЛАДЕЛЕЦ';
+                localStorage.setItem(NEWS_KEY, JSON.stringify(list));
+              }
+            } catch (e) {}
+          }, 120);
+        });
+      }
+    }
+  }
+
+  // Отрисовываем красивую плашку автора внутри каждой новости в окне "НОВОСТИ И ОБНОВЛЕНИЯ"
+  function injectAuthorBadges() {
+    const allDivs = document.querySelectorAll('div');
+    let newsModal = null;
+    for (let i = 0; i < allDivs.length; i++) {
+      const t = allDivs[i].innerText || '';
+      if (t.indexOf('НОВОСТИ И ОБНОВЛЕНИЯ') !== -1 && t.indexOf('ЗАКРЫТЬ') !== -1 && allDivs[i].offsetParent !== null) {
+        newsModal = allDivs[i];
+        break;
+      }
+    }
+    if (!newsModal) return;
+
+    let savedList = [];
+    try {
+      const raw = localStorage.getItem(NEWS_KEY);
+      if (raw) savedList = JSON.parse(raw) || [];
+    } catch (e) {}
+
+    const meta = getOwnerMeta();
+    const cards = newsModal.querySelectorAll('div');
+
+    for (let j = 0; j < cards.length; j++) {
+      const card = cards[j];
+      const txt = card.innerText || '';
+      // Ищем карточки новостей (где есть дата формата ДД.ММ.ГГГГ и заголовок, но это не карточка Неон-Бота)
+      if (
+        /\d{2}\.\d{2}\.\d{4}/.test(txt) &&
+        txt.indexOf('НОВОСТИ И ОБНОВЛЕНИЯ') === -1 &&
+        txt.indexOf('Неон-Бот:') === -1 &&
+        card.querySelectorAll('div').length >= 2 &&
+        card.querySelectorAll('div').length <= 8 &&
+        !card.querySelector('.news-owner-badge')
+      ) {
+        // Ищем сохранённого автора по совпадению заголовка
+        let nick = meta.nick;
+        let ava = meta.ava;
+        let role = '👑 ВЛАДЕЛЕЦ';
+        for (let k = 0; k < savedList.length; k++) {
+          if (savedList[k] && savedList[k].title && txt.indexOf(savedList[k].title) !== -1) {
+            if (savedList[k].authorNick) nick = savedList[k].authorNick;
+            if (savedList[k].authorAva) ava = savedList[k].authorAva;
+            if (savedList[k].authorRole) role = savedList[k].authorRole;
+            break;
+          }
+        }
+
+        const badge = document.createElement('div');
+        badge.className = 'news-owner-badge';
+        badge.style.cssText =
+          'display:flex;align-items:center;gap:7px;margin-bottom:7px;padding:4px 8px;' +
+          'border-radius:8px;background:rgba(0,0,0,0.45);border:1px solid rgba(255,68,68,0.45);width:fit-content;';
+        badge.innerHTML =
+          '<span style="font-size:16px;line-height:1;">' + ava + '</span>' +
+          '<span style="font-size:12px;font-weight:900;color:#ffffff;">' + nick + '</span>' +
+          '<span style="font-size:10px;font-weight:900;padding:2px 6px;border-radius:5px;' +
+          'background:linear-gradient(90deg,#d50000,#ff5252);color:#fff;letter-spacing:0.3px;">' + role + '</span>';
+
+        card.insertBefore(badge, card.firstChild);
+      }
+    }
+  }
+
+  setInterval(function() {
+    bindPublishButton();
+    injectAuthorBadges();
+  }, 400);
+})();
+</script>
+
 <!-- ===== МОДУЛЬ: НЕОН-БИРЖА (NEON COINS + VIP-МАГАЗИН) — ЧАСТЬ 1 ===== -->
 <div id="neonExchangeMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:98;overflow-y:auto;">
   <h2>📈 НЕОН-БИРЖА (NC)</h2>
@@ -17660,6 +20129,1892 @@ window.customStyle = {
   }
 })();
 </script>
+<!-- БЛОК: ДИНАМИЧЕСКИЙ КАЛЕНДАРЬ НАГРАД ОТ ПРОГРЕССА ИГРОКА -->
+<script>
+(function() {
+  // Проценты и минимумы для 7 дней
+  const DAYS_CFG = [
+    { day: 1, cPct: 0.01, cMin: 300,  rPct: 0,     rMin: 0 },
+    { day: 2, cPct: 0.02, cMin: 500,  rPct: 0,     rMin: 0 },
+    { day: 3, cPct: 0,    cMin: 0,    rPct: 0.015, rMin: 3 },
+    { day: 4, cPct: 0.04, cMin: 900,  rPct: 0,     rMin: 0 },
+    { day: 5, cPct: 0,    cMin: 0,    rPct: 0.03,  rMin: 5 },
+    { day: 6, cPct: 0.07, cMin: 1500, rPct: 0,     rMin: 0 },
+    { day: 7, cPct: 0.10, cMin: 1000, rPct: 0.05,  rMin: 10 }
+  ];
+
+  function calcDayReward(cfg) {
+    const curCoins = (typeof save !== 'undefined' && Number(save.coins)) ? Number(save.coins) : 0;
+    const curRubies = (typeof save !== 'undefined' && Number(save.rubies)) ? Number(save.rubies) : 0;
+
+    const coins = cfg.cMin > 0 ? Math.max(cfg.cMin, Math.floor(curCoins * cfg.cPct)) : 0;
+    const rubies = cfg.rMin > 0 ? Math.max(cfg.rMin, Math.floor(curRubies * cfg.rPct)) : 0;
+    return { coins, rubies };
+  }
+
+  function formatShort(num) {
+    if (num >= 1000000) return (num / 1000000).toFixed(1).replace('.0', '') + 'M';
+    if (num >= 10000) return Math.floor(num / 1000) + 'K';
+    return num.toLocaleString('ru-RU');
+  }
+
+  function updateCalendarUI() {
+    const grid = document.getElementById('dailyGrid');
+    if (!grid) return;
+
+    const boxes = grid.querySelectorAll('.day-box');
+    if (boxes.length < 7) return;
+
+    boxes.forEach((box, idx) => {
+      const cfg = DAYS_CFG[idx];
+      if (!cfg) return;
+      const rew = calcDayReward(cfg);
+
+      let lines = [`<div style="font-weight:bold;margin-bottom:3px;">День ${cfg.day}</div>`];
+      if (rew.coins > 0) lines.push(`<div style="color:#ffd700;">🪙 ${formatShort(rew.coins)}</div>`);
+      if (rew.rubies > 0) lines.push(`<div style="color:#ff4d6d;">💎 ${formatShort(rew.rubies)}</div>`);
+
+      const newHtml = lines.join('');
+      if (box.innerHTML !== newHtml) {
+        box.innerHTML = newHtml;
+      }
+    });
+  }
+
+  function hookClaimButton() {
+    const btn = document.getElementById('claimDailyBtn');
+    if (!btn || btn.dataset.dynHooked) return;
+    btn.dataset.dynHooked = '1';
+
+    btn.addEventListener('click', () => {
+      if (typeof save === 'undefined') return;
+      const grid = document.getElementById('dailyGrid');
+      const boxes = grid ? Array.from(grid.querySelectorAll('.day-box')) : [];
+      const readyIdx = boxes.findIndex(b => b.classList.contains('ready'));
+      if (readyIdx === -1) return;
+
+      const cfg = DAYS_CFG[readyIdx];
+      const rew = calcDayReward(cfg);
+
+      // Старый обработчик начислит только базовый минимум (cMin / rMin), поэтому докидываем разницу
+      const extraCoins = Math.max(0, rew.coins - cfg.cMin);
+      const extraRubies = Math.max(0, rew.rubies - cfg.rMin);
+
+      setTimeout(() => {
+        if (extraCoins > 0) save.coins = (Number(save.coins) || 0) + extraCoins;
+        if (extraRubies > 0) save.rubies = (Number(save.rubies) || 0) + extraRubies;
+        try {
+          if (typeof saveGame === 'function') saveGame();
+          else if (typeof saveProgress === 'function') saveProgress();
+          if (typeof updateUI === 'function') updateUI();
+        } catch (e) {}
+        updateCalendarUI();
+      }, 30);
+    }, true);
+  }
+
+  setInterval(() => {
+    updateCalendarUI();
+    hookClaimButton();
+  }, 500);
+})();
+</script>
+<!-- ЧАСТЬ 1: КОЛЕСО УДАЧИ НА ФИНИШЕ (РИСК x2) -->
+<style>
+  #riskWheelModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    background: rgba(4, 4, 16, 0.92);
+    z-index: 2147483642;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .risk-modal-box {
+    width: 100%;
+    max-width: 330px;
+    background: var(--card-bg, #13132b);
+    border: 2px solid var(--accent-2, #ff007f);
+    border-radius: 18px;
+    padding: 20px 16px;
+    text-align: center;
+    box-shadow: 0 0 30px rgba(255, 0, 127, 0.55);
+  }
+  .risk-wheel-wrap {
+    position: relative;
+    width: 210px;
+    height: 210px;
+    margin: 14px auto;
+  }
+  .risk-pointer {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 26px;
+    color: #ffd700;
+    text-shadow: 0 0 10px #ffd700;
+    z-index: 5;
+  }
+  #riskWheelDisc {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 4px solid #00f0ff;
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.6), inset 0 0 15px rgba(0, 0, 0, 0.8);
+    background: conic-gradient(
+      #00e676 0deg 60deg,
+      #ff1744 60deg 120deg,
+      #00e676 120deg 180deg,
+      #ff1744 180deg 240deg,
+      #00e676 240deg 300deg,
+      #ff1744 300deg 360deg
+    );
+    transition: transform 3.2s cubic-bezier(0.15, 0.85, 0.15, 1);
+    position: relative;
+  }
+  #riskWheelDisc::after {
+    content: 'x2';
+    position: absolute;
+    inset: 34%;
+    border-radius: 50%;
+    background: #080818;
+    border: 2px solid #ffd700;
+    color: #ffd700;
+    font-weight: bold;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 12px #ffd700;
+  }
+</style>
+
+<div id="riskWheelModal" class="hidden">
+  <div class="risk-modal-box">
+    <div style="font-size: 19px; font-weight: bold; color: #ff007f; text-shadow: 0 0 10px #ff007f;">
+      🎲 КОЛЕСО УДАЧИ (x2)
+    </div>
+    <div id="riskStakeInfo" style="font-size: 13px; color: #ccc; margin-top: 6px;">
+      На кону награда за заезд: 0 🪙
+    </div>
+    <div class="risk-wheel-wrap">
+      <div class="risk-pointer">▼</div>
+      <div id="riskWheelDisc"></div>
+    </div>
+    <div style="display: flex; justify-content: center; gap: 12px; font-size: 12px; font-weight: bold; margin-bottom: 10px;">
+      <span style="color: #00e676;">🟩 x2 УДВОЕНИЕ</span>
+      <span style="color: #ff1744;">🟥 -50% СГОРАЕТ</span>
+    </div>
+    <div id="riskResultMsg" style="min-height: 24px; font-size: 15px; font-weight: bold; color: #ffd700; margin-bottom: 10px;"></div>
+    <button class="btn btn-pink" id="spinRiskBtn">🎲 КРУТИТЬ НА УДАЧУ</button>
+    <button class="btn btn-dark" id="closeRiskBtn" style="margin-top: 6px;">ЗАКРЫТЬ</button>
+  </div>
+</div>
+<!-- ЧАСТЬ 2: КОЛЕСО УДАЧИ НА ФИНИШЕ (РИСК x2) -->
+<script>
+(function() {
+  let raceStartCoins = null;
+  let lastEarnedCoins = 0;
+  let usedForCurrentFinish = false;
+  let isSpinning = false;
+  let currentRotation = 0;
+
+  // Отслеживаем старт заезда и появление экрана Финиша
+  setInterval(() => {
+    const isPlaying = document.body.classList.contains('playing-mode');
+    if (isPlaying && raceStartCoins === null && typeof save !== 'undefined') {
+      raceStartCoins = Number(save.coins) || 0;
+      usedForCurrentFinish = false;
+    }
+
+    const finishScr = Array.from(document.querySelectorAll('.screen')).find(s =>
+      !s.classList.contains('hidden') && (s.innerText || '').toLowerCase().includes('финиш!')
+    );
+
+    if (finishScr) {
+      if (raceStartCoins !== null && typeof save !== 'undefined') {
+        const diff = (Number(save.coins) || 0) - raceStartCoins;
+        lastEarnedCoins = diff > 0 ? diff : Math.max(500, Math.floor((Number(save.coins) || 0) * 0.01));
+        raceStartCoins = null;
+      }
+      injectFinishRiskButton(finishScr);
+    }
+  }, 400);
+
+  function injectFinishRiskButton(finishScr) {
+    let btn = document.getElementById('openRiskWheelBtn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'openRiskWheelBtn';
+      btn.className = 'btn btn-pink';
+      btn.style.marginBottom = '6px';
+      btn.onclick = openRiskModal;
+
+      const firstBtn = finishScr.querySelector('button');
+      if (firstBtn && firstBtn.parentNode) {
+        firstBtn.parentNode.insertBefore(btn, firstBtn);
+      } else {
+        finishScr.appendChild(btn);
+      }
+    }
+
+    if (usedForCurrentFinish) {
+      btn.disabled = true;
+      btn.textContent = '🎲 РИСК ИСПОЛЬЗОВАН В ЭТОМ ЗАЕЗДЕ';
+    } else {
+      btn.disabled = false;
+      const stake = Math.max(200, lastEarnedCoins);
+      btn.textContent = `🎲 РИСКНУТЬ И УДВОИТЬ (${stake.toLocaleString('ru-RU')} 🪙)`;
+    }
+  }
+
+  function openRiskModal() {
+    if (usedForCurrentFinish) return;
+    const stake = Math.max(200, lastEarnedCoins);
+    document.getElementById('riskStakeInfo').textContent = `На кону награда за заезд: ${stake.toLocaleString('ru-RU')} 🪙`;
+    document.getElementById('riskResultMsg').textContent = '';
+
+    const spinBtn = document.getElementById('spinRiskBtn');
+    const closeBtn = document.getElementById('closeRiskBtn');
+    spinBtn.disabled = false;
+    spinBtn.style.display = 'block';
+    closeBtn.textContent = 'ОТКАЗАТЬСЯ И ЗАБРАТЬ СВОЁ';
+
+    document.getElementById('riskWheelModal').classList.remove('hidden');
+  }
+
+  function spawnWinConfetti() {
+    const container = document.getElementById('gameContainer') || document.body;
+    const colors = ['#00e676', '#ffd700', '#00f0ff', '#ff007f'];
+    for (let i = 0; i < 28; i++) {
+      const p = document.createElement('div');
+      p.className = 'confetti-piece';
+      p.style.left = (15 + Math.random() * 70) + '%';
+      p.style.top = (25 + Math.random() * 20) + '%';
+      p.style.background = colors[i % colors.length];
+      p.style.animation = `confettiFall ${0.9 + Math.random() * 0.8}s linear forwards`;
+      container.appendChild(p);
+      setTimeout(() => p.remove(), 1800);
+    }
+  }
+
+  document.getElementById('closeRiskBtn').onclick = () => {
+    if (isSpinning) return;
+    document.getElementById('riskWheelModal').classList.add('hidden');
+  };
+
+  document.getElementById('spinRiskBtn').onclick = () => {
+    if (isSpinning || usedForCurrentFinish) return;
+    isSpinning = true;
+    usedForCurrentFinish = true;
+
+    const spinBtn = document.getElementById('spinRiskBtn');
+    const closeBtn = document.getElementById('closeRiskBtn');
+    const disc = document.getElementById('riskWheelDisc');
+    const resMsg = document.getElementById('riskResultMsg');
+
+    spinBtn.disabled = true;
+    if (typeof sfxClick === 'function') sfxClick();
+
+    const stake = Math.max(200, lastEarnedCoins);
+    const isWin = Math.random() < 0.5;
+
+    // Зелёные сектора: 0-60, 120-180, 240-300. Красные: 60-120, 180-240, 300-360
+    const sectorBase = [0, 120, 240][Math.floor(Math.random() * 3)] + (isWin ? 0 : 60);
+    const targetAngle = sectorBase + 15 + Math.floor(Math.random() * 30);
+
+    // Стрелка сверху (0°), диск вращается по часовой стрелке
+    const stopDeg = (360 - targetAngle) % 360;
+    const baseFull = Math.ceil(currentRotation / 360) * 360;
+    currentRotation = baseFull + 1440 + stopDeg;
+
+    disc.style.transform = `rotate(${currentRotation}deg)`;
+
+    setTimeout(() => {
+      isSpinning = false;
+      spinBtn.style.display = 'none';
+      closeBtn.textContent = 'ЗАКРЫТЬ';
+
+      if (typeof save !== 'undefined') {
+        if (isWin) {
+          save.coins = (Number(save.coins) || 0) + stake;
+          resMsg.style.color = '#00e676';
+          resMsg.textContent = `🎉 УДАЧА! Выигрыш удвоен: +${stake.toLocaleString('ru-RU')} 🪙`;
+          if (typeof sfxFinish === 'function') sfxFinish();
+          spawnWinConfetti();
+        } else {
+          const loss = Math.floor(stake * 0.5);
+          save.coins = Math.max(0, (Number(save.coins) || 0) - loss);
+          resMsg.style.color = '#ff1744';
+          resMsg.textContent = `💥 НЕ ПОВЕЗЛО! Сгорело: -${loss.toLocaleString('ru-RU')} 🪙`;
+          if (typeof sfxCrash === 'function') sfxCrash();
+        }
+
+        try {
+          if (typeof saveGame === 'function') saveGame();
+          else if (typeof saveProgress === 'function') saveProgress();
+          if (typeof updateUI === 'function') updateUI();
+        } catch (e) {}
+      }
+    }, 3300);
+  };
+})();
+</script>
+<!-- ЧАСТЬ 1: АВТО-СБОРЩИК "ЗАБРАТЬ ВСЕ НАГРАДЫ" -->
+<style>
+  @keyframes claimAllGlow {
+    0%, 100% { box-shadow: 0 0 12px rgba(0, 255, 136, 0.5); transform: scale(1); }
+    50% { box-shadow: 0 0 22px rgba(255, 215, 0, 0.85); transform: scale(1.02); }
+  }
+  #claimAllMainBtn {
+    background: linear-gradient(90deg, #00c853, #00e676, #ffd700) !important;
+    color: #05100a !important;
+    font-weight: 900;
+    border: 1.5px solid #ffffff;
+    animation: claimAllGlow 1.8s ease-in-out infinite;
+    margin: 6px auto !important;
+  }
+</style>
+<!-- ЧАСТЬ 2: АВТО-СБОРЩИК "ЗАБРАТЬ ВСЕ НАГРАДЫ" -->
+<script>
+(function() {
+  // Находим главный экран по наличию кнопки ИГРАТЬ
+  function getMainMenu() {
+    return Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('бесконечный режим')
+    ) || document.querySelector('.screen');
+  }
+
+  // Поиск всех доступных наград (включая рендер скрытых списков при необходимости)
+  function getReadyClaimButtons() {
+    const list = [];
+
+    // 1. Награда дня в календаре
+    const dailyBtn = document.getElementById('claimDailyBtn');
+    const dailyReady = document.querySelector('#dailyGrid .day-box.ready');
+    if (dailyBtn && !dailyBtn.disabled && dailyReady) {
+      list.push(dailyBtn);
+    }
+
+    // 2. Задания и достижения ("Забрать")
+    document.querySelectorAll('#dailyQuestsList button, #achList button, .card button').forEach(b => {
+      if (b.id === 'claimAllMainBtn' || b.disabled) return;
+      const t = (b.innerText || '').trim().toLowerCase();
+      if (t === 'забрать' || t.startsWith('забрать ')) {
+        list.push(b);
+      }
+    });
+
+    // 3. Спрятанные новогодние подарки
+    document.querySelectorAll('.ny-hidden-gift').forEach(g => list.push(g));
+
+    // 4. Сейфы районов Неон-Сити
+    document.querySelectorAll('.screen button').forEach(b => {
+      if (b.id === 'claimAllMainBtn' || b.disabled) return;
+      const t = (b.innerText || '').toLowerCase();
+      if (t.includes('забрать из всех сейфов')) {
+        const scr = b.closest('.screen');
+        if (scr && !scr.innerText.includes('В сейфах: 0')) {
+          list.push(b);
+        }
+      }
+    });
+
+    return list;
+  }
+
+  function updateClaimAllButton() {
+    const main = getMainMenu();
+    if (!main) return;
+
+    const readyItems = getReadyClaimButtons();
+    let btn = document.getElementById('claimAllMainBtn');
+
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'claimAllMainBtn';
+      btn.className = 'btn';
+
+      const playBtn = Array.from(main.querySelectorAll('button')).find(b =>
+        (b.innerText || '').toLowerCase().includes('играть')
+      );
+      if (playBtn && playBtn.parentNode) {
+        playBtn.parentNode.insertBefore(btn, playBtn);
+      } else {
+        main.appendChild(btn);
+      }
+
+      btn.onclick = () => {
+        const items = getReadyClaimButtons();
+        if (!items.length) {
+          alert('⏳ Сейчас нет готовых наград для сбора.\nПроверь задания, календарь или спрятанные подарки!');
+          return;
+        }
+
+        const beforeCoins = (typeof save !== 'undefined' && Number(save.coins)) || 0;
+        const beforeRubies = (typeof save !== 'undefined' && Number(save.rubies)) || 0;
+        const beforeXp = (typeof save !== 'undefined' && Number(save.xp)) || 0;
+
+        items.forEach(el => {
+          try { el.click(); } catch (e) {}
+        });
+
+        const giftPop = document.getElementById('nyGiftPopup');
+        if (giftPop) giftPop.classList.add('hidden');
+
+        if (typeof sfxFinish === 'function') sfxFinish();
+
+        setTimeout(() => {
+          const dCoins = Math.max(0, ((typeof save !== 'undefined' && Number(save.coins)) || 0) - beforeCoins);
+          const dRubies = Math.max(0, ((typeof save !== 'undefined' && Number(save.rubies)) || 0) - beforeRubies);
+          const dXp = Math.max(0, ((typeof save !== 'undefined' && Number(save.xp)) || 0) - beforeXp);
+
+          let summary = [`⚡ Собрано наград: ${items.length} шт.`];
+          if (dCoins > 0) summary.push(`🪙 +${dCoins.toLocaleString('ru-RU')} монет`);
+          if (dRubies > 0) summary.push(`💎 +${dRubies.toLocaleString('ru-RU')} рубинов`);
+          if (dXp > 0) summary.push(`⭐ +${dXp.toLocaleString('ru-RU')} XP`);
+
+          alert(summary.join('\n'));
+          updateClaimAllButton();
+        }, 150);
+      };
+    }
+
+    if (readyItems.length > 0) {
+      btn.style.opacity = '1';
+      btn.style.filter = 'none';
+      btn.textContent = `⚡ ЗАБРАТЬ ВСЕ НАГРАДЫ (${readyItems.length})`;
+    } else {
+      btn.style.opacity = '0.55';
+      btn.style.filter = 'grayscale(0.7)';
+      btn.textContent = '⚡ НЕТ ГОТОВЫХ НАГРАД';
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', updateClaimAllButton);
+  } else {
+    updateClaimAllButton();
+  }
+
+  setInterval(updateClaimAllButton, 1000);
+})();
+</script>
+<!-- ЧАСТЬ 1: ГРУППИРОВКА КНОПОК ГЛАВНОГО МЕНЮ ПО ВКЛАДКАМ -->
+<style>
+  #menuHubModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    background: rgba(4, 6, 16, 0.85);
+    backdrop-filter: blur(4px);
+    z-index: 2147483620;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .menu-hub-box {
+    width: 100%;
+    max-width: 340px;
+    background: var(--bg-panel, rgba(8, 12, 24, 0.98));
+    border: 1.5px solid var(--accent-1, #00ff66);
+    border-radius: 16px;
+    padding: 16px 14px;
+    box-shadow: 0 0 26px rgba(0, 240, 255, 0.35);
+    max-height: 82vh;
+    overflow-y: auto;
+  }
+  .menu-hub-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .menu-hub-title {
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--accent-1, #00ff66);
+    text-shadow: 0 0 8px var(--accent-1, #00ff66);
+  }
+  .menu-hub-close {
+    background: none;
+    border: none;
+    color: #ff2a55;
+    font-size: 22px;
+    font-weight: bold;
+    cursor: pointer;
+    line-height: 1;
+  }
+  #menuHubContent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  #menuHubContent > * {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+</style>
+
+<div id="menuHubModal" class="hidden">
+  <div class="menu-hub-box">
+    <div class="menu-hub-header">
+      <div class="menu-hub-title" id="menuHubTitle">☰ РАЗДЕЛ</div>
+      <button class="menu-hub-close" onclick="document.getElementById('menuHubModal').classList.add('hidden')">✖</button>
+    </div>
+    <div id="menuHubContent"></div>
+  </div>
+</div>
+<!-- ЧАСТЬ 2: ГРУППИРОВКА КНОПОК ГЛАВНОГО МЕНЮ ПО ВКЛАДКАМ -->
+<script>
+(function() {
+  const HUBS = [
+    {
+      id: 'hubEventsBtn',
+      title: '⚔ ИВЕНТЫ И РЕЙДЫ',
+      cls: 'btn btn-pink',
+      keys: ['ящик через', 'неон пасс', 'путник', 'кибер-босс', 'рейд сервера']
+    },
+    {
+      id: 'hubCityBtn',
+      title: '🏙 ГОРОД, БИРЖА И ТОРГИ',
+      cls: 'btn',
+      keys: ['переводы', 'биржа', 'районы неон-сити', 'аукцион титула', 'бустеры']
+    },
+    {
+      id: 'hubSocialBtn',
+      title: '👑 КЛАНЫ, ПРЕСТИЖ И ИНФО',
+      cls: 'btn btn-dark',
+      keys: ['престиж', 'кланы', 'правила', 'связь с разработчиком', 'ник игрока']
+    }
+  ];
+
+  // Храним ссылки на реальные элементы для каждого хаба
+  const hubItemsMap = { hubEventsBtn: [], hubCityBtn: [], hubSocialBtn: [] };
+
+  function openHub(hub) {
+    const modal = document.getElementById('menuHubModal');
+    const titleEl = document.getElementById('menuHubTitle');
+    const contentEl = document.getElementById('menuHubContent');
+    if (!modal || !contentEl) return;
+
+    titleEl.textContent = hub.title;
+    contentEl.innerHTML = '';
+
+    const items = hubItemsMap[hub.id] || [];
+    items.forEach(origEl => {
+      // Если это блок поиска игрока (input + кнопка) — клонируем с пробросом действий
+      if (origEl.querySelector('input')) {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display:flex;gap:6px;align-items:center;';
+        const origInp = origEl.querySelector('input');
+        const origBtn = origEl.querySelector('button');
+
+        const inp = origInp.cloneNode(true);
+        inp.value = origInp.value;
+        inp.oninput = () => { origInp.value = inp.value; };
+
+        const b = origBtn.cloneNode(true);
+        b.onclick = () => {
+          origInp.value = inp.value;
+          modal.classList.add('hidden');
+          origBtn.click();
+        };
+        wrap.appendChild(inp);
+        wrap.appendChild(b);
+        contentEl.appendChild(wrap);
+      } else {
+        // Обычная кнопка или карточка аукциона
+        const clone = origEl.cloneNode(true);
+        clone.classList.remove('hidden');
+        clone.style.display = '';
+        clone.onclick = (e) => {
+          e.stopPropagation();
+          modal.classList.add('hidden');
+          origEl.click();
+        };
+        contentEl.appendChild(clone);
+      }
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  function organizeMainMenu() {
+    const main = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('бесконечный режим')
+    );
+    if (!main) return;
+
+    // 1. Создаём 3 кнопки-хаба, если их ещё нет
+    const anchor = Array.from(main.querySelectorAll('button')).find(b =>
+      (b.innerText || '').toLowerCase().includes('гараж')
+    ) || main.lastElementChild;
+
+    HUBS.forEach(hub => {
+      if (!document.getElementById(hub.id)) {
+        const b = document.createElement('button');
+        b.id = hub.id;
+        b.className = hub.cls;
+        b.textContent = hub.title;
+        b.onclick = () => openHub(hub);
+        if (anchor && anchor.parentNode) {
+          anchor.parentNode.insertBefore(b, anchor.nextSibling);
+        } else {
+          main.appendChild(b);
+        }
+      }
+    });
+
+    // 2. Собираем и аккуратно скрываем лишние кнопки в главном меню
+    HUBS.forEach(h => { hubItemsMap[h.id] = []; });
+
+    Array.from(main.children).forEach(el => {
+      if (HUBS.some(h => h.id === el.id)) return;
+      if (el.id === 'claimAllMainBtn' || el.id === 'nyGiftBadge') return;
+
+      const txt = (el.innerText || '').toLowerCase();
+      const ph = (el.querySelector('input')?.placeholder || '').toLowerCase();
+      const combined = txt + ' ' + ph;
+
+      // Не трогаем главные кнопки игры и саму ёлку
+      if (combined.includes('играть') || combined.includes('бесконечный') ||
+          combined.includes('новогодняя ёлка') || combined.includes('зимнее событие') ||
+          combined.includes('награды (задания') || combined.includes('режимы (') ||
+          combined.includes('онлайн (') || combined.includes('магазин') ||
+          combined.includes('гараж') || combined.includes('серия побед')) {
+        return;
+      }
+
+      for (const hub of HUBS) {
+        if (hub.keys.some(k => combined.includes(k))) {
+          hubItemsMap[hub.id].push(el);
+          el.style.display = 'none';
+          break;
+        }
+      }
+    });
+
+    // 3. Обновляем бейджи на кнопках-хабах (например, если Путник в городе!)
+    const evBtn = document.getElementById('hubEventsBtn');
+    if (evBtn) {
+      const hasTraveler = hubItemsMap.hubEventsBtn.some(el =>
+        (el.innerText || '').toLowerCase().includes('путник в городе')
+      );
+      evBtn.textContent = hasTraveler ? '⚔ ИВЕНТЫ И РЕЙДЫ (🧙‍♂️ ПУТНИК!)' : '⚔ ИВЕНТЫ И РЕЙДЫ';
+    }
+  }
+
+  // Закрытие окна по клику на тёмный фон
+  const modalBg = document.getElementById('menuHubModal');
+  if (modalBg) {
+    modalBg.addEventListener('click', (e) => {
+      if (e.target === modalBg) modalBg.classList.add('hidden');
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', organizeMainMenu);
+  else organizeMainMenu();
+
+  setInterval(organizeMainMenu, 800);
+})();
+</script>
+<!-- ЧАСТЬ 1: ПОЧАСОВЫЕ СКИДКИ В ГАРАЖЕ (1% - 50%) -->
+<style>
+  #garageDiscountBanner {
+    width: 100%;
+    max-width: 340px;
+    padding: 8px 12px;
+    margin: 4px auto 10px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, rgba(255, 0, 127, 0.2), rgba(255, 215, 0, 0.2));
+    border: 1.5px solid #ffd700;
+    color: #ffd700;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: center;
+    box-shadow: 0 0 14px rgba(255, 215, 0, 0.35);
+  }
+  .car-disc-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    margin-left: 6px;
+    border-radius: 8px;
+    background: #ff0055;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+    box-shadow: 0 0 8px #ff0055;
+    vertical-align: middle;
+  }
+  .car-old-price {
+    text-decoration: line-through;
+    color: #888;
+    font-size: 11px;
+    margin-right: 5px;
+  }
+</style>
+<!-- ЧАСТЬ 2: ЛОГИКА СКИДОК В ГАРАЖЕ -->
+<script>
+window.NeonCarDiscounts = (function() {
+  const OVERRIDE_KEY = 'neonDrift_carDiscOverrides';
+  const SEED_OFFSET_KEY = 'neonDrift_carDiscSeedOffset';
+
+  function loadOverrides() {
+    try { return JSON.parse(localStorage.getItem(OVERRIDE_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function saveOverrides(obj) {
+    try { localStorage.setItem(OVERRIDE_KEY, JSON.stringify(obj)); } catch (e) {}
+  }
+
+  function getCarDiscount(carIndex) {
+    const ov = loadOverrides();
+    if (ov[carIndex] !== undefined && ov[carIndex] !== null) {
+      return Math.max(0, Math.min(99, Number(ov[carIndex]) || 0));
+    }
+    const offset = Number(localStorage.getItem(SEED_OFFSET_KEY)) || 0;
+    const hourSeed = Math.floor(Date.now() / 3600000) + offset;
+    const x = Math.sin(hourSeed * 9301 + carIndex * 49297 + 233) * 10000;
+    const frac = x - Math.floor(x);
+    return Math.floor(frac * 50) + 1;
+  }
+
+  function getNextHourTimer() {
+    const now = Date.now();
+    const nextHour = (Math.floor(now / 3600000) + 1) * 3600000;
+    const sec = Math.max(0, Math.ceil((nextHour - now) / 1000));
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function parsePriceNumbers(text) {
+    const clean = text.replace(/\./g, '').replace(/\s+/g, ' ');
+    const nums = clean.match(/\d+/g);
+    if (!nums || !nums.length) return { coins: 0, rubies: 0 };
+    const coins = parseInt(nums[0], 10) || 0;
+    const rubies = nums.length > 1 ? (parseInt(nums[1], 10) || 0) : 0;
+    return { coins, rubies };
+  }
+
+  function updateGarage() {
+    const carsList = document.getElementById('garageCars');
+    if (!carsList) return;
+
+    let banner = document.getElementById('garageDiscountBanner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'garageDiscountBanner';
+      carsList.parentNode.insertBefore(banner, carsList);
+    }
+    banner.textContent = `🔥 СКИДКИ ЧАСА НА МАШИНЫ (1–50%) • Обновление через ${getNextHourTimer()}`;
+
+    const cards = Array.from(carsList.children);
+    cards.forEach((card, idx) => {
+      const btn = card.querySelector('button');
+      if (!btn) return;
+
+      const btnTxt = (btn.innerText || '').trim().toLowerCase();
+      const isBuyable = btnTxt.includes('купить');
+
+      if (!card.dataset.origCardHtml) {
+        const priceEl = Array.from(card.querySelectorAll('div, span, p')).find(el =>
+          el.children.length === 0 && (el.innerText || '').includes('Цена:')
+        );
+        if (!priceEl) return;
+        const parsed = parsePriceNumbers(priceEl.innerText);
+        if (parsed.coins <= 0 && parsed.rubies <= 0) return;
+
+        card.dataset.origCardHtml = '1';
+        card.dataset.origCoins = parsed.coins;
+        card.dataset.origRubies = parsed.rubies;
+        card.dataset.origPriceText = priceEl.innerText;
+        priceEl.dataset.isPriceLine = '1';
+      }
+
+      const origCoins = Number(card.dataset.origCoins) || 0;
+      const origRubies = Number(card.dataset.origRubies) || 0;
+      const priceLine = card.querySelector('[data-is-price-line="1"]');
+      if (!priceLine || (origCoins === 0 && origRubies === 0)) return;
+
+      const discPct = getCarDiscount(idx);
+
+      if (!isBuyable || discPct <= 0) {
+        const oldBadge = card.querySelector('.car-disc-badge');
+        if (oldBadge) oldBadge.remove();
+        if (priceLine.innerText !== card.dataset.origPriceText) {
+          priceLine.textContent = card.dataset.origPriceText;
+        }
+        return;
+      }
+
+      const mult = (100 - discPct) / 100;
+      const newCoins = origCoins > 0 ? Math.max(1, Math.floor(origCoins * mult)) : 0;
+      const newRubies = origRubies > 0 ? Math.max(1, Math.floor(origRubies * mult)) : 0;
+
+      const titleEl = card.querySelector('div > div:first-child, b, strong') || card.firstElementChild;
+      if (titleEl) {
+        let badge = card.querySelector('.car-disc-badge');
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'car-disc-badge';
+          titleEl.appendChild(badge);
+        }
+        const bTxt = `-${discPct}%`;
+        if (badge.textContent !== bTxt) badge.textContent = bTxt;
+      }
+
+      let priceHtml = `Цена: <span class="car-old-price">${origCoins.toLocaleString('ru-RU')}${origRubies > 0 ? ' + ' + origRubies : ''}</span> `;
+      priceHtml += `<b style="color:#00ff88;">🪙 ${newCoins.toLocaleString('ru-RU')}</b>`;
+      if (newRubies > 0) priceHtml += ` + <b style="color:#ff4d6d;">💎 ${newRubies}</b>`;
+      if (priceLine.innerHTML !== priceHtml) priceLine.innerHTML = priceHtml;
+
+      if (!btn.dataset.discHooked) {
+        btn.dataset.discHooked = '1';
+        btn.addEventListener('click', () => {
+          if (typeof save === 'undefined') return;
+          const dPct = getCarDiscount(idx);
+          if (dPct <= 0) return;
+          const m = (100 - dPct) / 100;
+          const dCoins = origCoins > 0 ? Math.max(1, Math.floor(origCoins * m)) : 0;
+          const dRubies = origRubies > 0 ? Math.max(1, Math.floor(origRubies * m)) : 0;
+
+          const diffCoins = Math.max(0, origCoins - dCoins);
+          const diffRubies = Math.max(0, origRubies - dRubies);
+          const curC = Number(save.coins) || 0;
+          const curR = Number(save.rubies) || 0;
+
+          if (curC < dCoins || curR < dRubies) return;
+
+          let lentC = 0, lentR = 0;
+          if (curC < origCoins) { lentC = diffCoins; save.coins = curC + lentC; }
+          if (curR < origRubies) { lentR = diffRubies; save.rubies = curR + lentR; }
+
+          const snapC = Number(save.coins) || 0;
+          const snapR = Number(save.rubies) || 0;
+
+          setTimeout(() => {
+            const afterC = Number(save.coins) || 0;
+            const afterR = Number(save.rubies) || 0;
+            const purchased = (snapC - afterC >= origCoins && origCoins > 0) || (snapR - afterR >= origRubies && origRubies > 0);
+
+            if (purchased) {
+              if (lentC === 0 && diffCoins > 0) save.coins = afterC + diffCoins;
+              if (lentR === 0 && diffRubies > 0) save.rubies = afterR + diffRubies;
+            } else {
+              if (lentC > 0) save.coins = Math.max(0, afterC - lentC);
+              if (lentR > 0) save.rubies = Math.max(0, afterR - lentR);
+            }
+            try {
+              if (typeof saveGame === 'function') saveGame();
+              else if (typeof saveProgress === 'function') saveProgress();
+              if (typeof updateUI === 'function') updateUI();
+            } catch (e) {}
+            updateGarage();
+          }, 30);
+        }, true);
+      }
+    });
+  }
+
+  return { loadOverrides, saveOverrides, getCarDiscount, updateGarage, SEED_OFFSET_KEY };
+})();
+</script>
+<!-- ЧАСТЬ 3: УПРАВЛЕНИЕ СКИДКАМИ В АДМИН-ПАНЕЛИ -->
+<script>
+(function() {
+  function injectAdminCarDiscountPanel() {
+    const api = window.NeonCarDiscounts;
+    if (!api) return;
+
+    const adminScr = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('админ-панель')
+    );
+    if (!adminScr) return;
+
+    let box = document.getElementById('adminCarDiscountBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'adminCarDiscountBox';
+      box.style.cssText = 'width:100%;max-width:320px;background:rgba(255,215,0,0.08);border:1px solid #ffd700;border-radius:12px;padding:10px;margin:8px auto;text-align:center;';
+      box.innerHTML = `
+        <div style="font-size:13px;font-weight:bold;color:#ffd700;margin-bottom:6px;">🏷 СКИДКИ НА МАШИНЫ В ГАРАЖЕ</div>
+        <select id="adminCarSelect" style="width:100%;margin-bottom:6px;"></select>
+        <div style="display:flex;gap:6px;justify-content:center;align-items:center;margin-bottom:6px;">
+          <input type="number" id="adminCarDiscPct" min="0" max="99" value="40" placeholder="% скидки" style="width:95px;margin:0;">
+          <button class="btn btn-gold" id="adminSetCarDiscBtn" style="margin:0;padding:8px 10px;font-size:12px;">✅ НАЗНАЧИТЬ %</button>
+        </div>
+        <button class="btn btn-pink" id="adminRerollCarDiscBtn" style="margin:0;padding:8px 10px;font-size:12px;">🔄 СБРОСИТЬ И ОБНОВИТЬ ВСЕ СКИДКИ</button>
+      `;
+
+      const anchor = document.getElementById('adminResetGiftsBtn') ||
+        Array.from(adminScr.querySelectorAll('button')).find(b =>
+          (b.innerText || '').toLowerCase().includes('сбросить таймер рулетки')
+        );
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+      else adminScr.appendChild(box);
+
+      document.getElementById('adminSetCarDiscBtn').onclick = () => {
+        const sel = document.getElementById('adminCarSelect');
+        const pctInp = document.getElementById('adminCarDiscPct');
+        const idx = Number(sel.value);
+        const pct = Math.max(0, Math.min(99, parseInt(pctInp.value, 10) || 0));
+        const ov = api.loadOverrides();
+        ov[idx] = pct;
+        api.saveOverrides(ov);
+        api.updateGarage();
+        if (typeof sfxBuy === 'function') sfxBuy();
+        alert(`✅ На машину «${sel.options[sel.selectedIndex]?.text || idx}» назначена скидка -${pct}%!`);
+      };
+
+      document.getElementById('adminRerollCarDiscBtn').onclick = () => {
+        api.saveOverrides({});
+        const curOff = Number(localStorage.getItem(api.SEED_OFFSET_KEY)) || 0;
+        localStorage.setItem(api.SEED_OFFSET_KEY, String(curOff + 1));
+        api.updateGarage();
+        if (typeof sfxBuy === 'function') sfxBuy();
+        alert('🔄 Ручные скидки сброшены, а случайные почасовые скидки (1–50%) обновлены!');
+      };
+    }
+
+    const sel = document.getElementById('adminCarSelect');
+    const carsList = document.getElementById('garageCars');
+    if (sel && carsList && carsList.children.length > 0 && sel.options.length !== carsList.children.length) {
+      sel.innerHTML = '';
+      Array.from(carsList.children).forEach((card, idx) => {
+        const rawTitle = (card.querySelector('div > div:first-child, b, strong') || card.firstElementChild)?.innerText || `Машина #${idx + 1}`;
+        const cleanTitle = rawTitle.replace(/-\d+%/g, '').trim();
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `${cleanTitle} (-${api.getCarDiscount(idx)}%)`;
+        sel.appendChild(opt);
+      });
+    }
+  }
+
+  setInterval(() => {
+    if (window.NeonCarDiscounts) window.NeonCarDiscounts.updateGarage();
+    injectAdminCarDiscountPanel();
+  }, 1000);
+})();
+</script>
+<!-- ЧАСТЬ 1: ВКЛАДКА "НОВОСТИ И ОБНОВЛЕНИЯ" -->
+<style>
+  #newsModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    background: rgba(4, 6, 16, 0.9);
+    backdrop-filter: blur(4px);
+    z-index: 2147483635;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .news-modal-box {
+    width: 100%;
+    max-width: 340px;
+    background: var(--bg-panel, rgba(8, 12, 24, 0.98));
+    border: 1.5px solid var(--accent-1, #00f0ff);
+    border-radius: 16px;
+    padding: 16px 14px;
+    box-shadow: 0 0 28px rgba(0, 240, 255, 0.4);
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+  }
+  #newsFeedList {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 10px 0;
+    padding-right: 2px;
+    text-align: left;
+  }
+  .news-card {
+    background: var(--card-bg, #13132b);
+    border: 1px solid var(--border-col, rgba(0, 240, 255, 0.35));
+    border-radius: 12px;
+    padding: 10px 12px;
+    position: relative;
+  }
+  .news-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+  .news-card-title {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--accent-1, #00f0ff);
+  }
+  .news-card-date {
+    font-size: 10px;
+    color: #999;
+    white-space: nowrap;
+  }
+  .news-card-body {
+    font-size: 12px;
+    color: #e0e0e0;
+    line-height: 1.45;
+    white-space: pre-line;
+  }
+  .news-new-pill {
+    display: inline-block;
+    padding: 1px 6px;
+    margin-left: 6px;
+    border-radius: 6px;
+    background: #00e676;
+    color: #05100a;
+    font-size: 10px;
+    font-weight: 900;
+  }
+</style>
+
+<div id="newsModal" class="hidden">
+  <div class="news-modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.12);">
+      <div style="font-size:16px;font-weight:bold;color:var(--accent-1,#00f0ff);">📰 НОВОСТИ И ОБНОВЛЕНИЯ</div>
+      <button style="background:none;border:none;color:#ff2a55;font-size:20px;font-weight:bold;cursor:pointer;" onclick="document.getElementById('newsModal').classList.add('hidden')">✖</button>
+    </div>
+    <div id="newsFeedList"></div>
+    <button class="btn btn-dark" onclick="document.getElementById('newsModal').classList.add('hidden')">ЗАКРЫТЬ</button>
+  </div>
+</div>
+
+<!-- ЧАСТЬ 2: ЛОГИКА НОВОСТЕЙ И ПУБЛИКАЦИЯ ИЗ АДМИН-ПАНЕЛИ -->
+<script>
+(function() {
+  const NEWS_KEY = 'neonDrift_customNews_v1';
+  const SEEN_KEY = 'neonDrift_newsSeenId';
+
+  const DEFAULT_NEWS = [
+    {
+      id: 101,
+      date: '28.12.2026',
+      title: '🔥 Новое зимнее обновление (v15+)',
+      body: '• 🏷 Почасовые скидки (от 1% до 50%) на все машины в Гараже каждый час!\n• 🎲 Колесо Удачи (x2) на экране финиша — рискни удвоить награду за заезд!\n• 📅 Календарь наград теперь масштабируется от баланса игрока.\n• 🎁 Спрятанные новогодние подарки (3 шт.) и пролетающие снежинки в меню.\n• ⚡ Умная кнопка «Забрать все награды» и группировка меню по вкладкам.'
+    }
+  ];
+
+  function loadNews() {
+    try {
+      const raw = localStorage.getItem(NEWS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch (e) {}
+    return DEFAULT_NEWS.slice();
+  }
+
+  function saveNews(list) {
+    try { localStorage.setItem(NEWS_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function hasUnread() {
+    const list = loadNews();
+    if (!list.length) return false;
+    const seen = Number(localStorage.getItem(SEEN_KEY)) || 0;
+    return list[0].id > seen;
+  }
+
+  function renderNewsList() {
+    const box = document.getElementById('newsFeedList');
+    if (!box) return;
+    const list = loadNews();
+    box.innerHTML = list.map(item => `
+      <div class="news-card">
+        <div class="news-card-head">
+          <div class="news-card-title">${item.title}</div>
+          <div class="news-card-date">${item.date}</div>
+        </div>
+        <div class="news-card-body">${item.body}</div>
+      </div>
+    `).join('');
+
+    if (list.length) {
+      localStorage.setItem(SEEN_KEY, String(list[0].id));
+    }
+    updateNewsButtonBadge();
+  }
+
+  function openNewsModal() {
+    renderNewsList();
+    if (typeof sfxClick === 'function') sfxClick();
+    document.getElementById('newsModal').classList.remove('hidden');
+  }
+
+  function updateNewsButtonBadge() {
+    const btn = document.getElementById('openNewsMainBtn');
+    if (!btn) return;
+    const unread = hasUnread();
+    btn.innerHTML = unread
+      ? '📰 НОВОСТИ И ОБНОВЛЕНИЯ <span class="news-new-pill">NEW</span>'
+      : '📰 НОВОСТИ И ОБНОВЛЕНИЯ';
+  }
+
+  function injectNewsButton() {
+    const main = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('бесконечный режим')
+    );
+    if (!main) return;
+
+    if (!document.getElementById('openNewsMainBtn')) {
+      const btn = document.createElement('button');
+      btn.id = 'openNewsMainBtn';
+      btn.className = 'btn btn-dark';
+      btn.onclick = openNewsModal;
+
+      const anchor = document.getElementById('hubSocialBtn') ||
+        Array.from(main.querySelectorAll('button')).find(b =>
+          (b.innerText || '').toLowerCase().includes('правила')
+        ) || main.lastElementChild;
+
+      if (anchor && anchor.parentNode) {
+        anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+      } else {
+        main.appendChild(btn);
+      }
+    }
+    updateNewsButtonBadge();
+  }
+
+  // Блок добавления новостей в Админ-панели
+  function injectAdminNewsPanel() {
+    const adminScr = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('админ-панель')
+    );
+    if (!adminScr || document.getElementById('adminNewsBox')) return;
+
+    const box = document.createElement('div');
+    box.id = 'adminNewsBox';
+    box.style.cssText = 'width:100%;max-width:320px;background:rgba(0,240,255,0.08);border:1px solid #00f0ff;border-radius:12px;padding:10px;margin:8px auto;text-align:center;';
+    box.innerHTML = `
+      <div style="font-size:13px;font-weight:bold;color:#00f0ff;margin-bottom:6px;">📰 ОПУБЛИКОВАТЬ НОВОСТЬ / ОБЪЯВЛЕНИЕ</div>
+      <input type="text" id="adminNewsTitle" placeholder="Заголовок (напр. Обновление v16)" class="profile-input" style="font-size:13px;padding:8px;margin-bottom:6px;">
+      <textarea id="adminNewsBody" rows="3" placeholder="Текст новости: что нового добавилось..." style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--accent-1);background:#0e0e24;color:#fff;font-size:12px;margin-bottom:6px;resize:vertical;"></textarea>
+      <div style="display:flex;gap:6px;">
+        <button class="btn" id="adminAddNewsBtn" style="margin:0;padding:8px;font-size:12px;">📢 ОПУБЛИКОВАТЬ</button>
+        <button class="btn btn-danger" id="adminClearNewsBtn" style="margin:0;padding:8px;font-size:12px;width:auto;">🗑</button>
+      </div>
+    `;
+
+    const anchor = document.getElementById('adminCarDiscountBox') ||
+      document.getElementById('adminResetGiftsBtn') ||
+      adminScr.lastElementChild;
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    else adminScr.appendChild(box);
+
+    document.getElementById('adminAddNewsBtn').onclick = () => {
+      const tInp = document.getElementById('adminNewsTitle');
+      const bInp = document.getElementById('adminNewsBody');
+      const title = (tInp.value || '').trim();
+      const body = (bInp.value || '').trim();
+      if (!title || !body) {
+        alert('⚠️ Введи заголовок и текст новости!');
+        return;
+      }
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('ru-RU') + ' ' + now.toTimeString().slice(0, 5);
+      const list = loadNews();
+      list.unshift({ id: Date.now(), date: dateStr, title, body });
+      saveNews(list);
+      tInp.value = '';
+      bInp.value = '';
+      updateNewsButtonBadge();
+      if (typeof sfxBuy === 'function') sfxBuy();
+      alert('✅ Новость опубликована и добавлена в ленту!');
+    };
+
+    document.getElementById('adminClearNewsBtn').onclick = () => {
+      if (!confirm('Сбросить список новостей к стандартному?')) return;
+      localStorage.removeItem(NEWS_KEY);
+      localStorage.removeItem(SEEN_KEY);
+      updateNewsButtonBadge();
+      alert('🗑 Список новостей сброшен.');
+    };
+  }
+
+  const modalBg = document.getElementById('newsModal');
+  if (modalBg) {
+    modalBg.addEventListener('click', (e) => {
+      if (e.target === modalBg) modalBg.classList.add('hidden');
+    });
+  }
+
+  setInterval(() => {
+    injectNewsButton();
+    injectAdminNewsPanel();
+  }, 1000);
+})();
+</script>
+<!-- ЧАСТЬ 1: КИБЕР-ГИД (СТИЛИ) -->
+<style>
+  #guideBotModal {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    background: rgba(4, 6, 16, 0.92);
+    backdrop-filter: blur(4px);
+    z-index: 2147483638;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .guide-bot-box {
+    width: 100%;
+    max-width: 350px;
+    height: 84vh;
+    max-height: 600px;
+    background: var(--bg-panel, rgba(8, 12, 24, 0.98));
+    border: 1.5px solid #00f0ff;
+    border-radius: 16px;
+    padding: 14px 12px;
+    box-shadow: 0 0 28px rgba(0, 240, 255, 0.45);
+    display: flex;
+    flex-direction: column;
+  }
+  @keyframes botIdleFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  @keyframes botBlink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    96% { transform: scaleY(0.1); }
+  }
+  @keyframes botMouthTalk {
+    0%, 100% { transform: scaleY(0.25) scaleX(0.9); }
+    25% { transform: scaleY(1.15) scaleX(1.05); }
+    50% { transform: scaleY(0.45) scaleX(0.95); }
+    75% { transform: scaleY(1.3) scaleX(1.08); }
+  }
+  @keyframes botAntennaPulse {
+    0%, 100% { fill: #00f0ff; filter: drop-shadow(0 0 4px #00f0ff); }
+    50% { fill: #ff007f; filter: drop-shadow(0 0 10px #ff007f); }
+  }
+  .cyber-bot-avatar {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #0d2b45 0%, #060b19 85%);
+    border: 2px solid #00f0ff;
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    animation: botIdleFloat 2.8s ease-in-out infinite;
+  }
+  .cyber-bot-avatar.talking {
+    border-color: #00ff88;
+    box-shadow: 0 0 22px rgba(0, 255, 136, 0.85);
+  }
+  .cyber-bot-eye {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: botBlink 4s infinite;
+  }
+  .cyber-bot-mouth {
+    transform-origin: center;
+    transform-box: fill-box;
+    transform: scaleY(0.25);
+  }
+  .cyber-bot-avatar.talking .cyber-bot-mouth {
+    fill: #00ff88;
+    animation: botMouthTalk 0.28s linear infinite;
+  }
+  .cyber-bot-avatar.talking .cyber-bot-antenna {
+    animation: botAntennaPulse 0.4s linear infinite;
+  }
+  .guide-quick-chips {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    padding: 7px 0;
+    flex-shrink: 0;
+    scrollbar-width: none;
+  }
+  .guide-quick-chips::-webkit-scrollbar { display: none; }
+  .guide-chip {
+    white-space: nowrap;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: bold;
+    border-radius: 12px;
+    background: rgba(0, 240, 255, 0.14);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    color: #9beeff;
+    cursor: pointer;
+  }
+  #guideChatLog {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 4px;
+    text-align: left;
+  }
+  .guide-msg {
+    max-width: 86%;
+    padding: 8px 11px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    white-space: pre-line;
+  }
+  .guide-msg.bot {
+    align-self: flex-start;
+    background: var(--card-bg, #13132b);
+    border: 1px solid rgba(0, 240, 255, 0.4);
+    color: #eafaff;
+    border-bottom-left-radius: 3px;
+  }
+  .guide-msg.user {
+    align-self: flex-end;
+    background: linear-gradient(90deg, #0066ff, #00c6ff);
+    color: #fff;
+    border-bottom-right-radius: 3px;
+  }
+  .guide-input-row {
+    display: flex;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+  }
+  #guideQuestionInput {
+    flex: 1;
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1px solid #00f0ff;
+    background: #0e0e24;
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+  }
+</style>
+<!-- ЧАСТЬ 2: КИБЕР-ГИД (ОКНО И АВАТАР) -->
+<div id="guideBotModal" class="hidden">
+  <div class="guide-bot-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.12);">
+      <div style="display:flex;align-items:center;gap:10px;text-align:left;">
+        <div class="cyber-bot-avatar" id="cyberBotAvatar">
+          <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+            <line x1="32" y1="6" x2="32" y2="15" stroke="#00f0ff" stroke-width="3" stroke-linecap="round"/>
+            <circle class="cyber-bot-antenna" cx="32" cy="5" r="4" fill="#00f0ff"/>
+            <rect x="8" y="26" width="5" height="14" rx="2.5" fill="#ff007f"/>
+            <rect x="51" y="26" width="5" height="14" rx="2.5" fill="#ff007f"/>
+            <rect x="13" y="15" width="38" height="38" rx="11" fill="#101836" stroke="#00f0ff" stroke-width="2.5"/>
+            <rect x="18" y="21" width="28" height="14" rx="6" fill="#050814" stroke="#0099cc" stroke-width="1.5"/>
+            <circle class="cyber-bot-eye" cx="25" cy="28" r="3.5" fill="#00f0ff"/>
+            <circle class="cyber-bot-eye" cx="39" cy="28" r="3.5" fill="#00f0ff"/>
+            <rect x="21" y="39" width="22" height="9" rx="4" fill="#050814" stroke="#0099cc" stroke-width="1.2"/>
+            <rect class="cyber-bot-mouth" x="24" y="40" width="16" height="7" rx="3" fill="#00f0ff"/>
+          </svg>
+        </div>
+        <div>
+          <div style="font-size:15px;font-weight:bold;color:#00f0ff;">КИБЕР-ГИД</div>
+          <div id="cyberBotStatus" style="font-size:11px;color:#00ff88;">● Готов подсказать</div>
+        </div>
+      </div>
+      <button style="background:none;border:none;color:#ff2a55;font-size:20px;font-weight:bold;cursor:pointer;" onclick="document.getElementById('guideBotModal').classList.add('hidden')">✖</button>
+    </div>
+
+    <div class="guide-quick-chips" id="guideQuickChips"></div>
+    <div id="guideChatLog"></div>
+
+    <div class="guide-input-row">
+      <input type="text" id="guideQuestionInput" placeholder="Спроси: какое событие, скидки, как играть...">
+      <button class="btn" id="guideSendBtn" style="width:auto;margin:0;padding:8px 14px;">➤</button>
+    </div>
+  </div>
+</div>
+<!-- ЧАСТЬ 3: КИБЕР-ГИД (ЖИВЫЕ ДАННЫЕ И ШУТКИ ПРО БАЛАНС) -->
+<script>
+window.NeonCyberData = (function() {
+  function checkBalanceJoke(q) {
+    if (!/(у меня|мой балик|мой баланс|я накопил|я нафармил|смотри сколько у меня)/.test(q)) return null;
+    const match = q.match(/(\d[\d\s.,]*)\s*(млрд|лярд|ккк|млн|миллион\w*|кк|тыс\w*|к)?\s*(монет|денег|деньг|бабла|рубин|гем|кристалл)?/);
+    if (!match) return null;
+
+    let num = parseFloat(match[1].replace(/\s+/g, '').replace(',', '.'));
+    if (isNaN(num) || num <= 0) return null;
+
+    const suffix = (match[2] || '').toLowerCase();
+    if (suffix.startsWith('млрд') || suffix.startsWith('лярд') || suffix === 'ккк') num *= 1000000000;
+    else if (suffix.startsWith('млн') || suffix.startsWith('миллион') || suffix === 'кк') num *= 1000000;
+    else if (suffix.startsWith('тыс') || suffix === 'к') num *= 1000;
+
+    const claimed = Math.floor(num);
+    const isRubies = /(рубин|гем|кристалл)/.test(q);
+    const realVal = typeof save !== 'undefined'
+      ? (isRubies ? (Number(save.rubies) || 0) : (Number(save.coins) || 0))
+      : 0;
+    const unit = isRubies ? '💎 рубинов' : '🪙 монет';
+
+    if (claimed > realVal * 1.15) {
+      return `Ха-ха-ха, отличная шутка! 😄 Я же вижу твой реальный счёт: там сейчас ${realVal.toLocaleString('ru-RU')} ${unit}, а не ${claimed.toLocaleString('ru-RU')}!\n\nНо с таким настроем ты точно доберёшься до этой суммы. Подсказать, как быстрее нафармить?`;
+    }
+    return `Ого, да ты даже не шутишь — на твоём счету реально ${realVal.toLocaleString('ru-RU')} ${unit}! Настоящий магнат Неон-Сити! 👑`;
+  }
+
+  function getEventsInfo() {
+    const lines = ['🎉 Сейчас в игре активны такие события:\n'];
+    if (Date.now() < new Date('2027-01-01T00:00:00').getTime()) {
+      lines.push('• 🎄 Зимнее событие и Ёлка 2027 — жми в меню «🎄 ЗИМНЕЕ СОБЫТИЕ (НАГРАДЫ)».');
+      lines.push('• 🎁 3 спрятанных подарка в углах вкладок (обновляются каждый час).');
+      lines.push('• ❄️ Пролетающие снежинки прямо в меню.');
+    }
+    const bodyTxt = (document.body.innerText || '').toLowerCase();
+    if (bodyTxt.includes('путник в городе')) {
+      lines.push('• 🧙‍♂️ Таинственный Путник СЕЙЧАС В ГОРОДЕ! Заходи в «⚔ Ивенты и Рейды».');
+    } else {
+      lines.push('• 👾 Рейд на Кибер-Босса и 🔨 Аукцион титулов — в хабах «Ивенты» и «Город».');
+    }
+    lines.push('\nПодскажи, про какое событие рассказать подробнее?');
+    return lines.join('\n');
+  }
+
+  function getDiscountsInfo(q) {
+    const api = window.NeonCarDiscounts;
+    const carsList = document.getElementById('garageCars');
+    if (!api || !carsList || !carsList.children.length) {
+      return '🏷 В разделе «🚗 ГАРАЖ» каждый час обновляются случайные скидки от 1% до 50% на все некупленные машины.\n\nКакую именно тачку ты присматриваешь?';
+    }
+    const items = [];
+    let foundCar = null;
+    const cleanQ = q.replace(/[^а-яёa-z0-9]/g, '');
+
+    Array.from(carsList.children).forEach((card, idx) => {
+      const raw = (card.querySelector('div > div:first-child, b, strong') || card.firstElementChild)?.innerText || `Авто #${idx + 1}`;
+      const name = raw.replace(/-\d+%/g, '').trim();
+      const btn = card.querySelector('button');
+      const canBuy = btn && (btn.innerText || '').toLowerCase().includes('купить');
+      const pct = api.getCarDiscount(idx);
+
+      const cleanName = name.toLowerCase().replace(/[^а-яёa-z0-9]/g, '');
+      if (cleanName.length >= 4 && cleanQ.includes(cleanName.slice(0, 6))) {
+        foundCar = { name, pct, canBuy };
+      }
+      if (canBuy) items.push(`• ${name}: -${pct}%`);
+    });
+
+    if (foundCar) {
+      return foundCar.canBuy
+        ? `🏷 На «${foundCar.name}» прямо сейчас скидка -${foundCar.pct}%! Можешь забрать её в разделе «🚗 ГАРАЖ» до конца часа.`
+        : `✅ «${foundCar.name}» уже есть у тебя в гараже! На остальные некупленные авто сейчас действуют скидки до -50%.`;
+    }
+    if (!items.length) return '👑 Все машины в Гараже уже куплены! Советую прокачать Эволюцию авто на максимум.';
+    return '🏷 Скидки в «🚗 ГАРАЖЕ» в этом часу:\n' + items.join('\n') + '\n\nПодсказать, какую тачку лучше взять первой?';
+  }
+
+  function getMoneyInfo() {
+    const c = (typeof save !== 'undefined' && Number(save.coins)) || 0;
+    const r = (typeof save !== 'undefined' && Number(save.rubies)) || 0;
+    let txt = `💰 Сейчас у тебя ${c.toLocaleString('ru-RU')} 🪙 и ${r.toLocaleString('ru-RU')} 💎.\n\nКак быстрее всего приумножить баланс:\n`;
+    txt += '• ⚡ Жми зелёную кнопку «ЗАБРАТЬ ВСЕ НАГРАДЫ» в меню, когда она загорается.\n';
+    txt += '• 🎲 После победы крути «Колесо Удачи x2» на финише.\n';
+    txt += '• 📅 Забирай Календарь и 🎁 3 спрятанных подарка — они дают % от твоего текущего баланса!\n';
+    txt += '\nКуда планируешь потратить накопления — на тачки, тюнинг или биржу?';
+    return txt;
+  }
+
+  return { checkBalanceJoke, getEventsInfo, getDiscountsInfo, getMoneyInfo };
+})();
+</script>
+<!-- ЧАСТЬ 4: КИБЕР-ГИД (МОЗГ, АНТИ-МАТ И ДИАЛОГ) -->
+<script>
+window.NeonCyberBrain = (function() {
+  const BAD_ROOTS = new Array(
+    'бля', 'сук', 'хуй', 'хуе', 'хуя', 'пизд', 'еба', 'ёба', 'ебл', 'ебн',
+    'уеб', 'заеб', 'наеб', 'въеб', 'пидор', 'пидар', 'гандон', 'мудак', 'мудил',
+    'шлюх', 'долбоеб', 'долбоёб', 'чмо', 'дебил', 'даун', 'тварь', 'урод', 'лох'
+  );
+
+  const OFFTOPIC_KEYS = new Array(
+    'погод', 'температур', 'градус', 'дождь на улице', 'прогноз',
+    'сколько время', 'который час', 'какой сегодня день', 'дата сегодня',
+    'курс доллара', 'курс евро', 'биткоин', 'рецепт', 'анекдот', 'сказку',
+    'домашку', 'уравнен', 'сколько будет', 'переведи на', 'новости в мире'
+  );
+
+  const TOPICS = new Array(
+    { keys: new Array('что ты умеешь', 'что умеешь', 'все что ты', 'всё что ты', 'возможности', 'функции', 'о себе'), answer: '🤖 Вот всё, что я умею в «Неоновом Дрифте»:\n\n1. 🎉 Проверять активные события (Зимний ивент, Ёлку 2027, Путника в городе и Рейд на Босса).\n2. 🏷 Показывать точные почасовые скидки (1%–50%) на любую машину в Гараже.\n3. 💰 Анализировать твой баланс и подсказывать, как быстрее нафармить монеты и рубины.\n4. 👾 Давать тактику против боссов, Режима Героя (91–120), Биржи NC и Престижа.\n5. 🛡 Следить за порядком по Правилу 1.1 и выводить на чистую воду шутников про баланс!\n\nЧто проверим прямо сейчас?' },
+    { keys: new Array('что это за игра', 'как играть', 'как правильно', 'управлен', 'с чего начать', 'новичок', 'суть'), answer: '🏎 «Неоновый Дрифт» — кибер-гонка с прокачкой!\n\n1. Жми «▶ ИГРАТЬ» и уклоняйся от препятствий стрелками ◀ ▶.\n2. Используй NITRO, чтобы пробивать преграды и ускоряться.\n3. Качай «Тюнинг» в Магазине и бери авто по скидке в Гараже.\n\nПодскажи, какой режим или раздел разобрать подробнее?' },
+    { keys: new Array('босс', 'победить', 'убить', 'рейд', 'пушк', 'оружи'), answer: '👾 Чтобы легко побеждать боссов:\n1. Прокачай в «🛒 МАГАЗИНЕ» (Тюнинг) «Плазменные пушки» и «Дрона-помощника» — машина стреляет самонаводящимися залпами.\n2. В «🚗 ГАРАЖЕ» подними Эволюцию машины (усиливает залп).\n3. Перед рейдом включи бустеры урона в разделе «⚡ Бустеры».\n\nНа каком уровне босс вызывает сложности?' },
+    { keys: new Array('подар', 'спрят', 'новогод'), answer: '🎁 3 спрятанных подарка каждый час прячутся в углах открытых вкладок (Меню, Профиль, Друзья, Магазин, Задания, Рулетка, Календарь, Гараж, Зал славы, Кампания, Герой, Настройки). Награда — 1%–10% от твоего баланса!' },
+    { keys: new Array('колес', 'удач', 'риск', 'удво', 'x2', 'финиш'), answer: '🎲 На экране «🏁 ФИНИШ!» после победы на уровне есть кнопка «🎲 РИСКНУТЬ И УДВОИТЬ». Шанс 50/50: зелёный сектор удвоит награду за заезд, красный сожжёт половину.' },
+    { keys: new Array('рубин', 'гем', 'кристалл'), answer: '💎 Рубины падают с боссов (каждый 15-й уровень), из Ежедневного календаря, спрятанных подарков, снежинок, заданий и Неоновой Рулетки.' },
+    { keys: new Array('геро', '91', '120', 'кошмар'), answer: '🔥 Режим Героя (уровни 91–120) открывается после прохождения Кампании (1–90). Туда стоит идти с максимальными пушками, щитами и Эволюцией УЛЬТРА.' },
+    { keys: new Array('бирж', 'nc', 'coin', 'курс'), answer: '📈 На «Неон-Бирже 2.0» курс 1 NC обновляется каждые 10 минут. Покупай на спаде, продавай на пике — а за NC забирай редкие призы в VIP-магазине.' }
+  );
+
+  function isAdmin() {
+    try {
+      if (typeof save !== 'undefined') {
+        if (save.isAdmin || save.admin || save.rgbStar) return true;
+        const n = (save.nick || '').toLowerCase();
+        if (n === 'ded123' || n === 'admin' || n === 'owner') return true;
+      }
+      if (document.querySelector('.champ-star.unlocked')) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function hasBadWords(text) {
+    const clean = text.toLowerCase().replace(/[^а-яёa-z0-9]/g, '');
+    return BAD_ROOTS.some(r => clean.includes(r));
+  }
+
+  function reply(raw) {
+    const q = raw.toLowerCase().replace(/[?!;:()]/g, ' ').trim();
+    if (!q) return { text: 'Напиши свой вопрос или выбери быструю кнопку сверху!', mute: false };
+
+    if (hasBadWords(q)) {
+      if (isAdmin()) {
+        return { text: '👑 Статус Администратора подтверждён — иммунитет от мута активен. Но давай общаться культурно! Чем помочь по игре?', mute: false };
+      }
+      return { text: '🔇 БОТ-МОДЕРАТОР: Нарушение Правила 1.1 (нецензурная лексика). Я не отвечаю на грубости — выдан мут на 15 минут!', mute: true };
+    }
+
+    const data = window.NeonCyberData;
+    if (data) {
+      const jokeAns = data.checkBalanceJoke(q);
+      if (jokeAns) return { text: jokeAns, mute: false };
+    }
+
+    if (OFFTOPIC_KEYS.some(k => q.includes(k))) {
+      return { text: '🤖 Извини, я не могу это узнать — я встроенный игровой ассистент только по «Неоновому Дрифту» и не имею доступа к погоде или внешнему миру.\n\nЗато могу подсказать всё по игре: текущие события, скидки в Гараже, тактику против боссов или способы фарма! О чём рассказать?', mute: false };
+    }
+
+    if (/(^|\s)(пока|покеда|до свидания|до встречи|я пошел|я пошёл|удачи|бывай|спокойной ночи|бб|bb)(\s|$)/.test(q)) {
+      const nick = (typeof save !== 'undefined' && save.nick) ? save.nick : 'гонщик';
+      return { text: `Пока, ${nick}! 👋 Удачи на неоновых трассах и побольше заносов! Если понадобятся подсказки — я всегда на связи. Жми ✖, чтобы вернуться в меню.`, mute: false };
+    }
+
+    if (/(^|\s)(спасибо|спс|благодарю|красава|молодец|помог|круто|супер|отлично)(\s|$)/.test(q)) {
+      return { text: 'Всегда рад помочь! 🤝 Подскажи, разберём ещё какой-нибудь режим или готов рвать трассу?', mute: false };
+    }
+
+    if (/^(привет|ку|здарова|хай|здравствуй|добрый день|добрый вечер)/.test(q)) {
+      return { text: 'Привет! 👋 Я на связи. Подскажи, что именно тебя интересует: текущие события, скидки на тачки в Гараже или тактика против боссов?', mute: false };
+    }
+
+    if (q.includes('как дела') || q.includes('что делаешь') || q.includes('кто ты')) {
+      return { text: 'У меня всё отлично — слежу за курсом NC, скидками в Гараже и помогаю гонщикам! 🤖 А у тебя как заезды? Подсказать что-нибудь по игре?', mute: false };
+    }
+
+    let best = null, bestScore = 0;
+    for (const t of TOPICS) {
+      let s = 0;
+      for (const k of t.keys) if (q.includes(k)) s += k.length > 5 ? 3 : 1;
+      if (s > bestScore) { bestScore = s; best = t; }
+    }
+    if (best) return { text: best.answer, mute: false };
+
+    if (data) {
+      if (q.includes('событ') || q.includes('ивент') || q.includes('акци')) return { text: data.getEventsInfo(), mute: false };
+      if (q.includes('скидк') || q.includes('сколько стоит') || q.includes('гараж') || q.includes('тачк') || q.includes('машин')) return { text: data.getDiscountsInfo(q), mute: false };
+      if (q.includes('заработ') || q.includes('денег') || q.includes('деньги') || q.includes('монет') || q.includes('фарм')) return { text: data.getMoneyInfo(), mute: false };
+    }
+
+    return { text: '🤖 Я ассистент только по «Неоновому Дрифту»! Уточни свой игровой вопрос — например:\n• Что ты умеешь?\n• Какие события сейчас идут?\n• Какая скидка на машины в Гараже?\n• Как победить босса или быстро нафармить монеты?', mute: false };
+  }
+
+  return { reply, isAdmin };
+})();
+</script>
+<!-- ЧАСТЬ 5: КИБЕР-ГИД (ЧАТ, МУЗЫКА БОТА БЕЗ НАЛОЖЕНИЯ И ЗВУКИ) -->
+<script>
+(function() {
+  const MUTE_KEY = 'neonDrift_guideBotMuteUntil';
+  const WARNS_KEY = 'neonDrift_guideBotWarns';
+  const CHIPS = new Array(
+    '🤖 Что ты умеешь?',
+    '🎄 Какие события идут сейчас?',
+    '🏷 Скидки на машины сейчас',
+    '💰 Как мне заработать денег?',
+    '👾 Как победить босса?',
+    '🎁 Где спрятаны подарки?'
+  );
+
+  let guideAudioCtx = null;
+  let guideBgmIv = null;
+  let guideVoiceIv = null;
+  let menuMusicWasOn = null;
+
+  function isSfxAllowed() {
+    try {
+      if (typeof save !== 'undefined' && save.settings && save.settings.sfx === false) return false;
+    } catch (e) {}
+    return true;
+  }
+
+  function pauseMenuMusic() {
+    try {
+      if (typeof save !== 'undefined' && save.settings && menuMusicWasOn === null) {
+        menuMusicWasOn = !!save.settings.music;
+        save.settings.music = false;
+      }
+      if (typeof bgmTimer !== 'undefined' && bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+    } catch (e) {}
+  }
+
+  function restoreMenuMusic() {
+    try {
+      if (typeof save !== 'undefined' && save.settings && menuMusicWasOn !== null) {
+        save.settings.music = menuMusicWasOn;
+        menuMusicWasOn = null;
+        if (save.settings.music && typeof startMusic === 'function') {
+          startMusic();
+        }
+      }
+    } catch (e) {}
+  }
+
+  function getCtx() {
+    if (!guideAudioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) guideAudioCtx = new AC();
+    }
+    if (guideAudioCtx && guideAudioCtx.state === 'suspended') guideAudioCtx.resume();
+    return guideAudioCtx;
+  }
+
+  function playBeep(freq, type, dur, vol) {
+    if (!isSfxAllowed()) return;
+    try {
+      const ctx = getCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(vol || 0.04, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur + 0.01);
+    } catch (e) {}
+  }
+
+  function startGuideMusic() {
+    stopGuideMusic();
+    pauseMenuMusic();
+    const notes = new Array(261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 392.00);
+    let step = 0;
+    guideBgmIv = setInterval(() => {
+      const modal = document.getElementById('guideBotModal');
+      if (!modal || modal.classList.contains('hidden')) {
+        stopGuideMusic();
+        restoreMenuMusic();
+        return;
+      }
+      if (!isSfxAllowed()) return;
+      const f = notes[step % notes.length];
+      playBeep(f, 'sine', 0.36, 0.025);
+      if (step % 4 === 0) playBeep(f * 0.5, 'triangle', 0.5, 0.02);
+      step++;
+    }, 380);
+  }
+
+  function stopGuideMusic() {
+    if (guideBgmIv) { clearInterval(guideBgmIv); guideBgmIv = null; }
+    if (guideVoiceIv) { clearInterval(guideVoiceIv); guideVoiceIv = null; }
+  }
+
+  function playTypingSound() {
+    new Array(0, 110, 220).forEach((delay, i) => {
+      setTimeout(() => playBeep(950 + i * 140, 'triangle', 0.045, 0.03), delay);
+    });
+  }
+
+  let talkTimer = null;
+  function speakAnim(ms) {
+    const av = document.getElementById('cyberBotAvatar');
+    const st = document.getElementById('cyberBotStatus');
+    if (!av) return;
+
+    av.classList.add('talking');
+    if (st) { st.textContent = '🔊 Говорит...'; st.style.color = '#ffd700'; }
+
+    if (guideVoiceIv) clearInterval(guideVoiceIv);
+    const pitches = new Array(440, 520, 480, 580, 460);
+    let vIdx = 0;
+    guideVoiceIv = setInterval(() => {
+      playBeep(pitches[vIdx % pitches.length], 'triangle', 0.06, 0.032);
+      vIdx++;
+    }, 115);
+
+    if (talkTimer) clearTimeout(talkTimer);
+    talkTimer = setTimeout(() => {
+      av.classList.remove('talking');
+      if (guideVoiceIv) { clearInterval(guideVoiceIv); guideVoiceIv = null; }
+      if (st) { st.textContent = '● Готов подсказать'; st.style.color = '#00ff88'; }
+    }, ms || 2000);
+  }
+
+  function addBubble(text, who) {
+    const log = document.getElementById('guideChatLog');
+    if (!log) return null;
+    const div = document.createElement('div');
+    div.className = 'guide-msg ' + who;
+    div.textContent = text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
+  function checkMute() {
+    const brain = window.NeonCyberBrain;
+    const inp = document.getElementById('guideQuestionInput');
+    const btn = document.getElementById('guideSendBtn');
+    const st = document.getElementById('cyberBotStatus');
+    if (!inp || !btn) return false;
+
+    if (brain && brain.isAdmin()) {
+      localStorage.removeItem(MUTE_KEY);
+      inp.disabled = false; btn.disabled = false;
+      return false;
+    }
+
+    const until = Number(localStorage.getItem(MUTE_KEY)) || 0;
+    if (Date.now() < until) {
+      const sec = Math.ceil((until - Date.now()) / 1000);
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      inp.disabled = true; btn.disabled = true;
+      inp.placeholder = `🔇 Мут за мат: ${mm}:${ss}`;
+      if (st) { st.textContent = `🔇 Мут (${mm}:${ss})`; st.style.color = '#ff2a55'; }
+      return true;
+    } else if (inp.disabled) {
+      inp.disabled = false; btn.disabled = false;
+      inp.placeholder = 'Спроси вежливо: какое событие, скидки...';
+      if (st) { st.textContent = '● Готов подсказать'; st.style.color = '#00ff88'; }
+    }
+    return false;
+  }
+
+  function sendQuestion(raw) {
+    if (checkMute() || !window.NeonCyberBrain) return;
+    const text = (raw || '').trim();
+    if (!text) return;
+
+    addBubble(text, 'user');
+    playBeep(720, 'sine', 0.06, 0.04);
+
+    const typing = addBubble('🤖 Кибер-Гид печатает...', 'bot');
+    playTypingSound();
+
+    setTimeout(() => {
+      if (typing) typing.remove();
+      const res = window.NeonCyberBrain.reply(text);
+      addBubble(res.text, 'bot');
+      speakAnim(Math.min(2800, Math.max(1200, res.text.length * 10)));
+
+      if (res.mute) {
+        const warns = (Number(localStorage.getItem(WARNS_KEY)) || 0) + 1;
+        localStorage.setItem(WARNS_KEY, String(warns));
+        const until = Date.now() + 15 * 60 * 1000;
+        localStorage.setItem(MUTE_KEY, String(until));
+        try {
+          if (typeof save !== 'undefined') {
+            save.muteUntil = Math.max(Number(save.muteUntil) || 0, until);
+            save.warns = Math.max(Number(save.warns) || 0, warns);
+            if (typeof saveGame === 'function') saveGame();
+          }
+        } catch (e) {}
+        if (typeof sfxCrash === 'function') sfxCrash();
+        checkMute();
+      }
+    }, 360);
+  }
+
+  function openGuide() {
+    const chipsBox = document.getElementById('guideQuickChips');
+    if (chipsBox && !chipsBox.children.length) {
+      CHIPS.forEach(q => {
+        const c = document.createElement('button');
+        c.className = 'guide-chip';
+        c.textContent = q;
+        c.onclick = () => sendQuestion(q);
+        chipsBox.appendChild(c);
+      });
+    }
+    const log = document.getElementById('guideChatLog');
+    if (log && !log.children.length) {
+      const nick = (typeof save !== 'undefined' && save.nick) ? save.nick : 'Гонщик';
+      addBubble(`Привет, ${nick}! 👋 Я твой умный Кибер-Гид.\n\nПодскажу, какие события идут сейчас, какая скидка на любую машину и как быстрее заработать. Спрашивай!`, 'bot');
+    }
+    const btn = document.getElementById('guideSendBtn');
+    const inp = document.getElementById('guideQuestionInput');
+    if (btn && inp && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.onclick = () => { const v = inp.value; inp.value = ''; sendQuestion(v); };
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { const v = inp.value; inp.value = ''; sendQuestion(v); } };
+    }
+    checkMute();
+    document.getElementById('guideBotModal').classList.remove('hidden');
+    startGuideMusic();
+    speakAnim(1600);
+  }
+
+  function injectBtn() {
+    const main = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('бесконечный режим')
+    );
+    if (!main || document.getElementById('openGuideBotBtn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'openGuideBotBtn';
+    btn.className = 'btn';
+    btn.style.background = 'linear-gradient(90deg, #00b0ff, #00e676)';
+    btn.style.color = '#04120c';
+    btn.textContent = '🤖 ПОДСКАЗКИ ПО ИГРЕ (КИБЕР-ГИД)';
+    btn.onclick = openGuide;
+
+    const anchor = document.getElementById('openNewsMainBtn') || document.getElementById('hubSocialBtn') || main.lastElementChild;
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+    else main.appendChild(btn);
+  }
+
+  const modalBg = document.getElementById('guideBotModal');
+  if (modalBg) {
+    modalBg.addEventListener('click', (e) => {
+      if (e.target === modalBg) {
+        modalBg.classList.add('hidden');
+        stopGuideMusic();
+        restoreMenuMusic();
+      }
+    });
+  }
+
+  setInterval(() => { injectBtn(); checkMute(); }, 1000);
+})();
+</script>
+
 <!-- === ГАРАНТИРОВАННЫЙ БЛОК УПРАВЛЕНИЯ КЛАНАМИ В АДМИНКЕ === -->
 <script>
 (function() {
@@ -31213,246 +35568,7 @@ html, body {
 </div>
 
 
-<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ (СТАТУСЫ + ОТВЕТЫ + TELEGRAM) === -->
-<div id="nd-support-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
-    <div style="background: linear-gradient(180deg, #09171a 0%, #050a0c 100%); border: 2px solid #00d4ff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 212, 255, 0.35); color: #fff; overflow: hidden;">
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 212, 255, 0.12); border-bottom: 1px solid rgba(0, 212, 255, 0.3);">
-            <div style="font-size: 16px; font-weight: 800; color: #00d4ff; letter-spacing: 0.5px;">👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ</div>
-            <button onclick="document.getElementById('nd-support-modal').style.display='none'" style="background: rgba(255,68,68,0.15); border: 1px solid #ff4444; color: #ff4444; width: 30px; height: 30px; border-radius: 8px; font-weight: bold; cursor: pointer;">✖</button>
-        </div>
-        <div style="padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: left;">
-            <a id="ndTgLinkBtn" href="https://t.me" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; background: linear-gradient(90deg, #0088cc, #00aaff); color: #fff; text-decoration: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; box-shadow: 0 0 12px rgba(0,136,204,0.4);">
-                ✈️ НАПИСАТЬ В TELEGRAM (@wSubnatica)
-            </a>
-            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin: 2px 0;"></div>
-            <label style="font-size: 12px; color: #00d4ff; font-weight: bold;">Тема обращения в игре:</label>
-            <select id="ndSupportTopic" style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13.5px;">
-                <option value="❓ Вопрос по игре">❓ Вопрос по игре</option>
-                <option value="🐞 Нашёл баг / ошибку">🐞 Нашёл баг / ошибку</option>
-                <option value="💡 Предложение / идея">💡 Предложение / идея</option>
-                <option value="🔨 Обжалование бана">🔨 Обжалование бана</option>
-                <option value="🚨 Жалоба на игрока">🚨 Жалоба на игрока</option>
-            </select>
-            <textarea id="ndSupportText" rows="3" maxlength="300" placeholder="Напиши вопрос или жалобу (до 300 символов)..." style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13px; resize: none; font-family: inherit;"></textarea>
-            <button id="ndSupportSendBtn" style="width: 100%; padding: 11px; background: #00ff88; color: #04120a; border: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; cursor: pointer;">
-                📨 ОТПРАВИТЬ В ИГРЕ
-            </button>
-            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin-top: 4px; padding-top: 8px;">
-                <div style="font-size: 12.5px; font-weight: bold; color: #ffd54f; margin-bottom: 6px;">📬 МОИ ТИКЕТЫ И СТАТУСЫ:</div>
-                <div id="ndMyTicketsList" style="max-height: 180px; overflow-y: auto; font-size: 12.5px; color: #ccc;">Загрузка...</div>
-            </div>
-        </div>
-    </div>
-</div>
 
-<script>
-(function() {
-  let lastTicketSent = 0;
-
-  function getSenderNick() {
-    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim();
-    if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim();
-    return 'Гость';
-  }
-
-  function renderStatusBadge(status) {
-    if (status === 'working') return '<span style="background:rgba(255,193,7,0.2);color:#ffd54f;border:1px solid #ffd54f;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">🛠️ В работе</span>';
-    if (status === 'closed') return '<span style="background:rgba(255,68,68,0.2);color:#ff6b6b;border:1px solid #ff4444;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">🔒 Закрыт</span>';
-    return '<span style="background:rgba(0,212,255,0.2);color:#00d4ff;border:1px solid #00d4ff;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">⏳ В ожидании</span>';
-  }
-  async function loadMySupportReplies() {
-    const listEl = document.getElementById('ndMyTicketsList');
-    if (!listEl) return;
-    const myNick = getSenderNick().toLowerCase();
-    let all = [];
-
-    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
-      try {
-        const rem = await onlineGet('/supportTickets');
-        if (rem && typeof rem === 'object') all = Object.values(rem);
-      } catch (e) {}
-    }
-    if (!all.length) {
-      try { all = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]'); } catch (e) {}
-    }
-
-    const mine = all.filter(t => (t.nick || '').toLowerCase() === myNick).sort((a, b) => (b.at || 0) - (a.at || 0));
-    if (!mine.length) {
-      listEl.innerHTML = '<div style="color:#777;font-size:12px;">Ты ещё не отправлял вопросов.</div>';
-      return;
-    }
-
-    listEl.innerHTML = mine.map(t => `
-      <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(0,212,255,0.25);border-radius:8px;padding:8px;margin-bottom:7px;opacity:${t.status === 'closed' ? '0.75' : '1'};">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-          <span style="color:#00d4ff;font-size:11px;">${String(t.topic).replace(/</g,'&lt;')} • ${t.time || ''}</span>
-          ${renderStatusBadge(t.status)}
-        </div>
-        <div style="color:#fff;margin:3px 0;"><b>Ты:</b> ${String(t.text).replace(/</g,'&lt;')}</div>
-        ${t.reply 
-          ? `<div style="background:rgba(0,255,136,0.12);border-left:3px solid #00ff88;padding:5px;border-radius:5px;color:#00ff88;margin-top:4px;"><b>👨‍💻 Разработчик:</b> ${String(t.reply).replace(/</g,'&lt;')}</div>`
-          : ''
-        }
-        ${t.status === 'closed' ? '<div style="color:#ff8a80;font-size:11px;margin-top:4px;">🔒 Обращение закрыто разработчиком.</div>' : ''}
-      </div>
-    `).join('');
-  }
-
-  document.getElementById('ndSupportSendBtn').onclick = async () => {
-    const now = Date.now();
-    if (now - lastTicketSent < 60000) return alert('⏳ Подожди 1 минуту перед отправкой следующего сообщения!');
-
-    const topic = document.getElementById('ndSupportTopic').value;
-    const text = (document.getElementById('ndSupportText').value || '').trim();
-    if (text.length < 4) return alert('Напиши вопрос подробнее (минимум 4 символа)!');
-
-    const nick = getSenderNick();
-    const ticketId = 't_' + now + '_' + Math.floor(Math.random() * 1000);
-    const ticketObj = {
-      id: ticketId,
-      nick: nick,
-      topic: topic,
-      text: text,
-      reply: '',
-      status: 'pending',
-      time: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
-      at: now
-    };
-
-    try {
-      const loc = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]');
-      loc.push(ticketObj);
-      localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
-    } catch (e) {}
-
-    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
-      try { await onlinePut('/supportTickets/' + ticketId, ticketObj); } catch (e) {}
-    }
-
-    lastTicketSent = now;
-    document.getElementById('ndSupportText').value = '';
-    alert('✅ Тикет создан! Статус: В ожидании.');
-    loadMySupportReplies();
-  };
-
-  window.ndUpdateTicket = async function(ticketId, action) {
-    let replyText = null;
-    if (action === 'reply') {
-      const ans = prompt('Введи ответ игроку:');
-      if (ans === null || !ans.trim()) return;
-      replyText = ans.trim();
-    } else if (action === 'close') {
-      if (!confirm('Закрыть этот тикет? Он закроется и у тебя, и у игрока.')) return;
-    }
-
-    try {
-      const loc = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]');
-      const idx = loc.findIndex(x => x.id === ticketId);
-      if (idx !== -1) {
-        if (action === 'work') loc[idx].status = 'working';
-        if (action === 'reply') { loc[idx].reply = replyText; if (loc[idx].status === 'pending') loc[idx].status = 'working'; }
-        if (action === 'close') loc[idx].status = 'closed';
-        localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
-      }
-    } catch (e) {}
-
-    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function') {
-      try {
-        const item = await onlineGet('/supportTickets/' + ticketId);
-        if (item) {
-          if (action === 'work') item.status = 'working';
-          if (action === 'reply') { item.reply = replyText; if (item.status === 'pending') item.status = 'working'; }
-          if (action === 'close') item.status = 'closed';
-          await onlinePut('/supportTickets/' + ticketId, item);
-        }
-      } catch (e) {}
-    }
-
-    const loadBtn = document.getElementById('admLoadTicketsBtn');
-    if (loadBtn) loadBtn.click();
-  };
-  function injectSupportUI() {
-    const rulesBtn = document.getElementById('rulesBtn');
-    if (rulesBtn && !document.getElementById('devSupportMenuBtn')) {
-      const btn = document.createElement('button');
-      btn.id = 'devSupportMenuBtn';
-      btn.className = 'btn btn-dark';
-      btn.innerHTML = '👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ';
-      btn.onclick = () => {
-        document.getElementById('nd-support-modal').style.display = 'flex';
-        loadMySupportReplies();
-      };
-      rulesBtn.parentNode.insertBefore(btn, rulesBtn.nextSibling);
-    }
-
-    const adm = document.getElementById('adminPanel');
-    const anchor = document.getElementById('admResetAllBtn');
-    if (adm && anchor && !document.getElementById('admSupportBox')) {
-      const box = document.createElement('div');
-      box.id = 'admSupportBox';
-      box.style.cssText = 'width:100%;max-width:330px;background:rgba(0,212,255,0.08);border:1.5px solid #00d4ff;border-radius:10px;padding:9px;margin:8px 0;';
-      box.innerHTML = `
-        <div style="font-size:12.5px;font-weight:bold;color:#00d4ff;margin-bottom:6px;text-align:center;">📩 ТИКЕТЫ ИГРОКОВ</div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <button class="btn btn-dark" id="admLoadTicketsBtn" style="flex:1;padding:7px;font-size:12px;margin:0;border-color:#00d4ff;color:#00d4ff;">🔄 ОБНОВИТЬ</button>
-          <button class="btn btn-danger" id="admClearTicketsBtn" style="flex:1;padding:7px;font-size:12px;margin:0;">🗑️ УДАЛИТЬ ВСЕ</button>
-        </div>
-        <div id="admTicketsList" style="max-height:250px;overflow-y:auto;font-size:12px;text-align:left;color:#ddd;">Нажми «Обновить», чтобы загрузить тикеты</div>
-      `;
-      anchor.parentNode.insertBefore(box, anchor);
-
-      document.getElementById('admLoadTicketsBtn').onclick = async () => {
-        const listEl = document.getElementById('admTicketsList');
-        listEl.innerHTML = 'Загрузка...';
-        let items = [];
-        if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
-          try {
-            const rem = await onlineGet('/supportTickets');
-            if (rem && typeof rem === 'object') items = Object.values(rem);
-          } catch (e) {}
-        }
-        if (!items.length) {
-          try { items = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]'); } catch (e) {}
-        }
-        items.sort((a, b) => (b.at || 0) - (a.at || 0));
-        if (!items.length) {
-          listEl.innerHTML = '<div style="text-align:center;color:#888;padding:6px;">Тикетов пока нет</div>';
-          return;
-        }
-        listEl.innerHTML = items.map(t => `
-          <div style="background:rgba(0,0,0,0.45);border-left:3px solid ${t.status === 'closed' ? '#ff4444' : (t.status === 'working' ? '#ffd54f' : '#00d4ff')};padding:7px;margin-bottom:6px;border-radius:6px;opacity:${t.status === 'closed' ? '0.65' : '1'};">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="color:#00d4ff;font-weight:bold;">${String(t.nick).replace(/</g,'&lt;')}</span>
-              ${renderStatusBadge(t.status)}
-            </div>
-            <div style="color:#ffd54f;font-size:11px;margin:2px 0;">${String(t.topic).replace(/</g,'&lt;')} • ${t.time || ''}</div>
-            <div style="color:#fff;margin-bottom:5px;">${String(t.text).replace(/</g,'&lt;')}</div>
-            ${t.reply ? `<div style="color:#00ff88;font-size:11px;margin-bottom:5px;">✅ Ответ: ${String(t.reply).replace(/</g,'&lt;')}</div>` : ''}
-            ${t.status !== 'closed' ? `
-              <div style="display:flex;gap:4px;margin-top:4px;">
-                ${t.status !== 'working' ? `<button onclick="ndUpdateTicket('${t.id}','work')" style="flex:1;padding:5px;background:#ffd54f;color:#000;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">🛠️ В РАБОТУ</button>` : ''}
-                <button onclick="ndUpdateTicket('${t.id}','reply')" style="flex:1;padding:5px;background:#00d4ff;color:#000;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">💬 ОТВЕТИТЬ</button>
-                <button onclick="ndUpdateTicket('${t.id}','close')" style="flex:1;padding:5px;background:#ff4444;color:#fff;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">🔒 ЗАКРЫТЬ</button>
-              </div>
-            ` : ''}
-          </div>
-        `).join('');
-      };
-
-      document.getElementById('admClearTicketsBtn').onclick = async () => {
-        if (!confirm('Удалить все тикеты из базы?')) return;
-        localStorage.removeItem('nd_support_tickets');
-        if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
-          try { await onlinePut('/supportTickets', null); } catch (e) {}
-        }
-        document.getElementById('admTicketsList').innerHTML = '<div style="text-align:center;color:#888;padding:6px;">Список очищен</div>';
-      };
-    }
-  }
-
-  setInterval(injectSupportUI, 1000);
-})();
-</script>
 <!-- === 👑 СИСТЕМА СТАТУСОВ И РОЛЕЙ С ГРАДИЕНТАМИ === -->
 <style>
   @keyframes ndGradFlow {
