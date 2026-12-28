@@ -6828,6 +6828,296 @@ try {
   }
 })();
 </script>
+<!-- ЧАСТЬ 1: ПОДАРКИ -->
+<style>
+  @keyframes nyGiftFloat {
+    0%, 100% { transform: translateY(0) rotate(-6deg) scale(1); }
+    50% { transform: translateY(-6px) rotate(6deg) scale(1.08); }
+  }
+  .ny-hidden-gift {
+    position: absolute;
+    z-index: 95;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 215, 0, 0.35) 0%, rgba(255, 0, 127, 0.25) 70%, transparent 100%);
+    border: 1.5px solid #ffd700;
+    box-shadow: 0 0 14px #ffd700, inset 0 0 8px #ff007f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    cursor: pointer;
+    animation: nyGiftFloat 2.1s ease-in-out infinite;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ny-hidden-gift:active { transform: scale(0.85); }
+  #nyGiftBadge {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin: 6px auto 10px;
+    flex-wrap: nowrap;
+    max-width: 340px;
+  }
+  .ny-gift-slot {
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 10px;
+    background: rgba(255, 215, 0, 0.14);
+    border: 1px solid #ffd700;
+    color: #ffd700;
+    box-shadow: 0 0 8px rgba(255, 215, 0, 0.3);
+    white-space: nowrap;
+  }
+  .ny-gift-slot.found {
+    background: rgba(0, 255, 136, 0.15);
+    border-color: #00ff88;
+    color: #00ff88;
+    box-shadow: 0 0 8px rgba(0, 255, 136, 0.3);
+  }
+  #nyGiftPopup {
+    position: fixed;
+    inset: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    background: rgba(5, 5, 18, 0.86);
+    z-index: 2147483640;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .ny-gift-modal {
+    width: 100%;
+    max-width: 320px;
+    background: var(--card-bg, #13132b);
+    border: 2px solid #ffd700;
+    border-radius: 16px;
+    padding: 20px 16px;
+    text-align: center;
+    box-shadow: 0 0 28px rgba(255, 215, 0, 0.55);
+  }
+</style>
+
+<div id="nyGiftPopup" class="hidden">
+  <div class="ny-gift-modal">
+    <div style="font-size: 46px; margin-bottom: 6px;">🎁</div>
+    <div style="font-size: 18px; font-weight: bold; color: #ffd700; text-shadow: 0 0 10px #ffd700; margin-bottom: 6px;">
+      НОВОГОДНИЙ ПОДАРОК!
+    </div>
+    <div id="nyGiftRewardText" style="font-size: 16px; font-weight: bold; color: #00f0ff; margin: 10px 0;"></div>
+    <div id="nyGiftProgressText" style="font-size: 12px; color: #ccc; margin-bottom: 14px;"></div>
+    <button class="btn btn-gold" onclick="document.getElementById('nyGiftPopup').classList.add('hidden')">ЗАБРАТЬ ЛУТ</button>
+  </div>
+</div>
+<!-- ЧАСТЬ 2: ПОДАРКИ -->
+<script>
+(function() {
+  const EVENT_END = new Date('2027-01-01T00:00:00').getTime();
+  const KEY = 'neonDrift_nyGifts2027_v2';
+  const RESPAWN = 3600000;
+  const SPOTS = [
+    { top: '14px', left: '14px' }, { top: '14px', right: '14px' },
+    { top: '68px', left: '12px' }, { top: '68px', right: '12px' },
+    { bottom: '18px', left: '16px' }, { bottom: '18px', right: '16px' }
+  ];
+
+  const expired = () => Date.now() >= EVENT_END;
+
+  function cleanup() {
+    document.querySelectorAll('.ny-hidden-gift, #nyGiftBadge, #nyGiftPopup, #adminResetGiftsBtn').forEach(e => e.remove());
+    localStorage.removeItem(KEY);
+  }
+
+  if (expired()) { cleanup(); return; }
+
+  function getScreens() {
+    const allowed = [
+      'бесконечный режим', 'профиль', 'друзья', 'магазин',
+      'задания и достижения', 'неоновая рулетка', 'ежедневные награды',
+      'гараж', 'зал славы', 'кампания', 'режим героя', 'настройки'
+    ];
+    return Array.from(document.querySelectorAll('.screen')).filter(s => {
+      if (s.id === 'neonBootSplash' || s.id === 'nyGiftPopup') return false;
+      const t = (s.innerText || '').toLowerCase();
+      return allowed.some(w => t.includes(w));
+    });
+  }
+
+  function loadSt() {
+    try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
+  }
+
+  function saveSt(s) {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  }
+
+  function newCycle(screens) {
+    const idx = screens.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, Math.min(3, screens.length));
+    const st = {
+      gifts: idx.map((sIdx, i) => ({ id: i, sIdx, spot: Math.floor(Math.random() * SPOTS.length), ok: false })),
+      resetAt: 0
+    };
+    saveSt(st);
+    return st;
+  }
+
+  function calcScaled(val, floorMin) {
+    const cur = Math.max(0, Number(val) || 0);
+    const min = Math.max(floorMin, Math.floor(cur * 0.01));
+    const max = Math.max(min, Math.floor(cur * 0.10));
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function rollLoot() {
+    const r = Math.random();
+    if (typeof save === 'undefined') return '🪙 +1 000 монет';
+    if (r < 0.45) {
+      const a = calcScaled(save.coins, 500);
+      save.coins = (save.coins || 0) + a;
+      if (typeof sfxCoin === 'function') sfxCoin();
+      return `🪙 +${a.toLocaleString('ru-RU')} монет`;
+    }
+    if (r < 0.8) {
+      const a = calcScaled(save.rubies, 5);
+      save.rubies = (save.rubies || 0) + a;
+      if (typeof sfxRuby === 'function') sfxRuby();
+      return `💎 +${a.toLocaleString('ru-RU')} рубинов`;
+    }
+    const a = calcScaled(save.xp, 250);
+    save.xp = (save.xp || 0) + a;
+    if (typeof sfxCase === 'function') sfxCase();
+    return `⭐ +${a.toLocaleString('ru-RU')} XP`;
+  }
+
+  function sync() {
+    try {
+      if (typeof saveGame === 'function') saveGame();
+      else if (typeof saveProgress === 'function') saveProgress();
+      else if (typeof save !== 'undefined') localStorage.setItem('neonDriftSave', JSON.stringify(save));
+      if (typeof updateUI === 'function') updateUI();
+      if (typeof renderMenu === 'function') renderMenu();
+    } catch (e) {}
+  }
+
+  function formatTimer(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function render(forceNew) {
+    if (expired()) { cleanup(); return; }
+    const screens = getScreens();
+    if (!screens.length) return;
+
+    let st = loadSt();
+    if (forceNew || !st || !Array.isArray(st.gifts) || !st.gifts.length) st = newCycle(screens);
+    if (st.gifts.every(g => g.ok) && st.resetAt && Date.now() >= st.resetAt) st = newCycle(screens);
+
+    document.querySelectorAll('.ny-hidden-gift').forEach(e => e.remove());
+
+    st.gifts.forEach(g => {
+      if (g.ok || !screens[g.sIdx]) return;
+      const b = document.createElement('div');
+      b.className = 'ny-hidden-gift';
+      b.innerHTML = '🎁';
+      Object.assign(b.style, SPOTS[g.spot % SPOTS.length]);
+
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (expired()) { cleanup(); return; }
+        g.ok = true;
+        const left = st.gifts.filter(x => !x.ok).length;
+        if (!left) st.resetAt = Date.now() + RESPAWN;
+        saveSt(st);
+        b.remove();
+
+        const rew = rollLoot();
+        sync();
+        updateBadge(st);
+
+        document.getElementById('nyGiftRewardText').textContent = rew;
+        document.getElementById('nyGiftProgressText').textContent =
+          left > 0 ? `Осталось найти подарков: ${left} из 3` : 'Все 3 найдены! Новые через 1 час.';
+        document.getElementById('nyGiftPopup').classList.remove('hidden');
+      };
+      screens[g.sIdx].appendChild(b);
+    });
+
+    updateBadge(st);
+    injectAdminBtn();
+    return st;
+  }
+
+  function updateBadge(st) {
+    const main = document.querySelector('.screen');
+    if (!main) return;
+    let badge = document.getElementById('nyGiftBadge');
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.id = 'nyGiftBadge';
+      const t = main.querySelector('.title-wrap') || main.querySelector('h1');
+      if (t && t.parentNode) t.parentNode.insertBefore(badge, t.nextSibling);
+    }
+    const found = st.gifts.filter(g => g.ok).length;
+    if (found < 3) {
+      badge.innerHTML = st.gifts.map((g, i) =>
+        `<span class="ny-gift-slot ${g.ok ? 'found' : ''}">${g.ok ? '✅ #' + (i + 1) : '🎁 #' + (i + 1)}</span>`
+      ).join('');
+    } else {
+      const timeStr = formatTimer(st.resetAt - Date.now());
+      badge.innerHTML = `<span class="ny-gift-slot found">🎉 Все 3 собраны • Новые через ${timeStr}</span>`;
+    }
+  }
+
+  function injectAdminBtn() {
+    if (expired() || document.getElementById('adminResetGiftsBtn')) return;
+    const adminScr = Array.from(document.querySelectorAll('.screen')).find(s =>
+      (s.innerText || '').toLowerCase().includes('админ-панель')
+    );
+    if (!adminScr) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'adminResetGiftsBtn';
+    btn.className = 'btn btn-gold';
+    btn.textContent = '🎁 ВОЗОБНОВИТЬ ПОДАРКИ (3 ШТ.)';
+    btn.onclick = () => {
+      if (expired()) { cleanup(); return; }
+      const newSt = render(true);
+      if (typeof sfxBuy === 'function') sfxBuy();
+      const screens = getScreens();
+      const names = (newSt ? newSt.gifts : []).map(g => {
+        const h = screens[g.sIdx] && screens[g.sIdx].querySelector('h1, h2');
+        return h ? h.innerText.trim() : 'Главное меню';
+      });
+      alert('🎁 Подарки возобновлены!\nСпрятаны в: ' + names.join(', '));
+    };
+
+    const anchor = Array.from(adminScr.querySelectorAll('button')).find(b =>
+      (b.innerText || '').toLowerCase().includes('сбросить таймер рулетки')
+    );
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+    else adminScr.appendChild(btn);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => render(false));
+  else render(false);
+
+  setInterval(() => {
+    if (expired()) { cleanup(); return; }
+    injectAdminBtn();
+    const st = loadSt();
+    if (st && st.gifts.every(g => g.ok) && st.resetAt && Date.now() >= st.resetAt) render(false);
+    else if (st) updateBadge(st);
+  }, 1000);
+})();
+</script>
 
 <script>
 (function() {
