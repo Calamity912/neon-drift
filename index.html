@@ -6293,6 +6293,8 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
   }, 500);
 })();
 </script>
+
+</script>
 <!-- ===== НЕОНОВЫЙ БАНК FULL + ЗАЩИТА ОТ АНТИЧИТА ===== -->
 <script>
 try {
@@ -6361,7 +6363,7 @@ try {
       '<option value="coins">🪙 Монеты</option><option value="rubies">💎 Рубины</option></select>' +
       '<input id="bkAmt" type="number" class="profile-input" min="1" placeholder="Сумма перевода">' +
       
-      '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:4px 0;">Комиссия: 5%<div style="margin-top:3px;padding:4px 8px;border-radius:8px;border:1px solid #ff4d4d;background:linear-gradient(90deg,rgba(255,40,40,0.25),rgba(255,140,0,0.2));color:#ff7b7b;font-size:10px;line-height:1.2;">⚠️ <b>Осторожно!</b> Не переводите больше <b>450к</b> за раз (бан за дюп)!</div></div>' +
+      '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:4px 0;">Комиссия: 5%<div style="margin-top:3px;padding:4px 8px;border-radius:8px;border:1px solid #ff4d4d;background:linear-gradient(90deg,rgba(255,40,40,0.25),rgba(255,140,0,0.2));color:#ff7b7b;font-size:10px;line-height:1.2;">⚠️ <b>Осторожно!</b> Не переводите больше <b>450к</b> за раз (анти чит может дать бан за дюп)!</div></div>' +
 
       '<button class="btn btn-gold" id="bkSend">🚀 ПЕРЕВЕСТИ</button>' +
       '<div id="bkLogs" style="width:100%;margin-top:8px;font-size:11px;text-align:left;"></div></div>' +
@@ -14692,7 +14694,6 @@ window.NeonMechGarageAndTitles = (function() {
   }, 500);
 })();
 </script>
-
 
 <!-- ===== МОДУЛЬ: НЕОН-БИРЖА (NEON COINS + VIP-МАГАЗИН) — ЧАСТЬ 1 ===== -->
 <div id="neonExchangeMenu" class="screen hidden" style="position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:98;overflow-y:auto;">
