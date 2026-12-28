@@ -10072,6 +10072,41 @@ try {
   }, 1000);
 })();
 </script>
+<!-- === УДАЛЕНИЕ ДУБЛЕЙ ТИТУЛОВ === -->
+<script>
+(function() {
+  function removeDuplicateTitleCards() {
+    var profileScr = document.getElementById('profileScreen') || Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').includes('Абсолютная Легенда');
+    });
+    if (!profileScr) return;
+
+    var seen = {};
+    // Ищем все карточки внутри экрана профиля
+    var allDivs = profileScr.querySelectorAll('div');
+    allDivs.forEach(function(box) {
+      // Карточка титула всегда содержит кнопку (НАДЕТЬ / НАДЕТО / замок) и небольшой текст
+      if (box.children.length < 2 || box.children.length > 5) return;
+      var hasBtn = box.querySelector('button');
+      if (!hasBtn) return;
+      var txt = (box.innerText || '').trim();
+      if (txt.length < 10 || txt.length > 180) return;
+
+      // Берём первую строку (название титула, например "Коллекционер")
+      var titleName = txt.split('\n')[0].replace(/^[^\wа-яА-ЯёЁ]+/, '').trim();
+      if (!titleName || titleName.length < 3) return;
+
+      if (seen[titleName]) {
+        box.style.display = 'none';
+      } else {
+        seen[titleName] = true;
+      }
+    });
+  }
+
+  setInterval(removeDuplicateTitleCards, 400);
+})();
+</script>
 
 <!-- === ФИКС ЗАЛА СЛАВЫ: УБОРКА ДУБЛЕЙ СКИНОВ И СТАТИСТИКА ЗИМЫ === -->
 <script>
@@ -15951,7 +15986,7 @@ window.NeonCoinUI = (function() {
         App.sync();
         UI.renderExchangeMenu();
         if (typeof playTone === 'function') playTone(680, 'triangle', 0.18);
-        App.msg(`🔥 Проданы все ${count} NC за ${gain.toLocaleString('ru-RU')} 🪙!`);
+        App.msg(`?? Проданы все ${count} NC за ${gain.toLocaleString('ru-RU')} 🪙!`);
       };
     }
   }
