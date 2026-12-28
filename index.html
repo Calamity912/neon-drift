@@ -249,7 +249,7 @@
     <button class="btn btn-dark" id="profileBtn">👤 ПРОФИЛЬ</button>
 <button class="btn btn-dark" id="friendsBtn">👥 ДРУЗЬЯ</button>
     <button class="btn btn-dark" id="settingsBtn">⚙ НАСТРОЙКИ</button>
-    <button class="btn btn-dark" id="rulesBtn" onclick="document.getElementById('nd-rules-modal').style.display='flex'">📜 ПРАВИЛА</button>
+    <button class="btn btn-dark" id="rulesBtn" onclick="document.getElementById('dotsDrawer').classList.add('hidden');document.getElementById('nd-rules-modal').style.display='flex'">📜 ПРАВИЛА</button>
 
     <button class="btn btn-danger" id="mainResetBtn" style="margin-top:8px;">🗑 СБРОС ПРОГРЕССА</button>
   </div>
@@ -8450,6 +8450,111 @@ try {
   };
 })();
 </script>
+<!-- ИГРОВЫЕ ПРАВИЛА (АВТОВСТАВКА В ДОПОЛНИТЕЛЬНО) -->
+<div id="nd-game-rules-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
+    <div style="background: linear-gradient(180deg, #091710 0%, #050c08 100%); border: 2px solid #00ff88; border-radius: 18px; width: 100%; max-width: 460px; max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 255, 136, 0.35); color: #ffffff; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 255, 136, 0.1); border-bottom: 1px solid rgba(0, 255, 136, 0.3);">
+            <div style="font-size: 17px; font-weight: 800; color: #00ff88; letter-spacing: 1px; text-shadow: 0 0 8px rgba(0,255,136,0.5);">
+                📜 ИГРОВЫЕ ПРАВИЛА
+            </div>
+            <button onclick="document.getElementById('nd-game-rules-modal').style.display='none'" style="background: rgba(255, 68, 68, 0.15); border: 1px solid #ff4444; color: #ff4444; width: 30px; height: 30px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;">✖</button>
+        </div>
+        <div style="padding: 15px 16px; overflow-y: auto; text-align: left; font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 12px;">
+            <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.4); border-radius: 10px; padding: 10px; color: #ffe082; font-size: 12.5px;">
+                ⚠️ <b>Незнание правил не освобождает от ответственности.</b> За нарушения в чате выдаются <b>предупреждения (варны) и мут</b>. При накоплении <b>3/3 предупреждений — автоматический бан!</b>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(0, 255, 136, 0.25); border-left: 4px solid #00ff88; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #00ff88; font-size: 14px; margin-bottom: 8px;">1. ОБЩЕНИЕ, МУТЫ И ПРЕДУПРЕЖДЕНИЯ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.1.</b> Запрещены оскорбления игроков, нецензурная брань, токсичность и провокации на конфликт.<br>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 15 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.2.</b> Запрещён спам, флуд (более 5 одинаковых сообщений подряд) и злоупотребление КАПСОМ.<br>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 10 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.3.</b> Запрещена реклама сторонних игр, каналов, сайтов и вредоносных ссылок.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 24 часа / Бан навсегда.</span>
+                </div>
+                <div>
+                    <b>1.4.</b> Запрещено попрошайничество монет, рубинов и админ-прав у игроков и разработчиков.<br>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 10 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(0, 212, 255, 0.25); border-left: 4px solid #00d4ff; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #00d4ff; font-size: 14px; margin-bottom: 8px;">2. ИГРОВОЙ ПРОЦЕСС И ЧЕСТНАЯ ИГРА</div>
+                <div style="margin-bottom: 8px;">
+                    <b>2.1.</b> Запрещено использование читов, автокликеров, взлом кода игры и накрутка валюты/рекордов.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 7 дней + Полное обнуление прогресса.</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>2.2.</b> Запрещено намеренное использование багов (дюп монет, обход таймеров, застревание в текстурах для фарма). О баге нужно сообщить админу.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 45 минут + Изъятие полученного.</span>
+                </div>
+                <div>
+                    <b>2.3.</b> Запрещены договорные дуэли и намеренный слив очков для накрутки серии побед и места в Зале Славы.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 60 минут + Сброс серии побед.</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 170, 0, 0.25); border-left: 4px solid #ffaa00; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #ffaa00; font-size: 14px; margin-bottom: 8px;">3. АККАУНТЫ И НИКНЕЙМЫ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>3.1.</b> Запрещено ставить матерные, оскорбительные ники или ники, содержащие рекламу.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Принудительный сброс ника / Бан на 45 минут.</span>
+                </div>
+                <div>
+                    <b>3.2.</b> Запрещена передача, продажа или взлом чужих аккаунтов и кодов сохранения прогресса.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан навсегда.</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 68, 102, 0.25); border-left: 4px solid #ff4466; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #ff4466; font-size: 14px; margin-bottom: 8px;">4. АДМИНИСТРАЦИЯ И ВЛАДЕЛЕЦ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>4.1.</b> Запрещено выдавать себя за владельца, администратора, модератора или создателя игры.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан навсегда.</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>4.2.</b> Запрещён обман администрации и попытки подобрать пароль от админ-панели.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 24 часа / Бан навсегда.</span>
+                </div>
+                <div>
+                    <b>4.3.</b> Запрещены любые оскорбления, неуважение или угрозы в адрес Владельца и Администрации игры.<br>
+                    <span style="color: #ff1744; font-weight: bold;">⛔ Наказание: Бан навсегда (без права разбана).</span>
+                </div>
+            </div>
+        </div>
+        <div style="padding: 12px 16px; background: rgba(0, 0, 0, 0.4); border-top: 1px solid rgba(0, 255, 136, 0.25);">
+            <button onclick="document.getElementById('nd-game-rules-modal').style.display='none'" style="width: 100%; padding: 11px; background: #00ff88; color: #04120a; border: none; border-radius: 10px; font-weight: 800; font-size: 14px; letter-spacing: 0.5px; cursor: pointer; box-shadow: 0 0 15px rgba(0,255,136,0.4);">
+                ✅ Я ОЗНАКОМИЛСЯ И СОГЛАСЕН
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+  var list = document.getElementById('dotsList');
+  if (!list || document.getElementById('gameRulesAutoBtn')) return;
+  var btn = document.createElement('button');
+  btn.id = 'gameRulesAutoBtn';
+  btn.className = 'btn btn-dark';
+  btn.style.marginTop = '4px';
+  btn.innerHTML = '📜 ИГРОВЫЕ ПРАВИЛА';
+  btn.onclick = function() {
+    var drawer = document.getElementById('dotsDrawer');
+    if (drawer) drawer.classList.add('hidden');
+    document.getElementById('nd-game-rules-modal').style.display = 'flex';
+  };
+  var resetBtn = document.getElementById('mainResetBtn');
+  if (resetBtn && resetBtn.parentNode === list) {
+    list.insertBefore(btn, resetBtn);
+  } else {
+    list.appendChild(btn);
+  }
+})();
+</script>
+
 <!-- === ПЕРЕЛИВАЮЩИЙСЯ ЗАГОЛОВОК ПОД КАЖДУЮ ТЕМУ === -->
 <style>
   @keyframes titleWave {
@@ -9649,6 +9754,309 @@ try {
   };
 })();
 </script>
+<!-- === ИГРОВЫЕ ПРАВИЛА (ДЛЯ МЕНЮ ДОПОЛНИТЕЛЬНО) ======= -->
+<div id="nd-game-rules-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
+    <div style="background: linear-gradient(180deg, #091710 0%, #050c08 100%); border: 2px solid #00ff88; border-radius: 18px; width: 100%; max-width: 460px; max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 255, 136, 0.35); color: #ffffff; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 255, 136, 0.1); border-bottom: 1px solid rgba(0, 255, 136, 0.3);">
+            <div style="font-size: 17px; font-weight: 800; color: #00ff88; letter-spacing: 1px; text-shadow: 0 0 8px rgba(0,255,136,0.5);">
+                📜 ИГРОВЫЕ ПРАВИЛА
+            </div>
+            <button onclick="document.getElementById('nd-game-rules-modal').style.display='none'" style="background: rgba(255, 68, 68, 0.15); border: 1px solid #ff4444; color: #ff4444; width: 30px; height: 30px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;">✖</button>
+        </div>
+        <div style="padding: 15px 16px; overflow-y: auto; text-align: left; font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 12px;">
+            <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.4); border-radius: 10px; padding: 10px; color: #ffe082; font-size: 12.5px;">
+                ⚠️ <b>Незнание правил не освобождает от ответственности.</b> За нарушения в чате выдаются <b>предупреждения (варны) и мут</b>. При накоплении <b>3/3 предупреждений — автоматический бан!</b>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(0, 255, 136, 0.25); border-left: 4px solid #00ff88; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #00ff88; font-size: 14px; margin-bottom: 8px;">1. ОБЩЕНИЕ, МУТЫ И ПРЕДУПРЕЖДЕНИЯ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.1.</b> Запрещены оскорбления игроков, нецензурная брань, токсичность и провокации на конфликт.<br>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 15 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.2.</b> Запрещён спам, флуд (более 5 одинаковых сообщений подряд) и злоупотребление КАПСОМ.<br>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 10 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>1.3.</b> Запрещена реклама сторонних игр, каналов, сайтов и вредоносных ссылок.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 24 часа / Бан навсегда.</span>
+                </div>
+                <div>
+                    <b>1.4.</b> Запрещено попрошайничество монет, рубинов и админ-прав у игроков и разработчиков.<br>
+                    <span style="color: #ffaa00; font-weight: bold;">🔇 Наказание: Мут чата на 10 мин. + 1 предупреждение (3/3 = Бан на 24 часа).</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(0, 212, 255, 0.25); border-left: 4px solid #00d4ff; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #00d4ff; font-size: 14px; margin-bottom: 8px;">2. ИГРОВОЙ ПРОЦЕСС И ЧЕСТНАЯ ИГРА</div>
+                <div style="margin-bottom: 8px;">
+                    <b>2.1.</b> Запрещено использование читов, автокликеров, взлом кода игры и накрутка валюты/рекордов.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 7 дней + Полное обнуление прогресса.</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>2.2.</b> Запрещено намеренное использование багов (дюп монет, обход таймеров, застревание в текстурах для фарма). О баге нужно сообщить админу.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 45 минут + Изъятие полученного.</span>
+                </div>
+                <div>
+                    <b>2.3.</b> Запрещены договорные дуэли и намеренный слив очков для накрутки серии побед и места в Зале Славы.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 60 минут + Сброс серии побед.</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 170, 0, 0.25); border-left: 4px solid #ffaa00; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #ffaa00; font-size: 14px; margin-bottom: 8px;">3. АККАУНТЫ И НИКНЕЙМЫ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>3.1.</b> Запрещено ставить матерные, оскорбительные ники или ники, содержащие рекламу.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Принудительный сброс ника / Бан на 45 минут.</span>
+                </div>
+                <div>
+                    <b>3.2.</b> Запрещена передача, продажа или взлом чужих аккаунтов и кодов сохранения прогресса.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан навсегда.</span>
+                </div>
+            </div>
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 68, 102, 0.25); border-left: 4px solid #ff4466; border-radius: 10px; padding: 11px;">
+                <div style="font-weight: 800; color: #ff4466; font-size: 14px; margin-bottom: 8px;">4. АДМИНИСТРАЦИЯ И ВЛАДЕЛЕЦ</div>
+                <div style="margin-bottom: 8px;">
+                    <b>4.1.</b> Запрещено выдавать себя за владельца, администратора, модератора или создателя игры.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан навсегда.</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <b>4.2.</b> Запрещён обман администрации и попытки подобрать пароль от админ-панели.<br>
+                    <span style="color: #ff6b6b; font-weight: bold;">🔨 Наказание: Бан на 24 часа / Бан навсегда.</span>
+                </div>
+                <div>
+                    <b>4.3.</b> Запрещены любые оскорбления, неуважение или угрозы в адрес Владельца и Администрации игры.<br>
+                    <span style="color: #ff1744; font-weight: bold;">⛔ Наказание: Бан навсегда (без права разбана).</span>
+                </div>
+            </div>
+        </div>
+        <div style="padding: 12px 16px; background: rgba(0, 0, 0, 0.4); border-top: 1px solid rgba(0, 255, 136, 0.25);">
+            <button onclick="document.getElementById('nd-game-rules-modal').style.display='none'" style="width: 100%; padding: 11px; background: #00ff88; color: #04120a; border: none; border-radius: 10px; font-weight: 800; font-size: 14px; letter-spacing: 0.5px; cursor: pointer; box-shadow: 0 0 15px rgba(0,255,136,0.4);">
+                ✅ Я ОЗНАКОМИЛСЯ И СОГЛАСЕН
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+  var timer = setInterval(function() {
+    var list = document.getElementById('dotsList');
+    if (!list) return;
+    if (document.getElementById('gameRulesAutoBtn')) {
+      clearInterval(timer);
+      return;
+    }
+
+    var btn = document.createElement('button');
+    btn.id = 'gameRulesAutoBtn';
+    btn.className = 'btn btn-dark';
+    btn.style.marginTop = '4px';
+    btn.innerHTML = '📜 ИГРОВЫЕ ПРАВИЛА';
+    btn.onclick = function() {
+      var drawer = document.getElementById('dotsDrawer');
+      if (drawer) drawer.classList.add('hidden');
+      document.getElementById('nd-game-rules-modal').style.display = 'flex';
+    };
+
+    var resetBtn = document.getElementById('mainResetBtn');
+    if (resetBtn && resetBtn.parentNode === list) {
+      list.insertBefore(btn, resetBtn);
+    } else {
+      list.appendChild(btn);
+    }
+    clearInterval(timer);
+  }, 150);
+})();
+</script>
+<!-- === УСКОРЕНИЕ БЕЗ ПОТЕРИ НЕОНА === -->
+<script>
+(function() {
+  if ((window.devicePixelRatio || 1) > 1.25) {
+    try {
+      Object.defineProperty(window, 'devicePixelRatio', {
+        get: function() { return 1.25; },
+        configurable: true
+      });
+    } catch (e) {}
+  }
+})();
+</script>
+<!-- === ПОИСК ТОРМОЗОВ И ТУРБО-ФИЛЬТР === -->
+<style>
+  body.turbo-opt-active * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  /* В катке отключаем размытие шрифтов (text-shadow), чтобы не тормозить HUD поверх дороги */
+  body.turbo-opt-active.playing-mode * {
+    text-shadow: none !important;
+  }
+</style>
+
+<script>
+(function() {
+  var DIAG_KEY = 'neonDrift_showDiag';
+  var TURBO_KEY = 'neonDrift_turboFilter';
+
+  var showDiag = localStorage.getItem(DIAG_KEY) !== '0';
+  var turboOn = localStorage.getItem(TURBO_KEY) !== '0';
+
+  function syncTurboClass() {
+    if (!document.body) return;
+    if (turboOn) document.body.classList.add('turbo-opt-active');
+    else document.body.classList.remove('turbo-opt-active');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncTurboClass);
+  else syncTurboClass();
+
+  var rafCount = 0, intCount = 0, domWrites = 0, savedWrites = 0;
+
+  // 1. Оптимальный DPR = 1.05 (картинка чёткая, неон светится, но на 30% меньше нагрузки на GPU)
+  if (turboOn && (window.devicePixelRatio || 1) > 1.05) {
+    try {
+      Object.defineProperty(window, 'devicePixelRatio', {
+        get: function() { return turboOn ? 1.05 : 1; },
+        configurable: true
+      });
+    } catch (e) {}
+  }
+
+  // 2. Подсчёт кадров RAF
+  var origRAF = window.requestAnimationFrame;
+  window.requestAnimationFrame = function(cb) {
+    rafCount++;
+    return origRAF.call(window, cb);
+  };
+
+  // 3. Жёсткий автофильтр фоновых таймеров (setInterval)
+  var origSetInt = window.setInterval;
+  window.setInterval = function(fn, ms) {
+    intCount++;
+    var safeMs = ms || 0;
+    if (typeof fn === 'function') {
+      var targetMs = turboOn ? (safeMs < 50 ? 50 : Math.max(safeMs, 600)) : safeMs;
+      var wrappedFn = function() {
+        if (turboOn && document.body && document.body.classList.contains('playing-mode') && safeMs >= 100) {
+          if (Math.random() > 0.25) return;
+        }
+        return fn.apply(this, arguments);
+      };
+      return origSetInt.call(window, wrappedFn, targetMs);
+    }
+    return origSetInt.call(window, fn, safeMs);
+  };
+
+  // 4. Автофильтр холостых записей innerHTML и textContent
+  var desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  if (desc && desc.set && desc.get) {
+    Object.defineProperty(Element.prototype, 'innerHTML', {
+      get: function() {
+        return desc.get.call(this);
+      },
+      set: function(v) {
+        if (turboOn) {
+          var strVal = String(v);
+          if (this._lastCachedHtml === strVal || desc.get.call(this) === strVal) {
+            savedWrites++;
+            return;
+          }
+          this._lastCachedHtml = strVal;
+        }
+        domWrites++;
+        return desc.set.call(this, v);
+      },
+      configurable: true
+    });
+  }
+
+  function isGameLoaded() {
+    if (!document.body) return false;
+    var txt = document.body.innerText || '';
+    if (txt.includes('Загрузка игры')) return false;
+    return true;
+  }
+
+  function applyDiagVisibility() {
+    var box = document.getElementById('lagDiagBox');
+    if (box) box.style.display = (showDiag && isGameLoaded()) ? 'block' : 'none';
+  }
+
+  function injectCustomSettings() {
+    var settingsScr = Array.from(document.querySelectorAll('.screen')).find(function(s) {
+      return (s.innerText || '').toLowerCase().includes('тряска камеры');
+    });
+    if (!settingsScr) return;
+
+    var anchorRow = document.getElementById('fpsSettingRow') || Array.from(settingsScr.querySelectorAll('.toggle-row')).find(function(r) {
+      return (r.innerText || '').toLowerCase().includes('тряска камеры');
+    });
+
+    if (!document.getElementById('turboSettingRow')) {
+      var tRow = document.createElement('div');
+      tRow.id = 'turboSettingRow';
+      tRow.className = 'toggle-row';
+      tRow.innerHTML = '<span>⚡ Турбо-оптимизация (автофильтр):</span><input type="checkbox" id="turboToggleChk" ' + (turboOn ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:#00ff88;cursor:pointer;">';
+
+      if (anchorRow && anchorRow.parentNode) {
+        anchorRow.parentNode.insertBefore(tRow, anchorRow.nextSibling);
+      } else {
+        settingsScr.appendChild(tRow);
+      }
+
+      var tChk = document.getElementById('turboToggleChk');
+      if (tChk) {
+        tChk.onchange = function() {
+          turboOn = tChk.checked;
+          localStorage.setItem(TURBO_KEY, turboOn ? '1' : '0');
+          syncTurboClass();
+          if (typeof sfxClick === 'function') sfxClick();
+        };
+      }
+    }
+
+    if (!document.getElementById('diagSettingRow')) {
+      var dRow = document.createElement('div');
+      dRow.id = 'diagSettingRow';
+      dRow.className = 'toggle-row';
+      dRow.innerHTML = '<span>Показ отладки (RAF / Таймеры):</span><input type="checkbox" id="diagToggleChk" ' + (showDiag ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:var(--accent-1,#00f0ff);cursor:pointer;">';
+
+      var afterTurbo = document.getElementById('turboSettingRow') || anchorRow;
+      if (afterTurbo && afterTurbo.parentNode) {
+        afterTurbo.parentNode.insertBefore(dRow, afterTurbo.nextSibling);
+      } else {
+        settingsScr.appendChild(dRow);
+      }
+
+      var dChk = document.getElementById('diagToggleChk');
+      if (dChk) {
+        dChk.onchange = function() {
+          showDiag = dChk.checked;
+          localStorage.setItem(DIAG_KEY, showDiag ? '1' : '0');
+          applyDiagVisibility();
+          if (typeof sfxClick === 'function') sfxClick();
+        };
+      }
+    }
+  }
+
+  origSetInt.call(window, function() {
+    syncTurboClass();
+    injectCustomSettings();
+    var box = document.getElementById('lagDiagBox');
+    if (!box && document.body) {
+      box = document.createElement('div');
+      box.id = 'lagDiagBox';
+      box.style.cssText = 'position:fixed;top:36px;left:10px;z-index:2147483647;background:rgba(0,0,0,0.85);color:#0f0;font:11px monospace;padding:4px 8px;border:1px solid #0f0;border-radius:6px;pointer-events:none;display:none;';
+      document.body.appendChild(box);
+    }
+    applyDiagVisibility();
+    if (box && showDiag && isGameLoaded()) {
+      box.textContent = 'RAF/с: ' + rafCount + ' | Тайм: ' + intCount + ' | HTML: ' + domWrites + ' (отбито: ' + savedWrites + ')';
+    }
+    rafCount = 0; domWrites = 0; savedWrites = 0;
+  }, 1000);
+})();
+</script>
+
 <!-- === ФИКС ЗАЛА СЛАВЫ: УБОРКА ДУБЛЕЙ СКИНОВ И СТАТИСТИКА ЗИМЫ === -->
 <script>
 (function() {
@@ -12957,26 +13365,179 @@ window.NeonMechSeason = (function() {
 </style>
 <canvas id="mechFactoryCanvas"></canvas>
 
-<!-- ЧАСТЬ 5Б: УЛЬТРА-КАЧЕСТВЕННЫЙ 3D-ФОН ЗАВОДА (CANVAS) -->
+<!-- ЧАСТЬ 5Б: УЛЬТРА-КАЧЕСТВЕННЫЙ 3D-ФОН ЗАВОДА (ОПТИМИЗИРОВАННЫЙ) -->
 <script>
 (function() {
   const cvs = document.getElementById('mechFactoryCanvas');
   if (!cvs) return;
   const ctx = cvs.getContext('2d');
 
+  // Кэш-холст для статичных 3D-плиток, труб и виньетки (рисуется 1 раз, а не 60 раз в секунду!)
+  const bgCache = document.createElement('canvas');
+  const bgCtx = bgCache.getContext('2d');
+
   let W = 360, H = 760;
+
+  function drawIsoTileStatic(targetCtx, cx, cy, tw, th, isBronze, hasFurnace, isRaised) {
+    const lift = isRaised ? -6 : 0;
+    const y0 = cy + lift;
+
+    if (isRaised) {
+      targetCtx.beginPath();
+      targetCtx.moveTo(cx - tw / 2, y0);
+      targetCtx.lineTo(cx, y0 + th / 2);
+      targetCtx.lineTo(cx, cy + th / 2 + 4);
+      targetCtx.lineTo(cx - tw / 2, cy + 4);
+      targetCtx.closePath();
+      targetCtx.fillStyle = isBronze ? '#291408' : '#14171c';
+      targetCtx.fill();
+
+      targetCtx.beginPath();
+      targetCtx.moveTo(cx + tw / 2, y0);
+      targetCtx.lineTo(cx, y0 + th / 2);
+      targetCtx.lineTo(cx, cy + th / 2 + 4);
+      targetCtx.lineTo(cx + tw / 2, cy + 4);
+      targetCtx.closePath();
+      targetCtx.fillStyle = isBronze ? '#1a0b04' : '#0d0f12';
+      targetCtx.fill();
+    }
+
+    targetCtx.beginPath();
+    targetCtx.moveTo(cx, y0 - th / 2);
+    targetCtx.lineTo(cx + tw / 2, y0);
+    targetCtx.lineTo(cx, y0 + th / 2);
+    targetCtx.lineTo(cx - tw / 2, y0);
+    targetCtx.closePath();
+
+    const grad = targetCtx.createLinearGradient(cx - tw / 2, y0 - th / 2, cx + tw / 2, y0 + th / 2);
+    if (isBronze) {
+      grad.addColorStop(0, '#6e4226');
+      grad.addColorStop(0.5, '#472815');
+      grad.addColorStop(1, '#241208');
+    } else {
+      grad.addColorStop(0, '#464e59');
+      grad.addColorStop(0.5, '#2c323b');
+      grad.addColorStop(1, '#181b21');
+    }
+    targetCtx.fillStyle = grad;
+    targetCtx.fill();
+
+    targetCtx.lineWidth = 1.6;
+    targetCtx.strokeStyle = isBronze ? '#a66232' : '#636d7a';
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = '#cfd8e3';
+    targetCtx.beginPath(); targetCtx.arc(cx, y0 - th / 2 + 6, 1.7, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.arc(cx, y0 + th / 2 - 6, 1.7, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.arc(cx - tw / 2 + 10, y0, 1.5, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.arc(cx + tw / 2 - 10, y0, 1.5, 0, Math.PI * 2); targetCtx.fill();
+
+    if (hasFurnace) {
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.moveTo(cx, y0 - th * 0.25);
+      targetCtx.lineTo(cx + tw * 0.25, y0);
+      targetCtx.lineTo(cx, y0 + th * 0.25);
+      targetCtx.lineTo(cx - tw * 0.25, y0);
+      targetCtx.closePath();
+
+      const lavaG = targetCtx.createRadialGradient(cx, y0, 1, cx, y0, tw * 0.28);
+      lavaG.addColorStop(0, 'rgba(255, 240, 130, 0.95)');
+      lavaG.addColorStop(0.55, 'rgba(255, 85, 0, 0.9)');
+      lavaG.addColorStop(1, 'rgba(140, 15, 0, 0.95)');
+      targetCtx.fillStyle = lavaG;
+      targetCtx.fill();
+
+      targetCtx.strokeStyle = '#170d08';
+      targetCtx.lineWidth = 2.5;
+      targetCtx.beginPath();
+      targetCtx.moveTo(cx - tw * 0.12, y0 - th * 0.12);
+      targetCtx.lineTo(cx + tw * 0.12, y0 + th * 0.12);
+      targetCtx.moveTo(cx - tw * 0.06, y0 - th * 0.18);
+      targetCtx.lineTo(cx + tw * 0.18, y0 + th * 0.06);
+      targetCtx.moveTo(cx - tw * 0.18, y0 - th * 0.06);
+      targetCtx.lineTo(cx + tw * 0.06, y0 + th * 0.18);
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+  }
+
+  function drawPipeElbow(targetCtx, x1, y1, x2, y2) {
+    targetCtx.save();
+    targetCtx.lineCap = 'round';
+    targetCtx.lineJoin = 'round';
+
+    targetCtx.strokeStyle = 'rgba(0,0,0,0.7)';
+    targetCtx.lineWidth = 10;
+    targetCtx.beginPath(); targetCtx.moveTo(x1 + 2, y1 + 4); targetCtx.lineTo(x2 + 2, y2 + 4); targetCtx.stroke();
+
+    targetCtx.strokeStyle = '#7a3b12';
+    targetCtx.lineWidth = 8;
+    targetCtx.beginPath(); targetCtx.moveTo(x1, y1); targetCtx.lineTo(x2, y2); targetCtx.stroke();
+
+    targetCtx.strokeStyle = '#e67e22';
+    targetCtx.lineWidth = 3.5;
+    targetCtx.beginPath(); targetCtx.moveTo(x1 - 1, y1 - 1); targetCtx.lineTo(x2 - 1, y2 - 1); targetCtx.stroke();
+    targetCtx.restore();
+  }
+
+  function rebuildBgCache() {
+    bgCache.width = W;
+    bgCache.height = H;
+    bgCtx.clearRect(0, 0, W, H);
+
+    const tw = 118;
+    const th = 64;
+    const cols = Math.ceil(W / tw) + 2;
+    const rows = Math.ceil(H / (th / 2)) + 3;
+
+    for (let r = -1; r < rows; r++) {
+      for (let c = -1; c < cols; c++) {
+        const cx = c * tw + (r % 2 !== 0 ? tw / 2 : 0);
+        const cy = r * (th / 2);
+        const hash = Math.abs((r * 19 + c * 37) % 9);
+        const isBronze = hash === 1 || hash === 4 || hash === 7;
+        const hasFurnace = hash === 2 || hash === 6;
+        const isRaised = hash === 3 || hash === 7;
+        drawIsoTileStatic(bgCtx, cx, cy, tw - 3, th - 3, isBronze, hasFurnace, isRaised);
+      }
+    }
+
+    drawPipeElbow(bgCtx, 10, 90, 42, 108);
+    drawPipeElbow(bgCtx, W - 10, 210, W - 44, 228);
+    drawPipeElbow(bgCtx, 10, H - 220, 46, H - 200);
+
+    for (let r = 0; r < rows; r += 2) {
+      for (let c = 0; c < cols; c++) {
+        const nx = c * tw;
+        const ny = r * (th / 2);
+        bgCtx.fillStyle = '#1b1f24';
+        bgCtx.beginPath(); bgCtx.arc(nx, ny, 6, 0, Math.PI * 2); bgCtx.fill();
+        bgCtx.fillStyle = (r + c) % 2 === 0 ? '#ff8800' : '#e2ecf5';
+        bgCtx.beginPath(); bgCtx.arc(nx, ny, 3.2, 0, Math.PI * 2); bgCtx.fill();
+      }
+    }
+
+    const vig = bgCtx.createRadialGradient(W / 2, H / 2, W * 0.22, W / 2, H / 2, H * 0.65);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0.12)');
+    vig.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
+    bgCtx.fillStyle = vig;
+    bgCtx.fillRect(0, 0, W, H);
+  }
+
   function resize() {
     const rect = cvs.getBoundingClientRect();
     W = Math.max(300, Math.floor(rect.width || window.innerWidth));
     H = Math.max(500, Math.floor(rect.height || window.innerHeight));
     cvs.width = W;
     cvs.height = H;
+    rebuildBgCache();
   }
   resize();
   window.addEventListener('resize', resize);
 
-  const embers = new Array();
-  for (let i = 0; i < 36; i++) {
+  const embers = [];
+  for (let i = 0; i < 24; i++) {
     embers.push({
       x: Math.random() * 480,
       y: Math.random() * 900,
@@ -12987,14 +13548,14 @@ window.NeonMechSeason = (function() {
     });
   }
 
-  const steams = new Array();
-  for (let i = 0; i < 14; i++) {
+  const steams = [];
+  for (let i = 0; i < 10; i++) {
     steams.push({
       x: Math.random() * 480,
       y: Math.random() * 900,
       vy: -0.4 - Math.random() * 0.45,
       r: 10 + Math.random() * 16,
-      alpha: Math.random() * 0.28
+      alpha: Math.random() * 0.22
     });
   }
 
@@ -13020,13 +13581,9 @@ window.NeonMechSeason = (function() {
       ctx.restore();
     }
 
-    const g = ctx.createRadialGradient(-outerR * 0.3, -outerR * 0.3, 2, 0, 0, outerR);
-    g.addColorStop(0, colorRim);
-    g.addColorStop(0.6, colorMain);
-    g.addColorStop(1, colorDark);
     ctx.beginPath();
     ctx.arc(0, 0, outerR, 0, Math.PI * 2);
-    ctx.fillStyle = g;
+    ctx.fillStyle = colorMain;
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = colorRim;
@@ -13058,153 +13615,32 @@ window.NeonMechSeason = (function() {
     ctx.restore();
   }
 
-  function drawIsoTile3D(cx, cy, tw, th, isBronze, hasFurnace, isRaised, t) {
-    const lift = isRaised ? -6 : 0;
-    const y0 = cy + lift;
-
-    if (isRaised) {
-      ctx.beginPath();
-      ctx.moveTo(cx - tw / 2, y0);
-      ctx.lineTo(cx, y0 + th / 2);
-      ctx.lineTo(cx, cy + th / 2 + 4);
-      ctx.lineTo(cx - tw / 2, cy + 4);
-      ctx.closePath();
-      ctx.fillStyle = isBronze ? '#291408' : '#14171c';
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(cx + tw / 2, y0);
-      ctx.lineTo(cx, y0 + th / 2);
-      ctx.lineTo(cx, cy + th / 2 + 4);
-      ctx.lineTo(cx + tw / 2, cy + 4);
-      ctx.closePath();
-      ctx.fillStyle = isBronze ? '#1a0b04' : '#0d0f12';
-      ctx.fill();
-    }
-
-    ctx.beginPath();
-    ctx.moveTo(cx, y0 - th / 2);
-    ctx.lineTo(cx + tw / 2, y0);
-    ctx.lineTo(cx, y0 + th / 2);
-    ctx.lineTo(cx - tw / 2, y0);
-    ctx.closePath();
-
-    const grad = ctx.createLinearGradient(cx - tw / 2, y0 - th / 2, cx + tw / 2, y0 + th / 2);
-    if (isBronze) {
-      grad.addColorStop(0, '#6e4226');
-      grad.addColorStop(0.5, '#472815');
-      grad.addColorStop(1, '#241208');
-    } else {
-      grad.addColorStop(0, '#464e59');
-      grad.addColorStop(0.5, '#2c323b');
-      grad.addColorStop(1, '#181b21');
-    }
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = isBronze ? '#a66232' : '#636d7a';
-    ctx.stroke();
-
-    ctx.fillStyle = '#cfd8e3';
-    ctx.beginPath(); ctx.arc(cx, y0 - th / 2 + 6, 1.7, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx, y0 + th / 2 - 6, 1.7, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx - tw / 2 + 10, y0, 1.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx + tw / 2 - 10, y0, 1.5, 0, Math.PI * 2); ctx.fill();
-
-    if (hasFurnace) {
-      const pulse = 0.75 + Math.sin(t * 3.5 + cx * 0.05) * 0.25;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(cx, y0 - th * 0.25);
-      ctx.lineTo(cx + tw * 0.25, y0);
-      ctx.lineTo(cx, y0 + th * 0.25);
-      ctx.lineTo(cx - tw * 0.25, y0);
-      ctx.closePath();
-
-      const lavaG = ctx.createRadialGradient(cx, y0, 1, cx, y0, tw * 0.26);
-      lavaG.addColorStop(0, `rgba(255, 240, 130, ${pulse})`);
-      lavaG.addColorStop(0.55, `rgba(255, 85, 0, ${0.92 * pulse})`);
-      lavaG.addColorStop(1, 'rgba(140, 15, 0, 0.95)');
-      ctx.fillStyle = lavaG;
-      ctx.shadowColor = '#ff5500';
-      ctx.shadowBlur = 18 * pulse;
-      ctx.fill();
-
-      ctx.strokeStyle = '#170d08';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(cx - tw * 0.12, y0 - th * 0.12);
-      ctx.lineTo(cx + tw * 0.12, y0 + th * 0.12);
-      ctx.moveTo(cx - tw * 0.06, y0 - th * 0.18);
-      ctx.lineTo(cx + tw * 0.18, y0 + th * 0.06);
-      ctx.moveTo(cx - tw * 0.18, y0 - th * 0.06);
-      ctx.lineTo(cx + tw * 0.06, y0 + th * 0.18);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  function drawPipeElbow(x1, y1, x2, y2) {
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-    ctx.lineWidth = 10;
-    ctx.beginPath(); ctx.moveTo(x1 + 2, y1 + 4); ctx.lineTo(x2 + 2, y2 + 4); ctx.stroke();
-
-    ctx.strokeStyle = '#7a3b12';
-    ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-
-    ctx.strokeStyle = '#e67e22';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.moveTo(x1 - 1, y1 - 1); ctx.lineTo(x2 - 1, y2 - 1); ctx.stroke();
-    ctx.restore();
-  }
-
   let startTs = performance.now();
+  let lastFrame = 0;
+
   function renderLoop(now) {
-    if (!document.body.classList.contains('theme-mech')) {
-      requestAnimationFrame(renderLoop);
+    requestAnimationFrame(renderLoop);
+
+    // Во время гонки очищаем холст завода, чтобы он не просвечивал сквозь дорогу!
+    if (!document.body.classList.contains('theme-mech') || document.body.classList.contains('playing-mode')) {
+      if (!cvs._clearedInPlay) {
+        ctx.clearRect(0, 0, W, H);
+        cvs._clearedInPlay = true;
+      }
       return;
     }
+    cvs._clearedInPlay = false;
+
+    // В меню рисуем в плавных 30 FPS
+    if (now - lastFrame < 32) return;
+    lastFrame = now;
+
     const t = (now - startTs) * 0.001;
-    ctx.clearRect(0, 0, W, H);
 
-    const tw = 118;
-    const th = 64;
-    const cols = Math.ceil(W / tw) + 2;
-    const rows = Math.ceil(H / (th / 2)) + 3;
+    // Мгновенно копируем готовый 3D-фон из кэша
+    ctx.drawImage(bgCache, 0, 0);
 
-    for (let r = -1; r < rows; r++) {
-      for (let c = -1; c < cols; c++) {
-        const cx = c * tw + (r % 2 !== 0 ? tw / 2 : 0);
-        const cy = r * (th / 2);
-        const hash = Math.abs((r * 19 + c * 37) % 9);
-        const isBronze = hash === 1 || hash === 4 || hash === 7;
-        const hasFurnace = hash === 2 || hash === 6;
-        const isRaised = hash === 3 || hash === 7;
-        drawIsoTile3D(cx, cy, tw - 3, th - 3, isBronze, hasFurnace, isRaised, t);
-      }
-    }
-
-    drawPipeElbow(10, 90, 42, 108);
-    drawPipeElbow(W - 10, 210, W - 44, 228);
-    drawPipeElbow(10, H - 220, 46, H - 200);
-
-    for (let r = 0; r < rows; r += 2) {
-      for (let c = 0; c < cols; c++) {
-        const nx = c * tw;
-        const ny = r * (th / 2);
-        ctx.fillStyle = '#1b1f24';
-        ctx.beginPath(); ctx.arc(nx, ny, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = (r + c) % 2 === 0 ? '#ff8800' : '#e2ecf5';
-        ctx.beginPath(); ctx.arc(nx, ny, 3.2, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-
+    // Рисуем только анимированные шестерёнки, пар и искры
     drawGear3D(34, 150, 25, 10, t * 0.85, '#c86419', '#ffaa44', '#1f1108');
     drawGear3D(68, 178, 17, 8, -t * 1.25 + 0.3, '#964610', '#e68a35', '#1f1108');
     drawGear3D(W - 36, 265, 27, 10, -t * 0.75, '#d46b1c', '#ffb355', '#1f1108');
@@ -13214,12 +13650,9 @@ window.NeonMechSeason = (function() {
     steams.forEach(s => {
       s.y += s.vy;
       if (s.y < -30) { s.y = H + 20; s.x = Math.random() * W; }
-      const g = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r);
-      g.addColorStop(0, `rgba(255, 245, 235, ${s.alpha})`);
-      g.addColorStop(1, 'rgba(255, 245, 235, 0)');
-      ctx.fillStyle = g;
+      ctx.fillStyle = `rgba(255, 245, 235, ${s.alpha * 0.5})`;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, s.r * 0.85, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -13232,18 +13665,11 @@ window.NeonMechSeason = (function() {
       ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
       ctx.fill();
     });
-
-    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.22, W / 2, H / 2, H * 0.65);
-    vig.addColorStop(0, 'rgba(0, 0, 0, 0.12)');
-    vig.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, W, H);
-
-    requestAnimationFrame(renderLoop);
   }
   requestAnimationFrame(renderLoop);
 })();
 </script>
+
 <!-- ЧАСТЬ 5В: ВРАЩАЮЩИЙСЯ МЕДАЛЬОН ТИРАНА, ТРЕК И ВОЗВРАТ СТАРОЙ МУЗЫКИ -->
 <style>
   @keyframes tyrantGearSpin {
@@ -23336,7 +23762,7 @@ window.GhostDuelModule = (function() {
       context.fillStyle = diffMeters > 0 ? '#ff5588' : '#39ff14';
       const statusTxt = finished
         ? `👻 ${ghost.nick} ФИНИШИРОВАЛ!`
-        : `👻 ${ghost.nick}: ${diffMeters > 0 ? 'впереди на ' + Math.round(diffMeters) + ' м' : 'позади на ' + Math.abs(Math.round(diffMeters)) + ' м'}`;
+        : `?? ${ghost.nick}: ${diffMeters > 0 ? 'впереди на ' + Math.round(diffMeters) + ' м' : 'позади на ' + Math.abs(Math.round(diffMeters)) + ' м'}`;
       context.fillText(statusTxt, c.width / 2, 74);
       context.restore();
     }
