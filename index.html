@@ -7830,6 +7830,90 @@ try {
   }, 1000);
 })();
 </script>
+<!-- ФИКС НАЖАТИЯ НИЖНИХ КНОПОК В МОБИЛЬНОМ ПРИЛОЖЕНИИ -->
+<style>
+  /* 1. Отступ снизу для прокрутки и безопасной зоны Android/iOS */
+  body, #main-menu, .menu-container, [id*="menu"] {
+    padding-bottom: calc(95px + env(safe-area-inset-bottom)) !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 2. Пропускаем клики сквозь бейдж версии и нижние оверлеи */
+  [class*="version"], [id*="version"], [class*="build"], [id*="build"] {
+    pointer-events: none !important;
+  }
+</style>
+
+<script>
+(function fixBottomMenuClicks() {
+  function applyMobileClickFix() {
+    // Находим нужные кнопки по тексту на них
+    const targetTexts = ['ИВЕНТЫ И РЕЙДЫ', 'ГОРОД, БИРЖА И ТОРГИ', 'НАЙТИ'];
+    const allElements = document.querySelectorAll('button, div, a, span');
+
+    allElements.forEach((el) => {
+      const text = (el.textContent || '').trim();
+      
+      // 1. Делаем плашку сборки прозрачной для нажатий, чтобы не перекрывала низ
+      if (text.includes('СБОРКА') || text.includes('v15')) {
+        el.style.pointerEvents = 'none';
+      }
+
+      // 2. Усиливаем кликабельность целевых нижних кнопок и их родителей
+      if (targetTexts.some(t => text.includes(t)) && el.children.length <= 2) {
+        const btn = el.closest('button') || el;
+        btn.style.position = 'relative';
+        btn.style.zIndex = '9999';
+        btn.style.pointerEvents = 'auto';
+        btn.style.touchAction = 'manipulation';
+
+        // Поднимаем контейнер меню выше невидимых слоёв
+        if (btn.parentElement) {
+          btn.parentElement.style.position = 'relative';
+          btn.parentElement.style.zIndex = '9998';
+          btn.parentElement.style.pointerEvents = 'auto';
+          btn.parentElement.style.paddingBottom = '100px';
+        }
+
+        // Дублируем срабатывание на touchend для мобильного WebView (если обычный click глотается)
+        if (!btn.dataset.mobileFixed) {
+          btn.dataset.mobileFixed = '1';
+          btn.addEventListener('touchend', function(e) {
+            // Защита от двойного срабатывания
+            if (btn.dataset.lastTap && Date.now() - Number(btn.dataset.lastTap) < 350) return;
+            btn.dataset.lastTap = String(Date.now());
+            
+            if (typeof btn.onclick === 'function') {
+              e.preventDefault();
+              btn.onclick.call(btn, e);
+            }
+          }, { passive: false });
+        }
+      }
+    });
+
+    // 3. Переводим невидимые модальные окна (opacity: 0 / visibility: hidden) в display: none
+    document.querySelectorAll('div').forEach((modal) => {
+      const style = window.getComputedStyle(modal);
+      if (
+        (style.position === 'fixed' || style.position === 'absolute') &&
+        (style.visibility === 'hidden' || style.opacity === '0') &&
+        style.display !== 'none'
+      ) {
+        modal.style.pointerEvents = 'none';
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', applyMobileClickFix);
+  } else {
+    applyMobileClickFix();
+  }
+  // Повторная проверка после полной прогрузки скриптов игры
+  setTimeout(applyMobileClickFix, 1000);
+})();
+</script>
 
 <!-- === ЗИМНИЙ КИБЕР-ПРОДАВЕЦ С РАНЦЕМ: ЧАСТЬ 2 === -->
 <script>
