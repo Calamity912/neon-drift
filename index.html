@@ -7830,88 +7830,71 @@ try {
   }, 1000);
 })();
 </script>
-<!-- ФИКС НАЖАТИЯ НИЖНИХ КНОПОК В МОБИЛЬНОМ ПРИЛОЖЕНИИ -->
-<style>
-  /* 1. Отступ снизу для прокрутки и безопасной зоны Android/iOS */
-  body, #main-menu, .menu-container, [id*="menu"] {
-    padding-bottom: calc(95px + env(safe-area-inset-bottom)) !important;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  /* 2. Пропускаем клики сквозь бейдж версии и нижние оверлеи */
-  [class*="version"], [id*="version"], [class*="build"], [id*="build"] {
-    pointer-events: none !important;
-  }
-</style>
+<!-- ФИКС ОТКРЫТИЯ РЕЙДОВ И БИРЖИ + МИНИ-ЛОГ -->
+<div id="wv-debug-box" style="position:fixed;top:45px;right:6px;width:220px;max-height:130px;overflow-y:auto;background:rgba(0,0,0,0.85);color:#00ffcc;font:11px/1.3 monospace;padding:6px;border:1px solid #00ffcc;border-radius:6px;z-index:999999;pointer-events:none;">
+  [AUTO-FIX] Готов к работе
+</div>
 
 <script>
-(function fixBottomMenuClicks() {
-  function applyMobileClickFix() {
-    // Находим нужные кнопки по тексту на них
-    const targetTexts = ['ИВЕНТЫ И РЕЙДЫ', 'ГОРОД, БИРЖА И ТОРГИ', 'НАЙТИ'];
-    const allElements = document.querySelectorAll('button, div, a, span');
+(function() {
+  const box = document.getElementById('wv-debug-box');
+  function log(msg) {
+    if (!box) return;
+    box.innerHTML += '<br>' + msg;
+    box.scrollTop = box.scrollHeight;
+  }
 
-    allElements.forEach((el) => {
-      const text = (el.textContent || '').trim();
-      
-      // 1. Делаем плашку сборки прозрачной для нажатий, чтобы не перекрывала низ
-      if (text.includes('СБОРКА') || text.includes('v15')) {
+  window.addEventListener('error', function(e) {
+    log('<span style="color:#ff5555">[ERR] ' + e.message + '</span>');
+  });
+
+  // 1. Снимаем блокировку кликов со всех невидимых слоёв поверх меню
+  function unlockBottomZone() {
+    document.querySelectorAll('*').forEach(el => {
+      if (el.id === 'wv-debug-box') return;
+      const st = window.getComputedStyle(el);
+      const txt = (el.innerText || '').trim();
+      if (txt.includes('СБОРКА') || txt.includes('v15')) {
         el.style.pointerEvents = 'none';
       }
-
-      // 2. Усиливаем кликабельность целевых нижних кнопок и их родителей
-      if (targetTexts.some(t => text.includes(t)) && el.children.length <= 2) {
-        const btn = el.closest('button') || el;
-        btn.style.position = 'relative';
-        btn.style.zIndex = '9999';
-        btn.style.pointerEvents = 'auto';
-        btn.style.touchAction = 'manipulation';
-
-        // Поднимаем контейнер меню выше невидимых слоёв
-        if (btn.parentElement) {
-          btn.parentElement.style.position = 'relative';
-          btn.parentElement.style.zIndex = '9998';
-          btn.parentElement.style.pointerEvents = 'auto';
-          btn.parentElement.style.paddingBottom = '100px';
-        }
-
-        // Дублируем срабатывание на touchend для мобильного WebView (если обычный click глотается)
-        if (!btn.dataset.mobileFixed) {
-          btn.dataset.mobileFixed = '1';
-          btn.addEventListener('touchend', function(e) {
-            // Защита от двойного срабатывания
-            if (btn.dataset.lastTap && Date.now() - Number(btn.dataset.lastTap) < 350) return;
-            btn.dataset.lastTap = String(Date.now());
-            
-            if (typeof btn.onclick === 'function') {
-              e.preventDefault();
-              btn.onclick.call(btn, e);
-            }
-          }, { passive: false });
-        }
-      }
-    });
-
-    // 3. Переводим невидимые модальные окна (opacity: 0 / visibility: hidden) в display: none
-    document.querySelectorAll('div').forEach((modal) => {
-      const style = window.getComputedStyle(modal);
-      if (
-        (style.position === 'fixed' || style.position === 'absolute') &&
-        (style.visibility === 'hidden' || style.opacity === '0') &&
-        style.display !== 'none'
-      ) {
-        modal.style.pointerEvents = 'none';
+      if ((st.position === 'fixed' || st.position === 'absolute') && (st.opacity === '0' || st.visibility === 'hidden')) {
+        el.style.pointerEvents = 'none';
       }
     });
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', applyMobileClickFix);
-  } else {
-    applyMobileClickFix();
-  }
-  // Повторная проверка после полной прогрузки скриптов игры
-  setTimeout(applyMobileClickFix, 1000);
+  // 2. Перехватываем касание по координатам кнопок, даже если их перекрывает прозрачный блок
+  document.addEventListener('touchend', function(e) {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+
+    // Проверяем все элементы под пальцем (не только верхний слой!)
+    const stack = document.elementsFromPoint(t.clientX, t.clientY);
+    const targetBtn = stack.find(el => {
+      const txt = (el.innerText || '').toUpperCase();
+      return (txt.includes('ИВЕНТЫ И РЕЙДЫ') || txt.includes('ГОРОД, БИРЖА И ТОРГИ')) && el.children.length <= 3;
+    });
+
+    if (targetBtn) {
+      const btn = targetBtn.closest('button') || targetBtn;
+      const label = btn.innerText.trim().slice(0, 16);
+      log('Нажато: ' + label);
+
+      // Пробуем стандартный клик и встроенный onclick
+      try {
+        if (typeof btn.onclick === 'function') {
+          btn.onclick();
+        } else {
+          btn.click();
+        }
+      } catch (err) {
+        log('<span style="color:#ff5555">Ошибка клика: ' + err.message + '</span>');
+      }
+    }
+  }, true);
+
+  setTimeout(unlockBottomZone, 500);
+  setTimeout(unlockBottomZone, 2000);
 })();
 </script>
 
