@@ -23113,68 +23113,67 @@ window.customStyle = {
       id: 'hubSocialBtn',
       title: '👑 КЛАНЫ, ПРЕСТИЖ И ИНФО',
       cls: 'btn btn-dark',
-      keys: ['престиж', 'кланы', 'правила', 'связь с разработчиком']
+      keys: ['престиж', 'кланы', 'правила']
     }
   ];
 
   const hubItemsMap = { hubEventsBtn: [], hubCityBtn: [], hubSocialBtn: [] };
 
   function openHub(hub) {
-  let modal = document.getElementById('hubModal') || document.getElementById('customHubModal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'customHubModal';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(5,8,20,0.92);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
-    modal.innerHTML = `
-      <div style="background:#0f172a;border:2px solid #00f0ff;border-radius:16px;width:100%;max-width:420px;max-height:80vh;overflow-y:auto;padding:18px;box-shadow:0 0 25px rgba(0,240,255,0.35);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <h3 id="customHubTitle" style="margin:0;color:#fff;font-size:18px;"></h3>
-          <button id="customHubClose" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:bold;cursor:pointer;">✕</button>
-        </div>
-        <div id="customHubContent" style="display:flex;flex-direction:column;gap:10px;"></div>
-      </div>`;
-    document.body.appendChild(modal);
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.style.display = 'none';
-    });
-    modal.querySelector('#customHubClose').onclick = () => {
-      modal.style.display = 'none';
-    };
-  }
-
-  const titleEl = modal.querySelector('#customHubTitle') || document.getElementById('hubModalTitle');
-  const contentEl = modal.querySelector('#customHubContent') || document.getElementById('hubModalContent');
-
-  if (titleEl) titleEl.textContent = hub.title;
-  if (contentEl) {
-    contentEl.innerHTML = '';
-    const items = hubItemsMap[hub.id] || [];
-    if (items.length === 0) {
-      contentEl.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:12px;">Разделы загружаются...</div>';
-    }
-    items.forEach(origEl => {
-      const clone = origEl.cloneNode(true);
-      clone.classList.remove('hidden');
-      clone.style.display = '';
-      clone.onclick = (e) => {
-        e.stopPropagation();
+    let modal = document.getElementById('hubModal') || document.getElementById('customHubModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'customHubModal';
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(5,8,20,0.92);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+      modal.innerHTML = `
+        <div style="background:#0f172a;border:2px solid #00f0ff;border-radius:16px;width:100%;max-width:420px;max-height:80vh;overflow-y:auto;padding:18px;box-shadow:0 0 25px rgba(0,240,255,0.35);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <h3 id="customHubTitle" style="margin:0;color:#fff;font-size:18px;"></h3>
+            <button id="customHubClose" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:bold;cursor:pointer;">✕</button>
+          </div>
+          <div id="customHubContent" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>`;
+      document.body.appendChild(modal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.style.display = 'none';
+      });
+      modal.querySelector('#customHubClose').onclick = () => {
         modal.style.display = 'none';
-        // Временно возвращаем видимость оригиналу на 1 тик, чтобы WebView гарантированно засчитал клик
-        origEl.style.display = 'block';
-        if (typeof origEl.onclick === 'function') {
-          origEl.onclick(e);
-        } else {
-          origEl.click();
-        }
-        origEl.style.display = 'none';
       };
-      contentEl.appendChild(clone);
-    });
-  }
+    }
 
-  modal.classList.remove('hidden');
-  modal.style.display = 'flex';
-}
+    const titleEl = modal.querySelector('#customHubTitle') || document.getElementById('hubModalTitle');
+    const contentEl = modal.querySelector('#customHubContent') || document.getElementById('hubModalContent');
+
+    if (titleEl) titleEl.textContent = hub.title;
+    if (contentEl) {
+      contentEl.innerHTML = '';
+      const items = hubItemsMap[hub.id] || [];
+      if (items.length === 0) {
+        contentEl.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:12px;">Разделы загружаются...</div>';
+      }
+      items.forEach(origEl => {
+        const clone = origEl.cloneNode(true);
+        clone.classList.remove('hidden');
+        clone.style.display = '';
+        clone.onclick = (e) => {
+          e.stopPropagation();
+          modal.style.display = 'none';
+          origEl.style.display = 'block';
+          if (typeof origEl.onclick === 'function') {
+            origEl.onclick(e);
+          } else {
+            origEl.click();
+          }
+          origEl.style.display = 'none';
+        };
+        contentEl.appendChild(clone);
+      });
+    }
+
+    modal.classList.remove('hidden');
+    modal.style.display = 'flex';
+  }
 
   function organizeMainMenu() {
     const main = Array.from(document.querySelectorAll('.screen')).find(s =>
@@ -23182,12 +23181,10 @@ window.customStyle = {
     );
     if (!main) return;
 
-    // 1. Создаём 3 кнопки-хаба сразу после «Гаража»
     const anchor = Array.from(main.querySelectorAll('button')).find(b =>
       (b.innerText || '').toLowerCase().includes('гараж')
     ) || main.lastElementChild;
 
-    // Фиксируем точку вставки один раз — иначе порядок хабов переворачивается
     const refNode = (anchor && anchor.parentNode) ? anchor.nextSibling : null;
 
     HUBS.forEach(hub => {
@@ -23204,24 +23201,21 @@ window.customStyle = {
       }
     });
 
-    // 2. Собираем и аккуратно скрываем лишние кнопки в главном меню
     HUBS.forEach(h => { hubItemsMap[h.id] = []; });
 
     Array.from(main.children).forEach(el => {
       if (HUBS.some(h => h.id === el.id)) return;
       if (el.id === 'claimAllMainBtn' || el.id === 'nyGiftBadge') return;
-
-      // Блок с инпутом (поиск игрока) не трогаем — он остаётся в главном меню
       if (el.querySelector('input')) return;
 
       const txt = (el.innerText || '').toLowerCase();
 
-      // Не трогаем главные кнопки игры и саму ёлку
       if (txt.includes('играть') || txt.includes('бесконечный') ||
           txt.includes('новогодняя ёлка') || txt.includes('зимнее событие') ||
           txt.includes('награды (задания') || txt.includes('режимы (') ||
           txt.includes('онлайн (') || txt.includes('магазин') ||
-          txt.includes('гараж') || txt.includes('серия побед')) {
+          txt.includes('гараж') || txt.includes('серия побед') ||
+          txt.includes('связь с разработчиком')) {
         return;
       }
 
@@ -23234,7 +23228,6 @@ window.customStyle = {
       }
     });
 
-    // 3. Обновляем бейджи на кнопках-хабах (например, если Путник в городе!)
     const evBtn = document.getElementById('hubEventsBtn');
     if (evBtn) {
       const hasTraveler = hubItemsMap.hubEventsBtn.some(el =>
@@ -23244,7 +23237,6 @@ window.customStyle = {
     }
   }
 
-  // Закрытие окна по клику на тёмный фон
   const modalBg = document.getElementById('menuHubModal');
   if (modalBg) {
     modalBg.addEventListener('click', (e) => {
@@ -24185,7 +24177,7 @@ window.NeonCyberBrain = (function() {
     '🎄 Какие события идут сейчас?',
     '🏷 Скидки на машины сейчас',
     '💰 Как мне заработать денег?',
-    '👾 Как победить босса?',
+    '?? Как победить босса?',
     '🎁 Где спрятаны подарки?'
   );
 
