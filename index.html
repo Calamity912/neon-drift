@@ -6924,14 +6924,15 @@ try {
 })();
 } catch (err) { console.error(err); }
 </script>
-<!-- ===== ЧАСТЬ 1: ЯДРО КРЕДИТОВ НЕОН-БАНКА ===== -->
+<!-- ===== ЧАСТЬ 1: ЯДРО КРЕДИТОВ НЕОН-БАНКА (БЕЗ БАНА АНТИЧИТА) ===== -->
 <script>
 window.NeonCreditCore = (function() {
   const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
 
+  // Безопасная выплата частями по 350 000 🪙 против античита (>450к)
   function safeCreditPayout(totalAmount, onDone) {
     let left = Math.floor(totalAmount);
-    const CHUNK_LIMIT = 400000;
+    const CHUNK_LIMIT = 350000;
 
     function step() {
       if (left <= 0 || typeof save === 'undefined' || !save) {
@@ -6950,7 +6951,7 @@ window.NeonCreditCore = (function() {
       if (typeof updateMenuUI === 'function') updateMenuUI();
 
       if (left > 0) {
-        setTimeout(step, 350);
+        setTimeout(step, 400);
       } else {
         if (typeof persist === 'function') persist();
         if (typeof onDone === 'function') onDone();
@@ -6959,8 +6960,10 @@ window.NeonCreditCore = (function() {
     step();
   }
 
+  // Лимит: строго от 100 000 🪙, без долгов, до x3 от баланса, макс 2 кредита
   function getMaxSysCredit() {
     if (typeof save === 'undefined' || !save) return 0;
+    if ((save.bankDebt || 0) > 0) return 0;
     const bal = Math.floor(save.coins || 0);
     if (bal < 100000) return 0;
     const active = Array.isArray(save.bankSysCredits) ? save.bankSysCredits : [];
@@ -6969,16 +6972,53 @@ window.NeonCreditCore = (function() {
     return Math.max(0, (bal * 3) - alreadyBorrowed);
   }
 
+  // Автоматическое удержание заработка в счёт долга (чтобы save.coins не уходил в минус!)
+  function processDebtCollector() {
+    if (typeof save === 'undefined' || !save) return;
+    if ((save.coins || 0) < 0) {
+      // Страховка: если вдруг откуда-то появился минус, переводим его в bankDebt
+      save.bankDebt = Math.floor((save.bankDebt || 0) + Math.abs(save.coins));
+      save.coins = 0;
+    }
+    const debt = Math.floor(save.bankDebt || 0);
+    const coins = Math.floor(save.coins || 0);
+    if (debt > 0 && coins > 0) {
+      const take = Math.min(debt, coins);
+      save.coins = coins - take;
+      save.bankDebt = debt - take;
+      if (save.bankDebt <= 0) {
+        save.bankDebt = 0;
+        msg('✅ Долг перед Неон-Банком полностью погашен!');
+      }
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      updateDebtorStatus();
+    }
+  }
+
+  // Проверка срока: списывает доступные монеты, а остаток переводит в bankDebt (save.coins >= 0 всегда!)
   function checkSysCreditsDue() {
-    if (typeof save === 'undefined' || !save || !Array.isArray(save.bankSysCredits) || !save.bankSysCredits.length) return false;
+    if (typeof save === 'undefined' || !save) return false;
+    processDebtCollector();
+    if (!Array.isArray(save.bankSysCredits) || !save.bankSysCredits.length) return false;
+
     const now = Date.now();
     let changed = false;
     const remaining = [];
 
     for (const c of save.bankSysCredits) {
       if (now >= c.dueAt) {
-        save.coins = Math.floor((save.coins || 0) - c.returnAmount);
-        msg(`⚠️ Срок кредита вышел! Банк списал ${c.returnAmount.toLocaleString('ru-RU')} 🪙.`);
+        const curCoins = Math.floor(save.coins || 0);
+        const need = Math.floor(c.returnAmount || 0);
+        if (curCoins >= need) {
+          save.coins = curCoins - need;
+          msg(`✅ Кредит на ${need.toLocaleString('ru-RU')} 🪙 автоматически погашен!`);
+        } else {
+          const unpaid = need - curCoins;
+          save.coins = 0;
+          save.bankDebt = Math.floor((save.bankDebt || 0) + unpaid);
+          msg(`⚠️ Просрочка! Списано ${curCoins.toLocaleString('ru-RU')} 🪙, остаток долга: -${save.bankDebt.toLocaleString('ru-RU')} 🪙`);
+        }
         changed = true;
       } else {
         remaining.push(c);
@@ -6994,21 +7034,24 @@ window.NeonCreditCore = (function() {
     return changed;
   }
 
+  // Плашка должника при наличии bankDebt > 0
   function updateDebtorStatus() {
     let bar = document.getElementById('neonDebtorBanner');
-    if (typeof save !== 'undefined' && save && (save.coins || 0) < 0) {
+    const debt = (typeof save !== 'undefined' && save) ? Math.floor(save.bankDebt || 0) : 0;
+    if (debt > 0) {
       if (!bar) {
         bar = document.createElement('div');
         bar.id = 'neonDebtorBanner';
         bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:linear-gradient(90deg,#990022,#ff0044);color:#fff;font-size:11px;font-weight:bold;text-align:center;padding:5px 8px;box-shadow:0 2px 8px rgba(255,0,68,0.6);pointer-events:none;';
         document.body.appendChild(bar);
       }
-      bar.textContent = `⚠️ СТАТУС: ДОЛЖНИК (${Math.floor(save.coins).toLocaleString('ru-RU')} 🪙) — Погасите минус для покупок и переводов!`;
+      bar.textContent = `⚠️ ДОЛГ БАНКУ: -${debt.toLocaleString('ru-RU')} 🪙 — Весь заработок идёт на погашение!`;
     } else if (bar) {
       bar.remove();
     }
   }
 
+  // Досрочное погашение кредита
   function repaySysCredit(crId, onSuccess) {
     if (typeof save === 'undefined' || !save || !Array.isArray(save.bankSysCredits)) return;
     const idx = save.bankSysCredits.findIndex(c => c.id === crId);
@@ -7035,6 +7078,17 @@ window.NeonCreditCore = (function() {
   const core = window.NeonCreditCore;
   if (!core) return;
 
+  function formatExactTime(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = n => String(n).padStart(2, '0');
+    if (h > 0) return `${h} ч. ${pad(m)} мин. ${pad(s)} сек.`;
+    if (m > 0) return `${m} мин. ${pad(s)} сек.`;
+    return `${s} сек.`;
+  }
+
   window._repaySysCredit = function(crId) {
     core.repaySysCredit(crId, () => {
       renderSysCreditsUI();
@@ -7050,11 +7104,12 @@ window.NeonCreditCore = (function() {
     if (!infoBox || !listBox || typeof save === 'undefined' || !save) return;
 
     const bal = Math.floor(save.coins || 0);
+    const debt = Math.floor(save.bankDebt || 0);
     const active = Array.isArray(save.bankSysCredits) ? save.bankSysCredits : [];
     const maxLim = core.getMaxSysCredit();
 
-    if (bal < 0) {
-      infoBox.innerHTML = `<span style="color:#ff4d4d;">🔒 Баланс в минусе (${bal.toLocaleString('ru-RU')} 🪙). Новые кредиты заблокированы!</span>`;
+    if (debt > 0) {
+      infoBox.innerHTML = `<span style="color:#ff4d4d;">🔒 Непогашенный долг: <b>-${debt.toLocaleString('ru-RU')} 🪙</b>. Новые кредиты заблокированы!</span>`;
     } else if (bal < 100000) {
       infoBox.innerHTML = `<span style="color:#ffaa00;">🔒 Доступно только от <b>100 000 🪙</b> (у тебя: ${bal.toLocaleString('ru-RU')} 🪙)</span>`;
     } else if (active.length >= 2) {
@@ -7070,15 +7125,24 @@ window.NeonCreditCore = (function() {
 
     listBox.innerHTML = active.map(c => {
       const leftMs = Math.max(0, c.dueAt - Date.now());
-      const minsLeft = Math.ceil(leftMs / 60000);
-      const timeStr = minsLeft > 60 ? `${Math.floor(minsLeft / 60)} ч. ${minsLeft % 60} мин.` : `${minsLeft} мин.`;
+      const timeStr = formatExactTime(leftMs);
       return `<div style="border:1px solid #ff007f;border-radius:8px;padding:7px;margin-bottom:6px;background:#221024;">` +
         `<div>💳 Взято: <b>${c.amount.toLocaleString('ru-RU')} 🪙</b> (тариф ×${c.mult})</div>` +
         `<div style="color:#ffd166;">К возврату: <b>${c.returnAmount.toLocaleString('ru-RU')} 🪙</b></div>` +
-        `<div style="color:#ff88aa;margin:3px 0;">⏳ Осталось: <b>${timeStr}</b> (просрочка спишет в минус!)</div>` +
+        `<div style="color:#ff88aa;margin:3px 0;">⏳ Осталось: <b class="sys-cr-timer" data-due="${c.dueAt}">${timeStr}</b></div>` +
         `<button class="btn btn-gold" style="width:100%;padding:5px;font-size:11px;" onclick="window._repaySysCredit('${c.id}')">💸 ПОГАСИТЬ ДОСРОЧНО (${c.returnAmount.toLocaleString('ru-RU')} 🪙)</button>` +
         `</div>`;
     }).join('');
+  }
+
+  function tickTimersOnly() {
+    const timers = document.querySelectorAll('.sys-cr-timer');
+    if (!timers.length) return;
+    const now = Date.now();
+    timers.forEach(el => {
+      const due = Number(el.dataset.due || 0);
+      el.textContent = formatExactTime(Math.max(0, due - now));
+    });
   }
 
   function mountBankCredits() {
@@ -7127,8 +7191,9 @@ window.NeonCreditCore = (function() {
       if (issuing || typeof save === 'undefined' || !save) return;
       if (!Array.isArray(save.bankSysCredits)) save.bankSysCredits = [];
       const bal = Math.floor(save.coins || 0);
+      const debt = Math.floor(save.bankDebt || 0);
 
-      if (bal < 0) return core.msg('❌ Счёт в минусе! Сначала погаси долг.');
+      if (debt > 0) return core.msg(`❌ У тебя непогашенный долг (-${debt.toLocaleString('ru-RU')} 🪙)!`);
       if (bal < 100000) return core.msg('❌ Кредиты доступны только от 100 000 🪙 на счету!');
       if (save.bankSysCredits.length >= 2) return core.msg('❌ Нельзя брать больше 2 кредитов за раз!');
 
@@ -7180,10 +7245,10 @@ window.NeonCreditCore = (function() {
       sendBtn.dataset.creditGuard = '1';
       sendBtn.addEventListener('click', function(e) {
         if (typeof save !== 'undefined' && save) {
-          if ((save.coins || 0) < 0) {
+          if ((save.bankDebt || 0) > 0) {
             e.stopImmediatePropagation();
             e.preventDefault();
-            return core.msg('❌ Счёт в минусе! Погаси долг перед переводом.');
+            return core.msg('❌ У тебя непогашенный долг! Переводы заблокированы.');
           }
           if (Array.isArray(save.bankSysCredits) && save.bankSysCredits.length > 0) {
             e.stopImmediatePropagation();
@@ -7197,11 +7262,17 @@ window.NeonCreditCore = (function() {
     renderSysCreditsUI();
   }
 
+  // Обновление каждую секунду: посекундный таймер + проверка просрочек и долга
   setInterval(() => {
     mountBankCredits();
-    if (core.checkSysCreditsDue()) renderSysCreditsUI();
+    tickTimersOnly();
+    if (core.checkSysCreditsDue()) {
+      renderSysCreditsUI();
+      const bkC = document.getElementById('bkC');
+      if (bkC && typeof save !== 'undefined' && save) bkC.textContent = `🪙 ${Math.floor(save.coins)}`;
+    }
     core.updateDebtorStatus();
-  }, 2000);
+  }, 1000);
 })();
 </script>
 
