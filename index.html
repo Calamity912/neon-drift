@@ -7161,7 +7161,6 @@ window.NeonCreditCore = (function() {
       '<input id="sysCrAmt" type="number" class="profile-input" min="1000" placeholder="Сумма кредита" style="margin:0;flex:1;">' +
       '<button class="btn btn-dark" id="sysCrMaxBtn" style="padding:0 10px;font-size:11px;">МАКС (x3)</button></div>' +
       '<select id="sysCrPlan" style="width:100%;padding:8px;margin:4px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #ff007f;">' +
-      '<option value="1:1.2">🧪 1 минута (тест) ➔ вернуть ×1.2 (+20%)</option>' +
       '<option value="60:1.5">⏳ 1 час ➔ вернуть ×1.5 (+50%)</option>' +
       '<option value="360:2.0">⏳ 6 часов ➔ вернуть ×2.0 (+100%)</option>' +
       '<option value="720:2.5">⏳ 12 часов ➔ вернуть ×2.5 (+150%)</option>' +
@@ -7262,7 +7261,8 @@ window.NeonCreditCore = (function() {
     renderSysCreditsUI();
   }
 
-  // Обновление каждую секунду: посекундный таймер + проверка просрочек и долга
+  window._renderSysCreditsUI = renderSysCreditsUI;
+
   setInterval(() => {
     mountBankCredits();
     tickTimersOnly();
@@ -7273,6 +7273,78 @@ window.NeonCreditCore = (function() {
     }
     core.updateDebtorStatus();
   }, 1000);
+})();
+</script>
+<!-- ===== ЧАСТЬ 3: ТЕСТ КРЕДИТОВ В АДМИН-ПАНЕЛИ ===== -->
+<script>
+(function initAdminCreditTestTools() {
+  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+
+  function injectAdminCreditBtns() {
+    if (document.getElementById('admCreditTestWrap')) return;
+    const allBtns = Array.from(document.querySelectorAll('button'));
+    const anchorBtn = allBtns.find(b => (b.textContent || '').includes('СЛЕДУЮЩИЙ ДЕНЬ КАЛЕНДАРЯ'));
+    if (!anchorBtn || !anchorBtn.parentElement) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'admCreditTestWrap';
+    wrap.style.cssText = 'display:flex;gap:5px;width:100%;margin:5px 0;';
+
+    const btn1Min = document.createElement('button');
+    btn1Min.className = 'btn btn-gold';
+    btn1Min.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;';
+    btn1Min.textContent = '🧪 КРЕДИТ НА 1 МИН';
+    btn1Min.onclick = () => {
+      if (typeof save === 'undefined' || !save) return;
+      if (!Array.isArray(save.bankSysCredits)) save.bankSysCredits = [];
+
+      if (save.bankSysCredits.length > 0) {
+        save.bankSysCredits.forEach(c => { c.dueAt = Date.now() + 60000; });
+        if (typeof persist === 'function') persist();
+        if (typeof window._renderSysCreditsUI === 'function') window._renderSysCreditsUI();
+        msg('🧪 Таймер активных кредитов переведён на 1 минуту!');
+      } else {
+        const testAmt = 100000;
+        const retAmt = 120000;
+        save.bankSysCredits.push({
+          id: 'syscr_adm_' + Date.now(),
+          amount: testAmt,
+          returnAmount: retAmt,
+          mult: 1.2,
+          timeLabel: '1 мин. (админ-тест)',
+          dueAt: Date.now() + 60000
+        });
+        if (window.NeonCreditCore && typeof window.NeonCreditCore.safeCreditPayout === 'function') {
+          window.NeonCreditCore.safeCreditPayout(testAmt, () => {
+            if (typeof window._renderSysCreditsUI === 'function') window._renderSysCreditsUI();
+            msg('🧪 Выдан тестовый кредит 100 000 🪙 на 1 минуту (вернуть 120 000 🪙)!');
+          });
+        }
+      }
+    };
+
+    const btnClearDebt = document.createElement('button');
+    btnClearDebt.className = 'btn btn-dark';
+    btnClearDebt.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;';
+    btnClearDebt.textContent = '🧹 СНЯТЬ ДОЛГ БАНКА';
+    btnClearDebt.onclick = () => {
+      if (typeof save === 'undefined' || !save) return;
+      save.bankDebt = 0;
+      save.bankSysCredits = [];
+      if (typeof persist === 'function') persist();
+      if (window.NeonCreditCore && typeof window.NeonCreditCore.updateDebtorStatus === 'function') {
+        window.NeonCreditCore.updateDebtorStatus();
+      }
+      if (typeof window._renderSysCreditsUI === 'function') window._renderSysCreditsUI();
+      msg('✅ Долг и активные кредиты очищены!');
+    };
+
+    wrap.appendChild(btn1Min);
+    wrap.appendChild(btnClearDebt);
+    anchorBtn.insertAdjacentElement('afterend', wrap);
+  }
+
+  setInterval(injectAdminCreditBtns, 1500);
 })();
 </script>
 
