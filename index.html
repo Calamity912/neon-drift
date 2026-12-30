@@ -7276,18 +7276,6 @@ window.NeonCreditCore = (function() {
 })();
 </script>
 
-<script>
-setTimeout(() => {
-  localStorage.clear();
-  if (typeof save !== 'undefined' && save) {
-    save.banned = false;
-    save.banUntil = 0;
-    if ((save.coins || 0) < 0) save.coins = 500000;
-    if (typeof persist === 'function') persist();
-  }
-}, 500);
-</script>
-
 <!-- ===== ФИКС КНОПКИ "ОБНУЛИТЬ ПРОГРЕСС ИГРОКА" v3 ===== -->
 <script>
 try {
