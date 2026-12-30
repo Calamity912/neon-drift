@@ -6924,427 +6924,377 @@ try {
 })();
 } catch (err) { console.error(err); }
 </script>
-<!-- ===== ЧАСТЬ 1: ЯДРО КРЕДИТОВ НЕОН-БАНКА (БЕЗ БАНА АНТИЧИТА) ===== -->
+<!-- ===== ЧАСТЬ 1: КИБЕР-БАНКИР (СТИЛИ И АНИМАЦИЯ SVG) ===== -->
+<style>
+  @keyframes ndBankBotFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
+  @keyframes ndBankBotShake {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    25% { transform: translate(-4px, 2px) rotate(-6deg); }
+    50% { transform: translate(4px, -2px) rotate(6deg); }
+    75% { transform: translate(-3px, -1px) rotate(-4deg); }
+  }
+  #ndBankBotBox {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 340px;
+    margin: 4px auto 10px;
+    padding: 10px 14px;
+    background: linear-gradient(135deg, rgba(10, 28, 45, 0.94), rgba(6, 18, 32, 0.96));
+    border: 1px solid rgba(0, 255, 136, 0.45);
+    border-radius: 16px;
+    box-shadow: 0 0 18px rgba(0, 255, 136, 0.18);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
+  }
+  #ndBankBotBox.angry {
+    border-color: rgba(255, 170, 0, 0.75);
+    box-shadow: 0 0 20px rgba(255, 170, 0, 0.28);
+  }
+  #ndBankBotBox.panic {
+    border-color: rgba(255, 60, 95, 0.85);
+    box-shadow: 0 0 24px rgba(255, 60, 95, 0.4);
+  }
+  #ndBankBotAvatar {
+    width: 56px;
+    height: 62px;
+    min-width: 56px;
+    animation: ndBankBotFloat 2.8s ease-in-out infinite;
+    filter: drop-shadow(0 0 8px rgba(0, 255, 136, 0.65));
+  }
+  #ndBankBotBox.shake #ndBankBotAvatar {
+    animation: ndBankBotShake 0.28s ease-in-out;
+  }
+  #ndBankBotBubble {
+    flex: 1;
+    text-align: left;
+  }
+  #ndBankBotName {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.8px;
+    color: #00ff88;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+  }
+  #ndBankBotBox.angry #ndBankBotName { color: #ffd166; }
+  #ndBankBotBox.panic #ndBankBotName { color: #ff4d6d; }
+  #ndBankBotText {
+    font-size: 13px;
+    line-height: 1.35;
+    color: #eef6ff;
+  }
+</style>
+
 <script>
-window.NeonCreditCore = (function() {
-  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+window.renderBankBotSvg = function(mood) {
+  const color = mood === 'panic' ? '#ff4d6d' : (mood === 'angry' ? '#ffd166' : '#00ff88');
+  const flameOuter = mood === 'panic' ? '#ff3b5c' : (mood === 'angry' ? '#ff9900' : '#00d97e');
+  const flameInner = mood === 'panic' ? '#fff066' : '#ffffff';
 
-  // Безопасная выплата частями по 350 000 🪙 против античита (>450к)
-  function safeCreditPayout(totalAmount, onDone) {
-    let left = Math.floor(totalAmount);
-    const CHUNK_LIMIT = 350000;
+  const eyes = mood === 'panic'
+    ? '<path d="M29 38L37 44M37 38L29 44M63 38L71 44M71 38L63 44" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/>'
+    : (mood === 'angry'
+      ? '<path d="M28 39L39 43M72 39L61 43" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/><circle cx="34" cy="45" r="3" fill="' + color + '"/><circle cx="66" cy="45" r="3" fill="' + color + '"/>'
+      : '<rect x="28" y="38" width="12" height="8" rx="4" fill="' + color + '"/><rect x="60" y="38" width="12" height="8" rx="4" fill="' + color + '"/>');
+  const mouth = mood === 'panic'
+    ? '<ellipse cx="50" cy="59" rx="9" ry="5" stroke="' + color + '" stroke-width="3"/>'
+    : (mood === 'angry'
+      ? '<path d="M38 61Q50 53 62 61" stroke="' + color + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+      : '<path d="M38 57Q50 65 62 57" stroke="' + color + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>');
 
+  return `
+    <svg viewBox="0 0 100 112" fill="none" xmlns="http://w3.org" style="overflow:visible;">
+      <style>
+        @keyframes ndBankJetFlame {
+          0%, 100% { transform: scaleY(1) scaleX(1); opacity: 0.95; }
+          50% { transform: scaleY(1.32) scaleX(0.86); opacity: 0.78; }
+        }
+        .nd-bank-jet-fire {
+          transform-origin: 50px 76px;
+          animation: ndBankJetFlame 0.22s ease-in-out infinite;
+        }
+      </style>
+      <path d="M18 46L6 58V72L18 68Z" fill="#0d2b24" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M82 46L94 58V72L82 68Z" fill="#0d2b24" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="24" y="72" width="14" height="6" rx="2" fill="#0b241e" stroke="${color}" stroke-width="2.5"/>
+      <rect x="62" y="72" width="14" height="6" rx="2" fill="#0b241e" stroke="${color}" stroke-width="2.5"/>
+      <g class="nd-bank-jet-fire">
+        <path d="M25 78L31 104L37 78Z" fill="${flameOuter}"/>
+        <path d="M28 78L31 94L34 78Z" fill="${flameInner}"/>
+        <path d="M63 78L69 104L75 78Z" fill="${flameOuter}"/>
+        <path d="M66 78L69 94L72 78Z" fill="${flameInner}"/>
+      </g>
+      <line x1="50" y1="6" x2="50" y2="18" stroke="${color}" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="50" cy="6" r="4.5" fill="${color}"/>
+      <rect x="18" y="18" width="64" height="54" rx="16" fill="#081c18" stroke="${color}" stroke-width="4"/>
+      <rect x="10" y="36" width="8" height="16" rx="4" fill="${color}"/>
+      <rect x="82" y="36" width="8" height="16" rx="4" fill="${color}"/>
+      ${eyes}
+      ${mouth}
+    </svg>
+  `;
+};
+</script>
+<!-- ===== ЧАСТЬ 2: КИБЕР-БАНКИР (ФРАЗЫ, ПАСХАЛКА 3% И КД 15С) ===== -->
+<script>
+(function() {
+  const calmPhrases = [
+    'Привет! Нужен кредит, перевод или вклад в сейф?',
+    'Кредиты доступны от 100 000 🪙 — лимит до ×3 от баланса!',
+    'Не забудь вернуть кредит вовремя, иначе уйдёшь в долг!',
+    'Пока висит кредит или долг, переводы игрокам заморожены!',
+    'Положи монеты в «Сейф» на 24 часа и забери +12% без риска!',
+    'Не переводи больше 450 000 🪙 за раз, чтобы не сработал античит!'
+  ];
+  const annoyPhrases = [
+    'Эй, я тебе не терминал оплаты! Не тыкай в меня!',
+    'Ай! Осторожнее, у меня сбивается курс валют!',
+    'Не нажимай так сильно, сенсоры перегреваются!',
+    'Я уважаемый Кибер-Банкир, а не кнопка «Перевести»!',
+    'Прекрати! Сейф сейчас заблокируется на проверку!'
+  ];
+  const panicPhrases = [
+    'ТРЕВОГА! Перегрузка банковского ядра 99%!',
+    'ХВАТИТ! Я сейчас задымлюсь и спишу комиссию!',
+    'НЕ ТЫКАЙ! Система безопасности на грани сбоя!',
+    'Остановись! Мой хранилищный сейф сейчас лопнет!',
+    'КРИТИЧЕСКИЙ СБОЙ! Перегрев банковских схем!'
+  ];
+  const afterRewardPhrases = [
+    'Я уже выдал тебе щедрый кэшбэк! Отстань!',
+    'Хватит тыкать, или я выгоню тебя из банка на 15 сек!',
+    'Касса пуста! Ещё немного — и охрана закроет дверь!',
+    'Последнее предупреждение! Не ломай стойку банка!',
+    'ОХРАНА! Клиент буянит в отделении Неон-Банка!'
+  ];
+
+  let botClicks = 0;
+  let postRewardClicks = 0;
+  const COOLDOWN_KEY = 'nd_bank_kick_until';
+  const REWARD_KEY = 'nd_bank_bot_50_reward';
+
+  window.ndResetBankBot = function() {
+    botClicks = 0;
+    postRewardClicks = 0;
+    localStorage.removeItem(REWARD_KEY);
+    localStorage.removeItem(COOLDOWN_KEY);
+    const box = document.getElementById('ndBankBotBox');
+    const avatar = document.getElementById('ndBankBotAvatar');
+    const nameEl = document.getElementById('ndBankBotName');
+    const textEl = document.getElementById('ndBankBotText');
+    if (box) box.className = '';
+    if (avatar && typeof window.renderBankBotSvg === 'function') avatar.innerHTML = window.renderBankBotSvg('calm');
+    if (nameEl) nameEl.textContent = '🤖 Кибер-Банкир';
+    if (textEl) textEl.textContent = 'Привет! Нужен кредит, перевод или вклад в сейф?';
+  };
+
+  function paySafeCashback(totalBonus) {
+    if (window.NeonCreditCore && typeof window.NeonCreditCore.safeCreditPayout === 'function') {
+      window.NeonCreditCore.safeCreditPayout(totalBonus, () => {
+        const bkC = document.getElementById('bkC');
+        if (bkC && typeof save !== 'undefined' && save) bkC.textContent = `🪙 ${Math.floor(save.coins)}`;
+      });
+      return;
+    }
+    let left = Math.floor(totalBonus);
     function step() {
       if (left <= 0 || typeof save === 'undefined' || !save) {
         if (typeof persist === 'function') persist();
         if (typeof updateMenuUI === 'function') updateMenuUI();
-        if (typeof onDone === 'function') onDone();
+        const bkC = document.getElementById('bkC');
+        if (bkC && save) bkC.textContent = `🪙 ${Math.floor(save.coins)}`;
         return;
       }
-      const part = Math.min(left, CHUNK_LIMIT);
+      const part = Math.min(left, 350000);
       left -= part;
-
-      window._bankSafeIncomeUntil = Date.now() + 10000;
+      window._bankSafeIncomeUntil = Date.now() + 8000;
       window._bankLastSafeAmount = (window._bankLastSafeAmount || 0) + part;
-
-      save.coins = Math.floor((save.coins || 0) + part);
+      save.coins = Math.floor((Number(save.coins) || 0) + part);
       if (typeof updateMenuUI === 'function') updateMenuUI();
-
-      if (left > 0) {
-        setTimeout(step, 400);
-      } else {
+      if (left > 0) setTimeout(step, 350);
+      else {
         if (typeof persist === 'function') persist();
-        if (typeof onDone === 'function') onDone();
+        const bkC = document.getElementById('bkC');
+        if (bkC) bkC.textContent = `🪙 ${Math.floor(save.coins)}`;
       }
     }
     step();
   }
 
-  // Лимит: строго от 100 000 🪙, без долгов, до x3 от баланса, макс 2 кредита
-  function getMaxSysCredit() {
-    if (typeof save === 'undefined' || !save) return 0;
-    if ((save.bankDebt || 0) > 0) return 0;
-    const bal = Math.floor(save.coins || 0);
-    if (bal < 100000) return 0;
-    const active = Array.isArray(save.bankSysCredits) ? save.bankSysCredits : [];
-    if (active.length >= 2) return 0;
-    const alreadyBorrowed = active.reduce((sum, c) => sum + (c.amount || 0), 0);
-    return Math.max(0, (bal * 3) - alreadyBorrowed);
+  function getBankCooldownLeft() {
+    const until = Number(localStorage.getItem(COOLDOWN_KEY) || 0);
+    const left = Math.ceil((until - Date.now()) / 1000);
+    return left > 0 ? left : 0;
   }
 
-  // Автоматическое удержание заработка в счёт долга (чтобы save.coins не уходил в минус!)
-  function processDebtCollector() {
-    if (typeof save === 'undefined' || !save) return;
-    if ((save.coins || 0) < 0) {
-      // Страховка: если вдруг откуда-то появился минус, переводим его в bankDebt
-      save.bankDebt = Math.floor((save.bankDebt || 0) + Math.abs(save.coins));
-      save.coins = 0;
-    }
-    const debt = Math.floor(save.bankDebt || 0);
-    const coins = Math.floor(save.coins || 0);
-    if (debt > 0 && coins > 0) {
-      const take = Math.min(debt, coins);
-      save.coins = coins - take;
-      save.bankDebt = debt - take;
-      if (save.bankDebt <= 0) {
-        save.bankDebt = 0;
-        msg('✅ Долг перед Неон-Банком полностью погашен!');
-      }
-      if (typeof persist === 'function') persist();
-      if (typeof updateMenuUI === 'function') updateMenuUI();
-      updateDebtorStatus();
-    }
-  }
-
-  // Проверка срока: списывает доступные монеты, а остаток переводит в bankDebt (save.coins >= 0 всегда!)
-  function checkSysCreditsDue() {
-    if (typeof save === 'undefined' || !save) return false;
-    processDebtCollector();
-    if (!Array.isArray(save.bankSysCredits) || !save.bankSysCredits.length) return false;
-
-    const now = Date.now();
-    let changed = false;
-    const remaining = [];
-
-    for (const c of save.bankSysCredits) {
-      if (now >= c.dueAt) {
-        const curCoins = Math.floor(save.coins || 0);
-        const need = Math.floor(c.returnAmount || 0);
-        if (curCoins >= need) {
-          save.coins = curCoins - need;
-          msg(`✅ Кредит на ${need.toLocaleString('ru-RU')} 🪙 автоматически погашен!`);
-        } else {
-          const unpaid = need - curCoins;
-          save.coins = 0;
-          save.bankDebt = Math.floor((save.bankDebt || 0) + unpaid);
-          msg(`⚠️ Просрочка! Списано ${curCoins.toLocaleString('ru-RU')} 🪙, остаток долга: -${save.bankDebt.toLocaleString('ru-RU')} 🪙`);
-        }
-        changed = true;
-      } else {
-        remaining.push(c);
-      }
-    }
-
-    if (changed) {
-      save.bankSysCredits = remaining;
-      if (typeof persist === 'function') persist();
-      if (typeof updateMenuUI === 'function') updateMenuUI();
-      updateDebtorStatus();
-    }
-    return changed;
-  }
-
-  // Плашка должника при наличии bankDebt > 0
-  function updateDebtorStatus() {
-    let bar = document.getElementById('neonDebtorBanner');
-    const debt = (typeof save !== 'undefined' && save) ? Math.floor(save.bankDebt || 0) : 0;
-    if (debt > 0) {
-      if (!bar) {
-        bar = document.createElement('div');
-        bar.id = 'neonDebtorBanner';
-        bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:linear-gradient(90deg,#990022,#ff0044);color:#fff;font-size:11px;font-weight:bold;text-align:center;padding:5px 8px;box-shadow:0 2px 8px rgba(255,0,68,0.6);pointer-events:none;';
-        document.body.appendChild(bar);
-      }
-      bar.textContent = `⚠️ ДОЛГ БАНКУ: -${debt.toLocaleString('ru-RU')} 🪙 — Весь заработок идёт на погашение!`;
-    } else if (bar) {
-      bar.remove();
-    }
-  }
-
-  // Досрочное погашение кредита
-  function repaySysCredit(crId, onSuccess) {
-    if (typeof save === 'undefined' || !save || !Array.isArray(save.bankSysCredits)) return;
-    const idx = save.bankSysCredits.findIndex(c => c.id === crId);
-    if (idx === -1) return;
-    const c = save.bankSysCredits[idx];
-    if ((save.coins || 0) < c.returnAmount) {
-      return msg(`❌ Не хватает монет! Нужно ${c.returnAmount.toLocaleString('ru-RU')} 🪙.`);
-    }
-    save.coins = Math.floor(save.coins - c.returnAmount);
-    save.bankSysCredits.splice(idx, 1);
-    if (typeof persist === 'function') persist();
-    if (typeof updateMenuUI === 'function') updateMenuUI();
-    updateDebtorStatus();
-    if (typeof onSuccess === 'function') onSuccess();
-    msg(`✅ Кредит на ${c.returnAmount.toLocaleString('ru-RU')} 🪙 погашен!`);
-  }
-
-  return { msg, safeCreditPayout, getMaxSysCredit, checkSysCreditsDue, updateDebtorStatus, repaySysCredit };
-})();
-</script>
-<!-- ===== ЧАСТЬ 2: ИНТЕРФЕЙС КРЕДИТОВ НЕОН-БАНКА ===== -->
-<script>
-(function initNeonBankCreditsUI() {
-  const core = window.NeonCreditCore;
-  if (!core) return;
-
-  function formatExactTime(ms) {
-    const totalSec = Math.max(0, Math.ceil(ms / 1000));
-    const h = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    const pad = n => String(n).padStart(2, '0');
-    if (h > 0) return `${h} ч. ${pad(m)} мин. ${pad(s)} сек.`;
-    if (m > 0) return `${m} мин. ${pad(s)} сек.`;
-    return `${s} сек.`;
-  }
-
-  window._repaySysCredit = function(crId) {
-    core.repaySysCredit(crId, () => {
-      renderSysCreditsUI();
-      const bkC = document.getElementById('bkC');
-      if (bkC && typeof save !== 'undefined' && save) bkC.textContent = `🪙 ${Math.floor(save.coins)}`;
-    });
-  };
-
-  function renderSysCreditsUI() {
-    core.checkSysCreditsDue();
-    const infoBox = document.getElementById('sysCrLimitInfo');
-    const listBox = document.getElementById('sysCrList');
-    if (!infoBox || !listBox || typeof save === 'undefined' || !save) return;
-
-    const bal = Math.floor(save.coins || 0);
-    const debt = Math.floor(save.bankDebt || 0);
-    const active = Array.isArray(save.bankSysCredits) ? save.bankSysCredits : [];
-    const maxLim = core.getMaxSysCredit();
-
-    if (debt > 0) {
-      infoBox.innerHTML = `<span style="color:#ff4d4d;">🔒 Непогашенный долг: <b>-${debt.toLocaleString('ru-RU')} 🪙</b>. Новые кредиты заблокированы!</span>`;
-    } else if (bal < 100000) {
-      infoBox.innerHTML = `<span style="color:#ffaa00;">🔒 Доступно только от <b>100 000 🪙</b> (у тебя: ${bal.toLocaleString('ru-RU')} 🪙)</span>`;
-    } else if (active.length >= 2) {
-      infoBox.innerHTML = `<span style="color:#ffaa00;">⚠️ Максимум: <b>2 из 2</b> активных кредитов</span>`;
+  function kickPlayerFromBank() {
+    localStorage.setItem(COOLDOWN_KEY, String(Date.now() + 15000));
+    if (typeof showScreen === 'function') {
+      showScreen('mainMenu');
     } else {
-      infoBox.innerHTML = `✅ Лимит (×3): <b>${maxLim.toLocaleString('ru-RU')} 🪙</b> • Активно: <b>${active.length}/2</b>`;
+      const bankMenu = document.getElementById('neonBankMenu');
+      if (bankMenu) bankMenu.classList.add('hidden');
+      const mainMenu = document.getElementById('mainMenu');
+      if (mainMenu) mainMenu.classList.remove('hidden');
     }
-
-    if (!active.length) {
-      listBox.innerHTML = '<div style="color:#7d8bb0;">Активных кредитов нет</div>';
-      return;
-    }
-
-    listBox.innerHTML = active.map(c => {
-      const leftMs = Math.max(0, c.dueAt - Date.now());
-      const timeStr = formatExactTime(leftMs);
-      return `<div style="border:1px solid #ff007f;border-radius:8px;padding:7px;margin-bottom:6px;background:#221024;">` +
-        `<div>💳 Взято: <b>${c.amount.toLocaleString('ru-RU')} 🪙</b> (тариф ×${c.mult})</div>` +
-        `<div style="color:#ffd166;">К возврату: <b>${c.returnAmount.toLocaleString('ru-RU')} 🪙</b></div>` +
-        `<div style="color:#ff88aa;margin:3px 0;">⏳ Осталось: <b class="sys-cr-timer" data-due="${c.dueAt}">${timeStr}</b></div>` +
-        `<button class="btn btn-gold" style="width:100%;padding:5px;font-size:11px;" onclick="window._repaySysCredit('${c.id}')">💸 ПОГАСИТЬ ДОСРОЧНО (${c.returnAmount.toLocaleString('ru-RU')} 🪙)</button>` +
-        `</div>`;
-    }).join('');
   }
 
-  function tickTimersOnly() {
-    const timers = document.querySelectorAll('.sys-cr-timer');
-    if (!timers.length) return;
-    const now = Date.now();
-    timers.forEach(el => {
-      const due = Number(el.dataset.due || 0);
-      el.textContent = formatExactTime(Math.max(0, due - now));
-    });
-  }
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const isBankBtn = (btn.textContent || '').includes('БАНК') && !(btn.textContent || '').includes('ГЛАВНОЕ');
+    if (!isBankBtn) return;
 
-  function mountBankCredits() {
+    const left = getBankCooldownLeft();
+    if (left > 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof sfxCrash === 'function') sfxCrash();
+      if (typeof showToast === 'function') {
+        showToast(`🚫 Кибер-Банкир закрыл отделение! Подожди ещё ${left} сек.`);
+      }
+    }
+  }, true);
+
+  function injectBankBot() {
+    if (document.getElementById('ndBankBotBox')) return;
     const bankMenu = document.getElementById('neonBankMenu');
-    const tabCredit = document.getElementById('bkTabCredit');
-    const tabCreditBtn = document.getElementById('tabCreditBtn');
-    const sendBtn = document.getElementById('bkSend');
+    if (!bankMenu || typeof window.renderBankBotSvg !== 'function') return;
 
-    if (!bankMenu || !tabCredit || tabCredit.dataset.sysCrMounted) return;
-    tabCredit.dataset.sysCrMounted = '1';
+    const bankTitle = bankMenu.querySelector('h2');
+    if (!bankTitle || !bankTitle.parentNode) return;
 
-    tabCredit.innerHTML =
-      '<div style="font-size:12px;color:#00f0ff;font-weight:bold;margin-bottom:4px;">🏦 КРЕДИТ ОТ НЕОН-БАНКА (🪙)</div>' +
-      '<div id="sysCrLimitInfo" style="font-size:11px;color:#ffd166;margin-bottom:6px;text-align:left;"></div>' +
-      '<div style="display:flex;gap:4px;margin-bottom:5px;">' +
-      '<input id="sysCrAmt" type="number" class="profile-input" min="1000" placeholder="Сумма кредита" style="margin:0;flex:1;">' +
-      '<button class="btn btn-dark" id="sysCrMaxBtn" style="padding:0 10px;font-size:11px;">МАКС (x3)</button></div>' +
-      '<select id="sysCrPlan" style="width:100%;padding:8px;margin:4px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #ff007f;">' +
-      '<option value="60:1.5">⏳ 1 час ➔ вернуть ×1.5 (+50%)</option>' +
-      '<option value="360:2.0">⏳ 6 часов ➔ вернуть ×2.0 (+100%)</option>' +
-      '<option value="720:2.5">⏳ 12 часов ➔ вернуть ×2.5 (+150%)</option>' +
-      '<option value="1440:3.0" selected>⏳ 24 часа (1 день) ➔ вернуть ×3.0 (+200%)</option></select>' +
-      '<div id="sysCrCalc" style="font-size:11px;color:#00ff88;margin-bottom:6px;">Получишь: 0 🪙 • Вернуть: 0 🪙</div>' +
-      '<button class="btn btn-gold" id="sysCrTakeBtn" style="width:100%;">💳 ОФОРМИТЬ КРЕДИТ</button>' +
-      '<div id="sysCrList" style="margin-top:8px;text-align:left;font-size:11px;max-height:220px;overflow-y:auto;"></div>';
+    const box = document.createElement('div');
+    box.id = 'ndBankBotBox';
+    box.innerHTML = `
+      <div id="ndBankBotAvatar">${window.renderBankBotSvg('calm')}</div>
+      <div id="ndBankBotBubble">
+        <div id="ndBankBotName">🤖 Кибер-Банкир</div>
+        <div id="ndBankBotText">Привет! Нужен кредит, перевод или вклад в сейф?</div>
+      </div>
+    `;
 
-    const updCalc = () => {
-      const a = Math.max(0, Math.floor(+document.getElementById('sysCrAmt').value || 0));
-      const [, multStr] = (document.getElementById('sysCrPlan').value || '1440:3.0').split(':');
-      const mult = parseFloat(multStr) || 1.5;
-      const ret = Math.ceil(a * mult);
-      document.getElementById('sysCrCalc').textContent = `Получишь: ${a.toLocaleString('ru-RU')} 🪙 • Вернуть: ${ret.toLocaleString('ru-RU')} 🪙 (×${mult})`;
-    };
+    bankTitle.parentNode.insertBefore(box, bankTitle.nextSibling);
 
-    document.getElementById('sysCrAmt').oninput = updCalc;
-    document.getElementById('sysCrPlan').onchange = updCalc;
-    document.getElementById('sysCrMaxBtn').onclick = () => {
-      const max = core.getMaxSysCredit();
-      document.getElementById('sysCrAmt').value = max > 0 ? max : '';
-      updCalc();
-    };
+    box.onclick = () => {
+      const rewarded = localStorage.getItem(REWARD_KEY) === '1';
 
-    let issuing = false;
-    document.getElementById('sysCrTakeBtn').onclick = () => {
-      if (issuing || typeof save === 'undefined' || !save) return;
-      if (!Array.isArray(save.bankSysCredits)) save.bankSysCredits = [];
-      const bal = Math.floor(save.coins || 0);
-      const debt = Math.floor(save.bankDebt || 0);
+      box.classList.remove('shake');
+      void box.offsetWidth;
+      box.classList.add('shake');
 
-      if (debt > 0) return core.msg(`❌ У тебя непогашенный долг (-${debt.toLocaleString('ru-RU')} 🪙)!`);
-      if (bal < 100000) return core.msg('❌ Кредиты доступны только от 100 000 🪙 на счету!');
-      if (save.bankSysCredits.length >= 2) return core.msg('❌ Нельзя брать больше 2 кредитов за раз!');
+      const avatar = document.getElementById('ndBankBotAvatar');
+      const nameEl = document.getElementById('ndBankBotName');
+      const textEl = document.getElementById('ndBankBotText');
 
-      const amt = Math.floor(+document.getElementById('sysCrAmt').value || 0);
-      const maxAllowed = core.getMaxSysCredit();
+      if (rewarded) {
+        postRewardClicks++;
 
-      if (amt < 1000) return core.msg('❌ Минимальная сумма кредита: 1 000 🪙');
-      if (amt > maxAllowed) return core.msg(`❌ Максимум по твоему балансу: ${maxAllowed.toLocaleString('ru-RU')} 🪙!`);
+        if (postRewardClicks >= 50) {
+          postRewardClicks = 0;
+          box.className = 'shake';
+          avatar.innerHTML = window.renderBankBotSvg('calm');
+          nameEl.textContent = '🤖 Кибер-Банкир';
+          textEl.textContent = 'Привет! Нужен кредит, перевод или вклад в сейф?';
 
-      const [minsStr, multStr] = (document.getElementById('sysCrPlan').value || '1440:3.0').split(':');
-      const mins = +minsStr || 60;
-      const mult = parseFloat(multStr) || 1.5;
-      const returnAmount = Math.ceil(amt * mult);
-      const timeLabel = mins < 60 ? `${mins} мин.` : `${Math.round(mins / 60)} ч.`;
-
-      issuing = true;
-      const btn = document.getElementById('sysCrTakeBtn');
-      if (btn) btn.disabled = true;
-
-      save.bankSysCredits.push({
-        id: 'syscr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-        amount: amt,
-        returnAmount: returnAmount,
-        mult: mult,
-        timeLabel: timeLabel,
-        dueAt: Date.now() + mins * 60000
-      });
-
-      document.getElementById('sysCrAmt').value = '';
-      updCalc();
-
-      core.safeCreditPayout(amt, () => {
-        issuing = false;
-        if (btn) btn.disabled = false;
-        const bkC = document.getElementById('bkC');
-        if (bkC) bkC.textContent = `🪙 ${Math.floor(save.coins)}`;
-        renderSysCreditsUI();
-        core.msg(`✅ Кредит ${amt.toLocaleString('ru-RU')} 🪙 зачислен! Вернуть ${returnAmount.toLocaleString('ru-RU')} 🪙 за ${timeLabel}.`);
-      });
-    };
-
-    if (tabCreditBtn) {
-      tabCreditBtn.addEventListener('click', () => {
-        setTimeout(renderSysCreditsUI, 30);
-      });
-    }
-
-    if (sendBtn && !sendBtn.dataset.creditGuard) {
-      sendBtn.dataset.creditGuard = '1';
-      sendBtn.addEventListener('click', function(e) {
-        if (typeof save !== 'undefined' && save) {
-          if ((save.bankDebt || 0) > 0) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-            return core.msg('❌ У тебя непогашенный долг! Переводы заблокированы.');
-          }
-          if (Array.isArray(save.bankSysCredits) && save.bankSysCredits.length > 0) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-            return core.msg('❌ Переводы заморожены, пока не погашены активные кредиты!');
-          }
+          if (typeof sfxCrash === 'function') sfxCrash();
+          if (typeof showToast === 'function') showToast('🚨 Кибер-Банкир выгнал тебя из банка на 15 сек!');
+          kickPlayerFromBank();
+          return;
         }
-      }, true);
-    }
 
-    renderSysCreditsUI();
+        const isCritical = postRewardClicks >= 35;
+        box.className = isCritical ? 'shake panic' : 'shake angry';
+        avatar.innerHTML = window.renderBankBotSvg(isCritical ? 'panic' : 'angry');
+        nameEl.textContent = isCritical ? '🚨 Кибер-Банкир (Вызывает охрану!)' : '⚠️ Кибер-Банкир (Злится)';
+        textEl.textContent = afterRewardPhrases[postRewardClicks % afterRewardPhrases.length];
+        return;
+      }
+
+      botClicks++;
+
+      if (botClicks === 50) {
+        localStorage.setItem(REWARD_KEY, '1');
+        postRewardClicks = 0;
+        box.className = 'shake';
+        avatar.innerHTML = window.renderBankBotSvg('calm');
+
+        const curBal = (typeof save !== 'undefined' && save) ? Math.max(0, Math.floor(Number(save.coins) || 0)) : 0;
+        const bonus = Math.max(10000, Math.floor(curBal * 0.03));
+        const bonusTxt = bonus.toLocaleString('ru-RU');
+
+        nameEl.textContent = '🎁 БАНКОВСКИЙ БОНУС!';
+        textEl.innerHTML = `<b style="color:#00ff88;">Ладно, держи кэшбэк +${bonusTxt} монет, только не тыкай больше!</b>`;
+
+        paySafeCashback(bonus);
+
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof launchFireworks === 'function') launchFireworks(5);
+        if (typeof showToast === 'function') showToast(`🤖 Кибер-Банкир начислил кэшбэк 🪙 +${bonusTxt} монет!`);
+        return;
+      }
+
+      if (botClicks <= 15) {
+        box.className = 'shake';
+        avatar.innerHTML = window.renderBankBotSvg('calm');
+        nameEl.textContent = '🤖 Кибер-Банкир';
+        textEl.textContent = calmPhrases[botClicks % calmPhrases.length];
+      } else if (botClicks <= 35) {
+        box.className = 'shake angry';
+        avatar.innerHTML = window.renderBankBotSvg('angry');
+        nameEl.textContent = '⚠️ Кибер-Банкир (Раздражён)';
+        textEl.textContent = annoyPhrases[botClicks % annoyPhrases.length];
+      } else {
+        box.className = 'shake panic';
+        avatar.innerHTML = window.renderBankBotSvg('panic');
+        nameEl.textContent = '🚨 Кибер-Банкир (Перегрев!)';
+        textEl.textContent = panicPhrases[botClicks % panicPhrases.length];
+      }
+    };
   }
 
-  window._renderSysCreditsUI = renderSysCreditsUI;
-
-  setInterval(() => {
-    mountBankCredits();
-    tickTimersOnly();
-    if (core.checkSysCreditsDue()) {
-      renderSysCreditsUI();
-      const bkC = document.getElementById('bkC');
-      if (bkC && typeof save !== 'undefined' && save) bkC.textContent = `🪙 ${Math.floor(save.coins)}`;
-    }
-    core.updateDebtorStatus();
-  }, 1000);
+  setInterval(injectBankBot, 600);
+  setTimeout(injectBankBot, 400);
 })();
 </script>
-<!-- ===== ЧАСТЬ 3: ТЕСТ КРЕДИТОВ В АДМИН-ПАНЕЛИ ===== -->
+<!-- ===== ЧАСТЬ 3: КНОПКА СБРОСА КИБЕР-БАНКИРА В АДМИНКЕ ===== -->
 <script>
-(function initAdminCreditTestTools() {
+(function initAdminBankBotReset() {
   const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
 
-  function injectAdminCreditBtns() {
-    if (document.getElementById('admCreditTestWrap')) return;
-    const allBtns = Array.from(document.querySelectorAll('button'));
-    const anchorBtn = allBtns.find(b => (b.textContent || '').includes('СЛЕДУЮЩИЙ ДЕНЬ КАЛЕНДАРЯ'));
-    if (!anchorBtn || !anchorBtn.parentElement) return;
+  function injectAdminBotResetBtn() {
+    if (document.getElementById('admResetBankBotBtn')) return;
+    const anchor = document.getElementById('admCreditTestWrap') ||
+      Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('СЛЕДУЮЩИЙ ДЕНЬ КАЛЕНДАРЯ'));
+    if (!anchor) return;
 
-    const wrap = document.createElement('div');
-    wrap.id = 'admCreditTestWrap';
-    wrap.style.cssText = 'display:flex;gap:5px;width:100%;margin:5px 0;';
-
-    const btn1Min = document.createElement('button');
-    btn1Min.className = 'btn btn-gold';
-    btn1Min.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;';
-    btn1Min.textContent = '🧪 КРЕДИТ НА 1 МИН';
-    btn1Min.onclick = () => {
-      if (typeof save === 'undefined' || !save) return;
-      if (!Array.isArray(save.bankSysCredits)) save.bankSysCredits = [];
-
-      if (save.bankSysCredits.length > 0) {
-        save.bankSysCredits.forEach(c => { c.dueAt = Date.now() + 60000; });
-        if (typeof persist === 'function') persist();
-        if (typeof window._renderSysCreditsUI === 'function') window._renderSysCreditsUI();
-        msg('🧪 Таймер активных кредитов переведён на 1 минуту!');
+    const btn = document.createElement('button');
+    btn.id = 'admResetBankBotBtn';
+    btn.className = 'btn btn-dark';
+    btn.style.cssText = 'width:100%;font-size:11px;padding:7px;margin:0 0 6px 0;border:1.5px solid #00ff88;color:#00ff88;border-radius:10px;';
+    btn.textContent = '🤖 СБРОСИТЬ КИБЕР-БАНКИРА (КЛИКИ + 3% БОНУС + КД)';
+    btn.onclick = () => {
+      if (typeof window.ndResetBankBot === 'function') {
+        window.ndResetBankBot();
       } else {
-        const testAmt = 100000;
-        const retAmt = 120000;
-        save.bankSysCredits.push({
-          id: 'syscr_adm_' + Date.now(),
-          amount: testAmt,
-          returnAmount: retAmt,
-          mult: 1.2,
-          timeLabel: '1 мин. (админ-тест)',
-          dueAt: Date.now() + 60000
-        });
-        if (window.NeonCreditCore && typeof window.NeonCreditCore.safeCreditPayout === 'function') {
-          window.NeonCreditCore.safeCreditPayout(testAmt, () => {
-            if (typeof window._renderSysCreditsUI === 'function') window._renderSysCreditsUI();
-            msg('🧪 Выдан тестовый кредит 100 000 🪙 на 1 минуту (вернуть 120 000 🪙)!');
-          });
-        }
+        localStorage.removeItem('nd_bank_bot_50_reward');
+        localStorage.removeItem('nd_bank_kick_until');
       }
+      msg('✅ Кибер-Банкир сброшен (клики, 3% бонус и кд 15с)!');
     };
 
-    const btnClearDebt = document.createElement('button');
-    btnClearDebt.className = 'btn btn-dark';
-    btnClearDebt.style.cssText = 'flex:1;font-size:11px;padding:7px 4px;';
-    btnClearDebt.textContent = '🧹 СНЯТЬ ДОЛГ БАНКА';
-    btnClearDebt.onclick = () => {
-      if (typeof save === 'undefined' || !save) return;
-      save.bankDebt = 0;
-      save.bankSysCredits = [];
-      if (typeof persist === 'function') persist();
-      if (window.NeonCreditCore && typeof window.NeonCreditCore.updateDebtorStatus === 'function') {
-        window.NeonCreditCore.updateDebtorStatus();
-      }
-      if (typeof window._renderSysCreditsUI === 'function') window._renderSysCreditsUI();
-      msg('✅ Долг и активные кредиты очищены!');
-    };
-
-    wrap.appendChild(btn1Min);
-    wrap.appendChild(btnClearDebt);
-    anchorBtn.insertAdjacentElement('afterend', wrap);
+    anchor.insertAdjacentElement('afterend', btn);
   }
 
-  setInterval(injectAdminCreditBtns, 1500);
+  setInterval(injectAdminBotResetBtn, 1000);
 })();
 </script>
 
