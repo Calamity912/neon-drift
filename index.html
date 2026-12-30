@@ -3897,7 +3897,38 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
 
 })();
 </script>
-<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 2А (АНТИ-МАТ, ВАРНЫ И ОТПРАВКА) === -->
+<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 1 (ОКНО) === -->
+<div id="nd-support-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
+    <div style="background: linear-gradient(180deg, #09171a 0%, #050a0c 100%); border: 2px solid #00d4ff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 212, 255, 0.35); color: #fff; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 212, 255, 0.12); border-bottom: 1px solid rgba(0, 212, 255, 0.3);">
+            <div style="font-size: 16px; font-weight: 800; color: #00d4ff; letter-spacing: 0.5px;">👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ</div>
+            <button onclick="document.getElementById('nd-support-modal').style.display='none'" style="background: rgba(255,68,68,0.15); border: 1px solid #ff4444; color: #ff4444; width: 30px; height: 30px; border-radius: 8px; font-weight: bold; cursor: pointer;">✖</button>
+        </div>
+        <div style="padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: left;">
+            <a id="ndTgLinkBtn" href="https://t.me" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; background: linear-gradient(90deg, #0088cc, #00aaff); color: #fff; text-decoration: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; box-shadow: 0 0 12px rgba(0,136,204,0.4);">
+                ✈️ НАПИСАТЬ В TELEGRAM (@wSubnatica)
+            </a>
+            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin: 2px 0;"></div>
+            <label style="font-size: 12px; color: #00d4ff; font-weight: bold;">Тема обращения в игре:</label>
+            <select id="ndSupportTopic" style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13.5px;">
+                <option value="❓ Вопрос по игре">❓ Вопрос по игре</option>
+                <option value="🐞 Нашёл баг / ошибку">🐞 Нашёл баг / ошибку</option>
+                <option value="💡 Предложение / идея">💡 Предложение / идея</option>
+                <option value="🔨 Обжалование бана">🔨 Обжалование бана</option>
+                <option value="🚨 Жалоба на игрока">🚨 Жалоба на игрока</option>
+            </select>
+            <textarea id="ndSupportText" rows="3" maxlength="300" placeholder="Напиши вопрос или жалобу (до 300 символов)..." style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13px; resize: none; font-family: inherit;"></textarea>
+            <button id="ndSupportSendBtn" style="width: 100%; padding: 11px; background: #00ff88; color: #04120a; border: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; cursor: pointer;">
+                📨 ОТПРАВИТЬ В ИГРЕ
+            </button>
+            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin-top: 4px; padding-top: 8px;">
+                <div style="font-size: 12.5px; font-weight: bold; color: #ffd54f; margin-bottom: 6px;">📬 МОИ ТИКЕТЫ И СТАТУСЫ:</div>
+                <div id="ndMyTicketsList" style="max-height: 180px; overflow-y: auto; font-size: 12.5px; color: #ccc;">Загрузка...</div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 2А (ЯДРО И АНТИ-МАТ) === -->
 <script>
 window.NeonSupportCore = (function() {
   let lastTicketSent = 0;
@@ -4051,7 +4082,8 @@ window.NeonSupportCore = (function() {
   return { escHtml, renderStatusBadge, loadMySupportReplies };
 })();
 </script>
-<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 2Б (КНОПКА МЕНЮ И АДМИНКА) === -->
+
+<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 2Б (ЗАЩИЩЁННАЯ КНОПКА И АДМИНКА) === -->
 <script>
 (function() {
   window.ndUpdateTicket = async function(ticketId, action) {
@@ -4108,8 +4140,13 @@ window.NeonSupportCore = (function() {
       btn.className = 'btn btn-dark';
       btn.innerHTML = '👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ';
       btn.onclick = () => {
-        document.getElementById('nd-support-modal').style.display = 'flex';
-        core.loadMySupportReplies();
+        const modal = document.getElementById('nd-support-modal');
+        if (modal) {
+          modal.style.display = 'flex';
+          core.loadMySupportReplies();
+        } else {
+          alert('⚠️ Окно поддержки (Часть 1) не найдено в коде! Проверь вставку HTML-блока.');
+        }
       };
       rulesBtn.parentNode.insertBefore(btn, rulesBtn.nextSibling);
     }
@@ -4132,6 +4169,7 @@ window.NeonSupportCore = (function() {
 
       document.getElementById('admLoadTicketsBtn').onclick = async () => {
         const listEl = document.getElementById('admTicketsList');
+        if (!listEl) return;
         listEl.innerHTML = 'Загрузка...';
         let items = [];
         if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
@@ -4174,7 +4212,8 @@ window.NeonSupportCore = (function() {
         if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
           try { await onlinePut('/supportTickets', null); } catch (e) {}
         }
-        document.getElementById('admTicketsList').innerHTML = '<div style="text-align:center;color:#888;padding:6px;">Список очищен</div>';
+        const listEl = document.getElementById('admTicketsList');
+        if (listEl) listEl.innerHTML = '<div style="text-align:center;color:#888;padding:6px;">Список очищен</div>';
       };
     }
   }
