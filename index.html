@@ -7297,6 +7297,942 @@ window.renderBankBotSvg = function(mood) {
   setInterval(injectAdminBotResetBtn, 1000);
 })();
 </script>
+<!-- ===== ЧАСТЬ 1 ЛОМБАРДА: РОБОТ-ОЦЕНЩИК (СТИЛИ И SVG) ===== -->
+<style>
+  @keyframes ndPawnBotFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
+  @keyframes ndPawnBotShake {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    25% { transform: translate(-4px, 2px) rotate(-6deg); }
+    50% { transform: translate(4px, -2px) rotate(6deg); }
+    75% { transform: translate(-3px, -1px) rotate(-4deg); }
+  }
+  #ndPawnBotBox {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 340px;
+    margin: 4px auto 10px;
+    padding: 10px 14px;
+    background: linear-gradient(135deg, rgba(32, 14, 52, 0.95), rgba(18, 10, 34, 0.97));
+    border: 1px solid rgba(192, 132, 252, 0.5);
+    border-radius: 16px;
+    box-shadow: 0 0 18px rgba(192, 132, 252, 0.22);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
+  }
+  #ndPawnBotBox.angry {
+    border-color: rgba(251, 191, 36, 0.8);
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.3);
+  }
+  #ndPawnBotBox.panic {
+    border-color: rgba(255, 60, 95, 0.85);
+    box-shadow: 0 0 24px rgba(255, 60, 95, 0.4);
+  }
+  #ndPawnBotAvatar {
+    width: 56px;
+    height: 62px;
+    min-width: 56px;
+    animation: ndPawnBotFloat 2.8s ease-in-out infinite;
+    filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.7));
+  }
+  #ndPawnBotBox.shake #ndPawnBotAvatar {
+    animation: ndPawnBotShake 0.28s ease-in-out;
+  }
+  #ndPawnBotBubble { flex: 1; text-align: left; }
+  #ndPawnBotName {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.8px;
+    color: #c084fc;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+  }
+  #ndPawnBotBox.angry #ndPawnBotName { color: #fbbf24; }
+  #ndPawnBotBox.panic #ndPawnBotName { color: #ff4d6d; }
+  #ndPawnBotText {
+    font-size: 13px;
+    line-height: 1.35;
+    color: #f3e8ff;
+  }
+</style>
+
+<script>
+window.renderPawnBotSvg = function(mood) {
+  const color = mood === 'panic' ? '#ff4d6d' : (mood === 'angry' ? '#fbbf24' : '#c084fc');
+  const lensColor = mood === 'panic' ? '#ff4d6d' : '#fbbf24';
+  const flameOuter = mood === 'panic' ? '#ff3b5c' : '#a855f7';
+  const flameInner = mood === 'panic' ? '#fff066' : '#fef08a';
+
+  const eyes = mood === 'panic'
+    ? '<path d="M29 38L37 44M37 38L29 44M63 38L71 44M71 38L63 44" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/>'
+    : (mood === 'angry'
+      ? '<path d="M28 39L39 43M72 39L61 43" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/><circle cx="34" cy="45" r="3" fill="' + color + '"/><circle cx="66" cy="45" r="3.5" fill="' + lensColor + '"/>'
+      : '<rect x="28" y="38" width="11" height="8" rx="4" fill="' + color + '"/><circle cx="66" cy="42" r="8" stroke="' + lensColor + '" stroke-width="3" fill="rgba(251,191,36,0.2)"/><circle cx="66" cy="42" r="3" fill="' + lensColor + '"/>');
+
+  const mouth = mood === 'panic'
+    ? '<ellipse cx="50" cy="59" rx="9" ry="5" stroke="' + color + '" stroke-width="3"/>'
+    : (mood === 'angry'
+      ? '<path d="M38 61Q50 53 62 61" stroke="' + color + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+      : '<path d="M40 58Q50 64 60 58" stroke="' + color + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>');
+
+  return `
+    <svg viewBox="0 0 100 112" fill="none" xmlns="http://w3.org" style="overflow:visible;">
+      <style>
+        @keyframes ndPawnJetFlame {
+          0%, 100% { transform: scaleY(1) scaleX(1); opacity: 0.95; }
+          50% { transform: scaleY(1.32) scaleX(0.86); opacity: 0.78; }
+        }
+        .nd-pawn-jet-fire {
+          transform-origin: 50px 76px;
+          animation: ndPawnJetFlame 0.22s ease-in-out infinite;
+        }
+      </style>
+      <path d="M18 46L6 58V72L18 68Z" fill="#241038" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M82 46L94 58V72L82 68Z" fill="#241038" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="24" y="72" width="14" height="6" rx="2" fill="#1e0d30" stroke="${color}" stroke-width="2.5"/>
+      <rect x="62" y="72" width="14" height="6" rx="2" fill="#1e0d30" stroke="${color}" stroke-width="2.5"/>
+      <g class="nd-pawn-jet-fire">
+        <path d="M25 78L31 104L37 78Z" fill="${flameOuter}"/>
+        <path d="M28 78L31 94L34 78Z" fill="${flameInner}"/>
+        <path d="M63 78L69 104L75 78Z" fill="${flameOuter}"/>
+        <path d="M66 78L69 94L72 78Z" fill="${flameInner}"/>
+      </g>
+      <polygon points="50,3 55,11 50,17 45,11" fill="${lensColor}"/>
+      <rect x="18" y="18" width="64" height="54" rx="16" fill="#170a26" stroke="${color}" stroke-width="4"/>
+      <rect x="10" y="36" width="8" height="16" rx="4" fill="${color}"/>
+      <rect x="82" y="36" width="8" height="16" rx="4" fill="${color}"/>
+      ${eyes}
+      ${mouth}
+    </svg>
+  `;
+};
+</script>
+<!-- ===== ЧАСТЬ 2А ЛОМБАРДА: ВЫПЛАТА МОНЕТ/АЛМАЗОВ И СКАНЕР ===== -->
+<script>
+window.NeonPawnHelpers = (function() {
+  const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
+  const ALLOWED_CARS = new Set(['flash', 'titan', 'fura', 'van', 'muscle', 'fzero']);
+
+  function paySafePawnCoins(totalAmount, onDone) {
+    if (window.NeonCreditCore && typeof window.NeonCreditCore.safeCreditPayout === 'function') {
+      return window.NeonCreditCore.safeCreditPayout(totalAmount, onDone);
+    }
+    let left = Math.floor(totalAmount);
+    (function step() {
+      if (left <= 0 || typeof save === 'undefined' || !save) {
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      const part = Math.min(left, 350000);
+      left -= part;
+      window._bankSafeIncomeUntil = Date.now() + 8000;
+      window._bankLastSafeAmount = (window._bankLastSafeAmount || 0) + part;
+      save.coins = Math.floor((Number(save.coins) || 0) + part);
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      left > 0 ? setTimeout(step, 350) : (typeof persist === 'function' && persist(), onDone && onDone());
+    })();
+  }
+
+  function paySafePawnGems(totalGems, onDone) {
+    let left = Math.floor(totalGems);
+    (function step() {
+      if (left <= 0 || typeof save === 'undefined' || !save) {
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      const part = Math.min(left, 5000);
+      left -= part;
+      window._bankSafeIncomeUntil = Date.now() + 8000;
+      window._bankLastSafeAmount = (window._bankLastSafeAmount || 0) + part;
+      save.rubies = Math.floor((Number(save.rubies) || 0) + part);
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      left > 0 ? setTimeout(step, 350) : (typeof persist === 'function' && persist(), onDone && onDone());
+    })();
+  }
+
+  function checkPawnedDue() {
+    if (typeof save === 'undefined' || !save || !Array.isArray(save.pawnedItems) || !save.pawnedItems.length) return false;
+    const now = Date.now();
+    const active = save.pawnedItems.filter(it => {
+      if (now >= it.dueAt) { msg(`⏳ Срок выкупа «${it.name}» истёк — вещь конфискована!`); return false; }
+      return true;
+    });
+    if (active.length !== save.pawnedItems.length) {
+      save.pawnedItems = active;
+      if (typeof persist === 'function') persist();
+      return true;
+    }
+    return false;
+  }
+
+  function collectCarsAndPets(list, seen) {
+    if (typeof renderGarage === 'function') { try { renderGarage(); } catch (e) {} }
+
+    const allCars = (typeof CARS !== 'undefined' && Array.isArray(CARS)) ? CARS : [];
+    const carIds = new Set([...(Array.isArray(save.ownedCars) ? save.ownedCars : []), ...(Array.isArray(save.unlockedCars) ? save.unlockedCars : [])]);
+    carIds.forEach(id => {
+      if (id === 'street' || seen.has('car:' + id)) return;
+      seen.add('car:' + id);
+      const c = allCars.find(x => x.id === id);
+      const coinPrice = c && c.price ? (typeof c.price === 'object' ? Number(c.price.coins || 0) : Number(c.price || 0)) : 0;
+      const rubyPrice = c && c.price && typeof c.price === 'object' ? Number(c.price.rubies || 0) : 0;
+      const custom = !ALLOWED_CARS.has(id) || coinPrice <= 0 || coinPrice >= 9000000;
+
+      const sellCoins = custom ? 0 : Math.max(300, Math.floor(coinPrice * 0.7));
+      const redeemCoins = custom ? 0 : Math.max(400, Math.floor(coinPrice * 0.8));
+      const sellGems = custom ? 0 : Math.max(2, rubyPrice > 0 ? Math.floor(rubyPrice * 0.7) : Math.floor(sellCoins / 500));
+      const redeemGems = custom ? 0 : Math.max(3, rubyPrice > 0 ? Math.floor(rubyPrice * 0.8) : Math.floor(redeemCoins / 500));
+
+      list.push({
+        uid: 'car:' + id, type: 'car', id, name: c ? c.name : String(id), badgeHtml: '',
+        category: custom ? '⚙️ Кастомный скин' : '🚗 Машина', isCustomBlocked: custom,
+        sellPrice: sellCoins, redeemPrice: redeemCoins,
+        sellGems: sellGems, redeemGems: redeemGems
+      });
+    });
+
+    const basePetNames = ['Без питомца', 'Кот-Турбо', 'Робо-Пёс', 'Нео-Дракончик', 'Демон-Турбо'];
+    document.querySelectorAll('#garageMenu button').forEach(b => {
+      const bTxt = (b.textContent || '').trim();
+      if (bTxt !== 'ВЫБРАТЬ' && bTxt !== 'ВЫБРАНО') return;
+      const card = b.closest('div');
+      if (!card) return;
+      const titleEl = card.querySelector('b, strong, h3, h4, div');
+      const rawName = (titleEl ? titleEl.textContent : '').trim();
+      if (!rawName || rawName.includes('Стрит-Стандарт') || basePetNames.some(bp => rawName.includes(bp))) return;
+      const alreadyAdded = list.some(x => rawName.includes(x.name) || x.name.includes(rawName));
+      if (!alreadyAdded && !seen.has('dom:' + rawName)) {
+        seen.add('dom:' + rawName);
+        list.push({ uid: 'dom:' + rawName, type: 'car', id: rawName, name: rawName, badgeHtml: '', category: '❄️ Ивентовый / Кастом', isCustomBlocked: true, sellPrice: 0, redeemPrice: 0, sellGems: 0, redeemGems: 0 });
+      }
+    });
+  }
+
+  return { msg, paySafePawnCoins, paySafePawnGems, checkPawnedDue, collectCarsAndPets };
+})();
+</script>
+<!-- ===== ЧАСТЬ 2Б ЛОМБАРДА: ТИТУЛЫ И УДАЛЕНИЕ ===== -->
+<script>
+window.NeonPawnCore = (function() {
+  const h = window.NeonPawnHelpers;
+  const BASE_NAMES = ['гонщик улиц', 'мастер дрифта', 'неоновый магнат', 'рубиновый барон', 'убийца боссов', 'король дуэлей', 'бесконечный драйв', 'коллекционер', 'неоновый титан', 'абсолютная легенда', 'новичок', 'rookie'];
+
+  function loadLocal() {
+    try { return JSON.parse(localStorage.getItem('neonDriftCustomTitles_v1') || '[]'); } catch (e) { return []; }
+  }
+
+  function getEligibleItems() {
+    if (!h || typeof save === 'undefined' || !save) return [];
+    const list = [], seen = new Set();
+    h.collectCarsAndPets(list, seen);
+
+    const localCustom = loadLocal();
+    const domBadges = [];
+
+    document.querySelectorAll('button').forEach(btn => {
+      const bTxt = (btn.textContent || '').trim();
+      if (bTxt !== 'НАДЕТЬ' && bTxt !== 'НАДЕТО') return;
+      const card = btn.parentElement;
+      const badge = card ? card.querySelector('span') : null;
+      if (card && badge) {
+        const ownText = card.querySelectorAll('button').length === 1 ? (card.textContent || '').trim() : '';
+        domBadges.push({ name: (badge.textContent || '').trim(), badgeHtml: badge.outerHTML, fullText: ownText });
+      }
+    });
+
+    const addTitle = (id, nm, badgeHtml, hint) => {
+      if (!nm || seen.has('t:' + nm)) return;
+      seen.add('t:' + nm);
+      const isBase = BASE_NAMES.some(b => nm.toLowerCase().includes(b));
+      let val = 300000;
+      const m = String(hint || '').replace(/\s+/g, '').match(/(\d{5,})/);
+      if (m) val = Math.min(100000000, Number(m[1]) || 300000);
+
+      list.push({
+        uid: 't:' + id, type: 'title', id, name: nm, badgeHtml,
+        category: isBase ? '🔒 Базовый титул (за опыт)' : '🏆 Кастомный титул',
+        isCustomBlocked: isBase,
+        sellPrice: isBase ? 0 : Math.floor(val * 0.7),
+        redeemPrice: isBase ? 0 : Math.floor(val * 0.8),
+        sellGems: isBase ? 0 : Math.max(5, Math.floor((val * 0.7) / 10000)),
+        redeemGems: isBase ? 0 : Math.max(6, Math.floor((val * 0.8) / 10000))
+      });
+    };
+
+    domBadges.forEach((d, idx) => {
+      const loc = localCustom.find(x => x && x.name === d.name);
+      addTitle(loc ? loc.id : ('dom_' + idx), d.name, d.badgeHtml, d.fullText || (loc && loc.hint));
+    });
+
+    localCustom.forEach(t => {
+      if (!t || !t.name) return;
+      const bg = t.grad || 'linear-gradient(90deg, #00f0ff, #7928ca)';
+      const html = `<span class="neon-title-badge" style="display:inline-block;padding:4px 12px;border-radius:999px;background:${bg};color:#fff;font-weight:bold;font-size:12px;">${t.name}</span>`;
+      addTitle(t.id || t.name, t.name, html, t.hint);
+    });
+
+    return list;
+  }
+
+  function removeItemFromPlayer(it) {
+    if (it.type === 'car') {
+      if (Array.isArray(save.ownedCars)) save.ownedCars = save.ownedCars.filter(x => x !== it.id);
+      if (Array.isArray(save.unlockedCars)) save.unlockedCars = save.unlockedCars.filter(x => x !== it.id);
+      if (Array.isArray(save.ownedCars) && !save.ownedCars.includes('street')) save.ownedCars.unshift('street');
+      if (save.car === it.id || save.curCar === it.id) { save.car = 'street'; save.curCar = 'street'; }
+      if (typeof renderGarage === 'function') renderGarage();
+    } else if (it.type === 'title') {
+      const loc = loadLocal();
+      const found = loc.find(x => x && (x.id === it.id || x.name === it.name));
+      const rid = found ? found.id : it.id;
+
+      if (Array.isArray(save.unlockedTitles)) save.unlockedTitles = save.unlockedTitles.filter(x => x !== rid && x !== it.id && x !== it.name);
+      if (save.titleId === rid || save.titleId === it.id || save.titleId === it.name) save.titleId = '';
+
+      try { localStorage.setItem('neonDriftCustomTitles_v1', JSON.stringify(loc.filter(x => x && x.id !== rid && x.id !== it.id && x.name !== it.name))); } catch (e) {}
+      try { if (typeof firebase !== 'undefined' && firebase.database) { firebase.database().ref('customTitles/' + rid).remove(); } } catch (e) {}
+
+      ['renderProfile', 'updateProfileUI', 'renderTitlesList'].forEach(fn => { if (typeof window[fn] === 'function') try { window[fn](); } catch (e) {} });
+    }
+  }
+
+  function restoreItemToPlayer(it) {
+    if (it.type === 'car') {
+      if (!Array.isArray(save.ownedCars)) save.ownedCars = ['street'];
+      if (!save.ownedCars.includes(it.id)) save.ownedCars.push(it.id);
+      if (typeof renderGarage === 'function') renderGarage();
+    } else if (it.type === 'title') {
+      if (!Array.isArray(save.unlockedTitles)) save.unlockedTitles = [];
+      if (!save.unlockedTitles.includes(it.id)) save.unlockedTitles.push(it.id);
+    }
+  }
+
+  return {
+    msg: h ? h.msg : alert,
+    paySafePawnCoins: h ? h.paySafePawnCoins : () => {},
+    paySafePawnGems: h ? h.paySafePawnGems : () => {},
+    checkPawnedDue: h ? h.checkPawnedDue : () => false,
+    getEligibleItems, removeItemFromPlayer, restoreItemToPlayer
+  };
+})();
+</script>
+<!-- ===== ЧАСТЬ 2Б ЛОМБАРДА: ТИТУЛЫ (ЭКСКЛЮЗИВ — БЕЗ СДАЧИ) ===== -->
+<script>
+window.NeonPawnCore = (function() {
+  const h = window.NeonPawnHelpers;
+
+  function loadLocal() {
+    try { return JSON.parse(localStorage.getItem('neonDriftCustomTitles_v1') || '[]'); } catch (e) { return []; }
+  }
+
+  function getEligibleItems() {
+    if (!h || typeof save === 'undefined' || !save) return [];
+    const list = [], seen = new Set();
+    h.collectCarsAndPets(list, seen);
+
+    const localCustom = loadLocal();
+
+    const addBlockedTitle = (rawId, nm, badgeHtml) => {
+      const cleanName = String(nm || '').replace(/\s+/g, ' ').trim();
+      const key = cleanName.toLowerCase();
+      if (!cleanName || seen.has('t:' + key)) return;
+      seen.add('t:' + key);
+
+      list.push({
+        uid: 't:' + rawId,
+        type: 'title',
+        id: rawId,
+        name: cleanName,
+        badgeHtml: badgeHtml,
+        category: '🏆 Эксклюзивный титул',
+        isCustomBlocked: true,
+        sellPrice: 0,
+        redeemPrice: 0,
+        sellGems: 0,
+        redeemGems: 0
+      });
+    };
+
+    document.querySelectorAll('button').forEach(btn => {
+      const bTxt = (btn.textContent || '').trim();
+      if (bTxt !== 'НАДЕТЬ' && bTxt !== 'НАДЕТО') return;
+      let card = btn.parentElement;
+      if (card && !card.querySelector('.neon-title-badge, span') && card.parentElement) card = card.parentElement;
+      if (!card) return;
+      const badge = card.querySelector('.neon-title-badge, span');
+      const rawName = badge ? (badge.textContent || '').trim() : '';
+      if (!rawName || rawName === bTxt) return;
+      addBlockedTitle(rawName, rawName, badge.outerHTML);
+    });
+
+    localCustom.forEach(t => {
+      if (!t || !t.name) return;
+      const bg = t.grad || 'linear-gradient(90deg, #00f0ff, #7928ca)';
+      const html = `<span class="neon-title-badge" style="display:inline-block;padding:4px 12px;border-radius:999px;background:${bg};color:#fff;font-weight:bold;font-size:12px;">${t.name}</span>`;
+      addBlockedTitle(t.id || t.name, t.name, html);
+    });
+
+    return list;
+  }
+
+  function removeItemFromPlayer(it) {
+    if (it.type === 'car') {
+      if (Array.isArray(save.ownedCars)) save.ownedCars = save.ownedCars.filter(x => x !== it.id);
+      if (Array.isArray(save.unlockedCars)) save.unlockedCars = save.unlockedCars.filter(x => x !== it.id);
+      if (Array.isArray(save.ownedCars) && !save.ownedCars.includes('street')) save.ownedCars.unshift('street');
+      if (save.car === it.id || save.curCar === it.id) { save.car = 'street'; save.curCar = 'street'; }
+      if (typeof renderGarage === 'function') renderGarage();
+    }
+  }
+
+  function restoreItemToPlayer(it) {
+    if (it.type === 'car') {
+      if (!Array.isArray(save.ownedCars)) save.ownedCars = ['street'];
+      if (!save.ownedCars.includes(it.id)) save.ownedCars.push(it.id);
+      if (typeof renderGarage === 'function') renderGarage();
+    }
+  }
+
+  return {
+    msg: h ? h.msg : alert,
+    paySafePawnCoins: h ? h.paySafePawnCoins : () => {},
+    paySafePawnGems: h ? h.paySafePawnGems : () => {},
+    checkPawnedDue: h ? h.checkPawnedDue : () => false,
+    getEligibleItems,
+    removeItemFromPlayer,
+    restoreItemToPlayer
+  };
+})();
+</script>
+
+<!-- ===== ЧАСТЬ 3 ЛОМБАРДА: СДАЧА, ЗАЛОГ И ВЫКУП ЗА МОНЕТЫ ИЛИ АЛМАЗЫ ===== -->
+<script>
+window.NeonPawnActions = (function() {
+  const core = window.NeonPawnCore;
+  const helpers = window.NeonPawnHelpers;
+  let busy = false;
+
+  function formatExactTime(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = n => String(n).padStart(2, '0');
+    if (h > 0) return `${h} ч. ${pad(m)} мин. ${pad(s)} сек.`;
+    if (m > 0) return `${m} мин. ${pad(s)} сек.`;
+    return `${s} сек.`;
+  }
+
+  function getRates(it) {
+    const coinsSell = Math.floor(it.sellPrice || 0);
+    const coinsRedeem = Math.floor(it.redeemPrice || 0);
+    const gemsSell = it.sellGems > 0 ? Math.floor(it.sellGems) : Math.max(3, Math.floor(coinsSell / 10000));
+    const gemsRedeem = it.redeemGems > 0 ? Math.floor(it.redeemGems) : Math.max(4, Math.floor(coinsRedeem / 10000));
+    return { coinsSell, coinsRedeem, gemsSell, gemsRedeem };
+  }
+
+  function payByCur(cur, amount, cb) {
+    if (cur === 'gems' && helpers && typeof helpers.paySafePawnGems === 'function') {
+      helpers.paySafePawnGems(amount, cb);
+    } else if (core && typeof core.paySafePawnCoins === 'function') {
+      core.paySafePawnCoins(amount, cb);
+    }
+  }
+
+  function sellDirect(uid, cur, onDone) {
+    if (!core || busy || typeof save === 'undefined' || !save) return;
+    const item = core.getEligibleItems().find(x => x.uid === uid && !x.isCustomBlocked);
+    if (!item) return core.msg('❌ Предмет недоступен!');
+
+    const r = getRates(item);
+    const payAmt = cur === 'gems' ? r.gemsSell : r.coinsSell;
+    const icon = cur === 'gems' ? '💎' : '🪙';
+
+    busy = true;
+    core.removeItemFromPlayer(item);
+    payByCur(cur, payAmt, () => {
+      busy = false;
+      if (typeof onDone === 'function') onDone();
+      core.msg(`💰 Сдано «${item.name}» за +${payAmt.toLocaleString('ru-RU')} ${icon}!`);
+    });
+  }
+
+  function pledge24h(uid, cur, onDone) {
+    if (!core || busy || typeof save === 'undefined' || !save) return;
+    if (!Array.isArray(save.pawnedItems)) save.pawnedItems = [];
+    if (save.pawnedItems.length >= 5) return core.msg('❌ Максимум 5 вещей в залоге одновременно!');
+
+    const item = core.getEligibleItems().find(x => x.uid === uid && !x.isCustomBlocked);
+    if (!item) return core.msg('❌ Предмет недоступен!');
+
+    const r = getRates(item);
+    const payAmt = cur === 'gems' ? r.gemsSell : r.coinsSell;
+    const redAmt = cur === 'gems' ? r.gemsRedeem : r.coinsRedeem;
+    const icon = cur === 'gems' ? '💎' : '🪙';
+
+    busy = true;
+    core.removeItemFromPlayer(item);
+    save.pawnedItems.push({
+      ...item,
+      pawnCur: cur,
+      pawnRedeemAmt: redAmt,
+      pawnId: 'pw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      dueAt: Date.now() + 24 * 3600000
+    });
+
+    payByCur(cur, payAmt, () => {
+      busy = false;
+      if (typeof onDone === 'function') onDone();
+      core.msg(`⏳ Заложено «${item.name}» (+${payAmt.toLocaleString('ru-RU')} ${icon}). Выкуп: ${redAmt.toLocaleString('ru-RU')} ${icon}`);
+    });
+  }
+
+  function redeemItem(pawnId, onDone) {
+    if (!core || busy || typeof save === 'undefined' || !save || !Array.isArray(save.pawnedItems)) return;
+    core.checkPawnedDue();
+    const idx = save.pawnedItems.findIndex(x => x.pawnId === pawnId);
+    if (idx === -1) { if (typeof onDone === 'function') onDone(); return core.msg('❌ Срок выкупа уже истёк!'); }
+
+    const item = save.pawnedItems[idx];
+    const isGems = item.pawnCur === 'gems';
+    const need = Number(item.pawnRedeemAmt || item.redeemPrice || 0);
+    const icon = isGems ? '💎' : '🪙';
+
+    if (isGems && (save.rubies || 0) < need) return core.msg(`❌ Не хватает рубинов! Нужно ${need.toLocaleString('ru-RU')} 💎.`);
+    if (!isGems && (save.coins || 0) < need) return core.msg(`❌ Не хватает монет! Нужно ${need.toLocaleString('ru-RU')} 🪙.`);
+
+    if (isGems) save.rubies = Math.floor(save.rubies - need);
+    else save.coins = Math.floor(save.coins - need);
+
+    save.pawnedItems.splice(idx, 1);
+    core.restoreItemToPlayer(item);
+
+    if (typeof persist === 'function') persist();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+    if (typeof onDone === 'function') onDone();
+    core.msg(`✅ Выкуплено «${item.name}» за ${need.toLocaleString('ru-RU')} ${icon}!`);
+  }
+
+  return { formatExactTime, getRates, sellDirect, pledge24h, redeemItem };
+})();
+</script>
+
+<!-- ===== ЧАСТЬ 4А ЛОМБАРДА: КАРТОЧКИ С ВЫБОРОМ ВАЛЮТЫ И ОТКАЗОМ НА ТИТУЛЫ ===== -->
+<script>
+window._pawnCurrency = window._pawnCurrency || 'coins';
+
+window._setPawnCurrency = function(cur) {
+  window._pawnCurrency = cur === 'gems' ? 'gems' : 'coins';
+  if (window.NeonPawnRenderer && typeof window.NeonPawnRenderer.renderUI === 'function') {
+    window.NeonPawnRenderer.renderUI();
+  }
+};
+
+window._pawnRejectCustom = function(itemName, isTitle) {
+  const textEl = document.getElementById('ndPawnBotText');
+  const nameEl = document.getElementById('ndPawnBotName');
+  const box = document.getElementById('ndPawnBotBox');
+  const reason = isTitle
+    ? `«${itemName}» — титулы это личный эксклюзив гонщика, ломбард их не принимает!`
+    : `«${itemName}» — это кастомный ивентовый предмет, мы такие не принимаем!`;
+  if (nameEl) nameEl.textContent = '🧐 Кибер-Оценщик';
+  if (textEl) textEl.innerHTML = `<span style="color:#ff7b7b;">${reason}</span>`;
+  if (box) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+  if (window.NeonPawnCore) window.NeonPawnCore.msg(`🚫 ${reason}`);
+};
+
+window.NeonPawnRenderSellList = function(sellBox, items) {
+  const cur = window._pawnCurrency || 'coins';
+  const isGems = cur === 'gems';
+  const icon = isGems ? '💎' : '🪙';
+
+  const switchBar =
+    `<div style="display:flex;gap:5px;margin-bottom:8px;padding:4px;background:rgba(15,10,30,0.85);border-radius:10px;border:1px solid rgba(192,132,252,0.35);">` +
+      `<button class="btn ${!isGems ? 'btn-gold' : 'btn-dark'}" style="flex:1;padding:6px 4px;font-size:11px;" onclick="window._setPawnCurrency('coins')">🪙 ЗА МОНЕТЫ</button>` +
+      `<button class="btn ${isGems ? 'btn-gold' : 'btn-dark'}" style="flex:1;padding:6px 4px;font-size:11px;" onclick="window._setPawnCurrency('gems')">💎 ЗА АЛМАЗЫ</button>` +
+    `</div>`;
+
+  if (!items.length) {
+    sellBox.innerHTML = switchBar + '<div style="text-align:center;color:#94a3b8;padding:14px;font-size:12px;">Нет подходящих машин для сдачи.</div>';
+    return;
+  }
+
+  const cardsHtml = items.map(it => {
+    const titleView = it.badgeHtml ? it.badgeHtml : `<b style="color:#fff;font-size:13px;">${it.name}</b>`;
+    if (it.isCustomBlocked) {
+      const safeName = it.name.replace(/'/g, '');
+      const isT = it.type === 'title' ? 'true' : 'false';
+      return `<div style="border:1px solid rgba(255,77,109,0.4);border-radius:12px;padding:9px;margin-bottom:8px;background:rgba(30,10,20,0.75);opacity:0.9;">` +
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">` +
+          `<div>${titleView}</div>` +
+          `<span style="font-size:10px;color:#ff4d6d;background:rgba(255,77,109,0.15);padding:2px 6px;border-radius:6px;white-space:nowrap;">${it.category}</span>` +
+        `</div>` +
+        `<button class="btn btn-dark" style="width:100%;margin-top:6px;padding:6px;font-size:11px;color:#ff7b7b;border:1px solid rgba(255,77,109,0.5);" onclick="window._pawnRejectCustom('${safeName}', ${isT})">🚫 ОЦЕНИТЬ</button>` +
+      `</div>`;
+    }
+
+    const r = window.NeonPawnActions ? window.NeonPawnActions.getRates(it) : { coinsSell: it.sellPrice, coinsRedeem: it.redeemPrice, gemsSell: 5, gemsRedeem: 6 };
+    const sellVal = isGems ? r.gemsSell : r.coinsSell;
+    const redVal = isGems ? r.gemsRedeem : r.coinsRedeem;
+
+    return `<div style="border:1px solid rgba(192,132,252,0.5);border-radius:12px;padding:9px;margin-bottom:8px;background:rgba(24,12,42,0.9);">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">` +
+        `<div>${titleView}</div>` +
+        `<span style="font-size:10px;color:#c084fc;background:rgba(192,132,252,0.15);padding:2px 6px;border-radius:6px;white-space:nowrap;">${it.category}</span>` +
+      `</div>` +
+      `<div style="font-size:11px;color:#fbbf24;margin:5px 0;">Оценка: <b>${sellVal.toLocaleString('ru-RU')} ${icon}</b> (70%) • Выкуп: <b>${redVal.toLocaleString('ru-RU')} ${icon}</b> (80%)</div>` +
+      `<div style="display:flex;gap:5px;margin-top:6px;">` +
+        `<button class="btn btn-gold" style="flex:1;padding:6px 4px;font-size:11px;" onclick="window._pawnSellDirect('${it.uid}', '${cur}')">💰 СДАТЬ НАВСЕГДА</button>` +
+        `<button class="btn btn-dark" style="flex:1;padding:6px 4px;font-size:11px;border:1px solid #c084fc;" onclick="window._pawnPledge24h('${it.uid}', '${cur}')">⏳ ЗАЛОГ 24Ч</button>` +
+      `</div>` +
+    `</div>`;
+  }).join('');
+
+  sellBox.innerHTML = switchBar + cardsHtml;
+};
+</script>
+
+<!-- ===== ЧАСТЬ 4Б ЛОМБАРДА: ХРАНИЛИЩЕ ЗАЛОГА И СБОРКА UI ===== -->
+<script>
+window.NeonPawnRenderer = (function() {
+  const core = window.NeonPawnCore;
+  const act = window.NeonPawnActions;
+
+  function renderUI() {
+    if (!core || !act) return;
+    core.checkPawnedDue();
+    const coinsEl = document.getElementById('pwCoins');
+    const cntEl = document.getElementById('pwCount');
+    const badgeEl = document.getElementById('pwVaultBadge');
+    const sellBox = document.getElementById('pwSellBox');
+    const vaultBox = document.getElementById('pwVaultBox');
+    if (!sellBox || !vaultBox || typeof save === 'undefined' || !save) return;
+
+    const items = core.getEligibleItems();
+    const pledged = Array.isArray(save.pawnedItems) ? save.pawnedItems : [];
+    const sellableCount = items.filter(x => !x.isCustomBlocked).length;
+
+    if (coinsEl) coinsEl.textContent = `🪙 ${Math.floor(save.coins || 0).toLocaleString('ru-RU')}`;
+    if (cntEl) cntEl.textContent = `📦 Доступно: ${sellableCount}`;
+    if (badgeEl) badgeEl.textContent = String(pledged.length);
+
+    if (typeof window.NeonPawnRenderSellList === 'function') {
+      window.NeonPawnRenderSellList(sellBox, items);
+    }
+
+    if (!pledged.length) {
+      vaultBox.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:14px;font-size:12px;">В хранилище залога сейчас пусто.</div>';
+    } else {
+      vaultBox.innerHTML = pledged.map(p => {
+        const leftMs = Math.max(0, p.dueAt - Date.now());
+        const titleView = p.badgeHtml ? p.badgeHtml : `<b style="color:#fff;font-size:13px;">${p.name}</b>`;
+        return `<div style="border:1px solid #fbbf24;border-radius:12px;padding:9px;margin-bottom:8px;background:rgba(36,24,12,0.9);">` +
+          `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">` +
+            `<div>${titleView}</div>` +
+            `<span style="font-size:10px;color:#fbbf24;white-space:nowrap;">${p.category}</span>` +
+          `</div>` +
+          `<div style="font-size:11px;color:#ff88aa;margin:5px 0;">⏳ До конфискации: <b class="pw-timer" data-due="${p.dueAt}">${act.formatExactTime(leftMs)}</b></div>` +
+          `<button class="btn btn-gold" style="width:100%;padding:6px;font-size:11px;" onclick="window._pawnRedeemItem('${p.pawnId}')">🔓 ВЫКУПИТЬ ЗА ${p.redeemPrice.toLocaleString('ru-RU')} 🪙</button>` +
+        `</div>`;
+      }).join('');
+    }
+  }
+
+  return { renderUI };
+})();
+</script>
+
+<!-- ===== ЧАСТЬ 5 ЛОМБАРДА: ЭКРАН, МЕНЮ И АДМИН-КНОПКИ ===== -->
+<script>
+window.NeonPawnSetup = (function() {
+  const core = window.NeonPawnCore;
+  const act = window.NeonPawnActions;
+  const rnd = window.NeonPawnRenderer;
+  if (!core || !act || !rnd) return {};
+
+  window._pawnSellDirect = (uid, cur) => act.sellDirect(uid, cur || 'coins', rnd.renderUI);
+  window._pawnPledge24h = (uid, cur) => act.pledge24h(uid, cur || 'coins', rnd.renderUI);
+  window._pawnRedeemItem = pawnId => act.redeemItem(pawnId, rnd.renderUI);
+
+  function buildScreen() {
+    if (document.getElementById('neonPawnMenu')) return;
+    const d = document.createElement('div');
+    d.id = 'neonPawnMenu';
+    d.className = 'screen hidden';
+    d.style.cssText = 'overflow-y:auto;max-height:100vh;padding-bottom:75px;';
+    d.innerHTML =
+      '<h2 style="color:#c084fc;text-shadow:0 0 12px rgba(192,132,252,0.6);">🏛 КИБЕР-ЛОМБАРД</h2>' +
+      '<div id="ndPawnBotBox">' +
+        '<div id="ndPawnBotAvatar">' + (typeof window.renderPawnBotSvg === 'function' ? window.renderPawnBotSvg('calm') : '🧐') + '</div>' +
+        '<div id="ndPawnBotBubble">' +
+          '<div id="ndPawnBotName">🧐 Кибер-Оценщик</div>' +
+          '<div id="ndPawnBotText">Привет! Оценю обычные тачки и кастомные титулы за монеты или алмазы.</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="stats-bar"><span id="pwCoins">🪙 0</span><span id="pwCount">📦 Доступно: 0</span></div>' +
+      '<div style="display:flex;gap:6px;width:100%;max-width:340px;margin-bottom:8px;">' +
+        '<button class="btn btn-gold" id="pwTabSellBtn" style="flex:1;padding:8px 4px;font-size:11px;">💰 СДАТЬ / ЗАЛОГ</button>' +
+        '<button class="btn btn-dark" id="pwTabVaultBtn" style="flex:1;padding:8px 4px;font-size:11px;">⏳ В ЗАЛОГЕ (<span id="pwVaultBadge">0</span>)</button>' +
+      '</div>' +
+      '<div id="pwSellBox" style="width:100%;max-width:340px;text-align:left;"></div>' +
+      '<div id="pwVaultBox" class="hidden" style="width:100%;max-width:340px;text-align:left;"></div>' +
+      '<button class="btn btn-dark" onclick="showScreen(\'mainMenu\')" style="margin-top:10px;width:100%;max-width:340px;">◀ В ГЛАВНОЕ МЕНЮ</button>';
+
+    document.body.appendChild(d);
+
+    const switchTab = (tab) => {
+      document.getElementById('pwSellBox').classList.toggle('hidden', tab !== 'sell');
+      document.getElementById('pwVaultBox').classList.toggle('hidden', tab !== 'vault');
+      document.getElementById('pwTabSellBtn').className = tab === 'sell' ? 'btn btn-gold' : 'btn btn-dark';
+      document.getElementById('pwTabVaultBtn').className = tab === 'vault' ? 'btn btn-gold' : 'btn btn-dark';
+      rnd.renderUI();
+    };
+    document.getElementById('pwTabSellBtn').onclick = () => switchTab('sell');
+    document.getElementById('pwTabVaultBtn').onclick = () => switchTab('vault');
+  }
+
+  function injectButtons() {
+    const mainMenu = document.getElementById('mainMenu');
+    if (mainMenu && !document.getElementById('mainPawnshopBtn')) {
+      const garageBtn = Array.from(mainMenu.querySelectorAll('button')).find(b => (b.textContent || '').includes('ГАРАЖ'));
+      if (garageBtn) {
+        const btn = document.createElement('button');
+        btn.id = 'mainPawnshopBtn';
+        btn.className = 'btn btn-dark';
+        btn.style.cssText = 'border:1.5px solid #c084fc;box-shadow:0 0 12px rgba(192,132,252,0.3);color:#f3e8ff;';
+        btn.textContent = '🏛 КИБЕР-ЛОМБАРД';
+        btn.onclick = () => {
+          const left = Math.ceil((Number(localStorage.getItem('nd_pawn_kick_until') || 0) - Date.now()) / 1000);
+          if (left > 0) {
+            if (typeof sfxCrash === 'function') sfxCrash();
+            return core.msg(`🚫 Кибер-Оценщик закрыл ломбард! Подожди ещё ${left} сек.`);
+          }
+          buildScreen();
+          rnd.renderUI();
+          if (typeof showScreen === 'function') showScreen('neonPawnMenu');
+        };
+        garageBtn.insertAdjacentElement('afterend', btn);
+      }
+    }
+
+    if (!document.getElementById('admPawnTestWrap')) {
+      const anchor = document.getElementById('admResetBankBotBtn') ||
+        document.getElementById('admCreditTestWrap') ||
+        Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('СЛЕДУЮЩИЙ ДЕНЬ КАЛЕНДАРЯ'));
+      if (anchor) {
+        const wrap = document.createElement('div');
+        wrap.id = 'admPawnTestWrap';
+        wrap.style.cssText = 'display:flex;gap:5px;width:100%;margin:0 0 6px 0;';
+
+        const b1 = document.createElement('button');
+        b1.className = 'btn btn-dark';
+        b1.style.cssText = 'flex:1;font-size:10.5px;padding:7px 4px;border:1px solid #c084fc;color:#c084fc;';
+        b1.textContent = '🧪 ЗАЛОГ ЛОМБАРДА (1 МИН)';
+        b1.onclick = () => {
+          if (!save || !Array.isArray(save.pawnedItems) || !save.pawnedItems.length) {
+            return core.msg('⚠️ Сначала заложи вещь в ломбарде на 24ч!');
+          }
+          save.pawnedItems.forEach(p => { p.dueAt = Date.now() + 60000; });
+          if (typeof persist === 'function') persist();
+          rnd.renderUI();
+          core.msg('🧪 Таймер залогов переведён на 1 минуту!');
+        };
+
+        const b2 = document.createElement('button');
+        b2.className = 'btn btn-dark';
+        b2.style.cssText = 'flex:1;font-size:10.5px;padding:7px 4px;border:1px solid #fbbf24;color:#fbbf24;';
+        b2.textContent = '🧐 СБРОСИТЬ ОЦЕНЩИКА';
+        b2.onclick = () => {
+          if (typeof window.ndResetPawnBot === 'function') window.ndResetPawnBot();
+          core.msg('✅ Кибер-Оценщик сброшен (клики, 3% гемов и кд 15с)!');
+        };
+
+        wrap.appendChild(b1);
+        wrap.appendChild(b2);
+        anchor.insertAdjacentElement('afterend', wrap);
+      }
+    }
+  }
+
+  return { buildScreen, injectButtons };
+})();
+</script>
+
+<!-- ===== ЧАСТЬ 6 ЛОМБАРДА: РЕАКЦИИ РОБОТА (3% ГЕМОВ) И ЦИКЛ ===== -->
+<script>
+(function initNeonPawnBotLogic() {
+  const core = window.NeonPawnCore;
+  const act = window.NeonPawnActions;
+  const rnd = window.NeonPawnRenderer;
+  const setup = window.NeonPawnSetup;
+  if (!core || !act || !rnd || !setup) return;
+
+  const calm = [
+    'Привет! Оценю любую обычную машину, питомца или редкий титул по-честному!',
+    'Кастомные скины из ивентов (Снежный Шторм, Ледокол и др.) ломбард не принимает!',
+    'Прямая сдача даёт 70% цены сразу. Нужны деньги на время? Бери залог на 24ч!',
+    'При залоге ты получаешь 70% сейчас и можешь выкупить вещь обратно за 80%!',
+    'Базовые титулы и награды за опыт не оцениваются — только редкие трофеи!'
+  ];
+  const annoy = [
+    'Эй! Убери руки от моего оптического монокля!',
+    'Я сейчас занижу оценку твоей тачки на 50%! Не тыкай!',
+    'Осторожнее, лазерный сканер сбивается от твоих пальцев!',
+    'Я тебе не калькулятор! Прекрати нажимать на меня!',
+    'Мои шестерёнки перегреваются от твоей настойчивости!'
+  ];
+  const panic = [
+    'ТРЕВОГА! Оптический сканер перегружен на 99%!',
+    'ХВАТИТ! Я сейчас заблокирую хранилище ломбарда!',
+    'НЕ ТЫКАЙ! Система оценки на грани взрыва!',
+    'Остановись немедленно! Сейф ломбарда сейчас заклинит!',
+    'КРИТИЧЕСКИЙ СБОЙ! Вызываю кибер-охрану!'
+  ];
+  const after = [
+    'Я уже выписал тебе рубиновую премию! Хватит тыкать!',
+    'Ещё немного — и я выгоню тебя из ломбарда на 15 секунд!',
+    'Хранилище закрывается на учёт! Покиньте помещение!',
+    'Последнее предупреждение! Не ломай витрину ломбарда!',
+    'ОХРАНА! Посетитель мешает работе Кибер-Оценщика!'
+  ];
+
+  let clicks = 0;
+  let postClicks = 0;
+  const KICK_KEY = 'nd_pawn_kick_until';
+  const REW_KEY = 'nd_pawn_bot_50_reward';
+
+  window.ndResetPawnBot = function() {
+    clicks = 0;
+    postClicks = 0;
+    localStorage.removeItem(REW_KEY);
+    localStorage.removeItem(KICK_KEY);
+    const box = document.getElementById('ndPawnBotBox');
+    const av = document.getElementById('ndPawnBotAvatar');
+    const nm = document.getElementById('ndPawnBotName');
+    const tx = document.getElementById('ndPawnBotText');
+    if (box) box.className = '';
+    if (av && window.renderPawnBotSvg) av.innerHTML = window.renderPawnBotSvg('calm');
+    if (nm) nm.textContent = '🧐 Кибер-Оценщик';
+    if (tx) tx.textContent = 'Привет! Оценю обычные тачки, питомцев и редкие титулы за 70% цены.';
+  };
+
+  function payGems(total) {
+    let left = Math.floor(total);
+    function step() {
+      if (left <= 0 || !save) {
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        rnd.renderUI();
+        return;
+      }
+      const part = Math.min(left, 5000);
+      left -= part;
+      window._bankSafeIncomeUntil = Date.now() + 8000;
+      window._bankLastSafeAmount = (window._bankLastSafeAmount || 0) + part;
+      save.rubies = Math.floor((Number(save.rubies) || 0) + part);
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      if (left > 0) setTimeout(step, 350);
+      else {
+        if (typeof persist === 'function') persist();
+        rnd.renderUI();
+      }
+    }
+    step();
+  }
+
+  function bindBot() {
+    const box = document.getElementById('ndPawnBotBox');
+    if (!box || box.dataset.bound) return;
+    box.dataset.bound = '1';
+
+    box.onclick = () => {
+      const rewarded = localStorage.getItem(REW_KEY) === '1';
+      box.classList.remove('shake');
+      void box.offsetWidth;
+      box.classList.add('shake');
+
+      const av = document.getElementById('ndPawnBotAvatar');
+      const nm = document.getElementById('ndPawnBotName');
+      const tx = document.getElementById('ndPawnBotText');
+
+      if (rewarded) {
+        postClicks++;
+        if (postClicks >= 50) {
+          postClicks = 0;
+          box.className = 'shake';
+          if (av && window.renderPawnBotSvg) av.innerHTML = window.renderPawnBotSvg('calm');
+          nm.textContent = '🧐 Кибер-Оценщик';
+          tx.textContent = 'Привет! Оценю обычные тачки, питомцев и редкие титулы за 70% цены.';
+          localStorage.setItem(KICK_KEY, String(Date.now() + 15000));
+          if (typeof sfxCrash === 'function') sfxCrash();
+          core.msg('🚨 Кибер-Оценщик выгнал тебя из ломбарда на 15 сек!');
+          if (typeof showScreen === 'function') showScreen('mainMenu');
+          return;
+        }
+        const crit = postClicks >= 35;
+        box.className = crit ? 'shake panic' : 'shake angry';
+        if (av && window.renderPawnBotSvg) av.innerHTML = window.renderPawnBotSvg(crit ? 'panic' : 'angry');
+        nm.textContent = crit ? '🚨 Кибер-Оценщик (Вызывает охрану!)' : '⚠️ Кибер-Оценщик (Злится)';
+        tx.textContent = after[postClicks % after.length];
+        return;
+      }
+
+      clicks++;
+      if (clicks === 50) {
+        localStorage.setItem(REW_KEY, '1');
+        postClicks = 0;
+        box.className = 'shake';
+        if (av && window.renderPawnBotSvg) av.innerHTML = window.renderPawnBotSvg('calm');
+
+        const gems = save ? Math.max(0, Math.floor(Number(save.rubies) || 0)) : 0;
+        const bonus = Math.max(15, Math.floor(gems * 0.03));
+        const bTxt = bonus.toLocaleString('ru-RU');
+
+        nm.textContent = '💎 РУБИНОВАЯ ПРЕМИЯ!';
+        tx.innerHTML = `<b style="color:#fbbf24;">Ладно, держи +${bTxt} 💎 рубинов, только не ломай сканер!</b>`;
+
+        payGems(bonus);
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof launchFireworks === 'function') launchFireworks(5);
+        core.msg(`🧐 Кибер-Оценщик подарил 💎 +${bTxt} рубинов!`);
+        return;
+      }
+
+      const mood = clicks <= 15 ? 'calm' : (clicks <= 35 ? 'angry' : 'panic');
+      box.className = mood === 'calm' ? 'shake' : `shake ${mood}`;
+      if (av && window.renderPawnBotSvg) av.innerHTML = window.renderPawnBotSvg(mood);
+      nm.textContent = mood === 'calm' ? '🧐 Кибер-Оценщик' : (mood === 'angry' ? '⚠️ Кибер-Оценщик (Раздражён)' : '🚨 Кибер-Оценщик (Перегрев!)');
+      tx.textContent = (mood === 'calm' ? calm : (mood === 'angry' ? annoy : panic))[clicks % 5];
+    };
+  }
+
+  setInterval(() => {
+    setup.buildScreen();
+    bindBot();
+    setup.injectButtons();
+
+    const timers = document.querySelectorAll('.pw-timer');
+    if (timers.length) {
+      const now = Date.now();
+      timers.forEach(el => {
+        el.textContent = act.formatExactTime(Math.max(0, Number(el.dataset.due || 0) - now));
+      });
+    }
+    if (core.checkPawnedDue()) rnd.renderUI();
+  }, 1000);
+})();
+</script>
 
 <!-- ===== ФИКС КНОПКИ "ОБНУЛИТЬ ПРОГРЕСС ИГРОКА" v3 ===== -->
 <script>
@@ -23521,7 +24457,7 @@ window.NeonCyberBrain = (function() {
     box.style.cssText = 'width:100%;max-width:340px;margin:10px 0;padding:10px;border:1px solid #ffd700;border-radius:10px;background:rgba(0,0,0,0.5);text-align:left;';
     box.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-        '<b style="color:#ffd700;font-size:13px;">🛡️ ВСЕ КЛАНЫ И УЧАСТНИКИ</b>' +
+        '<b style="color:#ffd700;font-size:13px;">??️ ВСЕ КЛАНЫ И УЧАСТНИКИ</b>' +
         '<button id="admRefreshClansBtn" style="background:#00f0ff;color:#000;border:none;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:bold;cursor:pointer;">🔄 ОБНОВИТЬ</button>' +
       '</div>' +
       '<div id="admClansList" style="font-size:12px;color:#ccc;">Нажми «Обновить» для загрузки</div>';
