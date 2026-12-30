@@ -3897,46 +3897,38 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
 
 })();
 </script>
-<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ (СТАТУСЫ + ОТВЕТЫ + TELEGRAM) === -->
-<div id="nd-support-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
-    <div style="background: linear-gradient(180deg, #09171a 0%, #050a0c 100%); border: 2px solid #00d4ff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 212, 255, 0.35); color: #fff; overflow: hidden;">
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0, 212, 255, 0.12); border-bottom: 1px solid rgba(0, 212, 255, 0.3);">
-            <div style="font-size: 16px; font-weight: 800; color: #00d4ff; letter-spacing: 0.5px;">👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ</div>
-            <button onclick="document.getElementById('nd-support-modal').style.display='none'" style="background: rgba(255,68,68,0.15); border: 1px solid #ff4444; color: #ff4444; width: 30px; height: 30px; border-radius: 8px; font-weight: bold; cursor: pointer;">✖</button>
-        </div>
-        <div style="padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: left;">
-            <a id="ndTgLinkBtn" href="https://t.me" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; background: linear-gradient(90deg, #0088cc, #00aaff); color: #fff; text-decoration: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; box-shadow: 0 0 12px rgba(0,136,204,0.4);">
-                ✈️ НАПИСАТЬ В TELEGRAM (@wSubnatica)
-            </a>
-            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin: 2px 0;"></div>
-            <label style="font-size: 12px; color: #00d4ff; font-weight: bold;">Тема обращения в игре:</label>
-            <select id="ndSupportTopic" style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13.5px;">
-                <option value="❓ Вопрос по игре">❓ Вопрос по игре</option>
-                <option value="🐞 Нашёл баг / ошибку">🐞 Нашёл баг / ошибку</option>
-                <option value="💡 Предложение / идея">💡 Предложение / идея</option>
-                <option value="🔨 Обжалование бана">🔨 Обжалование бана</option>
-                <option value="🚨 Жалоба на игрока">🚨 Жалоба на игрока</option>
-            </select>
-            <textarea id="ndSupportText" rows="3" maxlength="300" placeholder="Напиши вопрос или жалобу (до 300 символов)..." style="width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #00d4ff; background: #071216; color: #fff; font-size: 13px; resize: none; font-family: inherit;"></textarea>
-            <button id="ndSupportSendBtn" style="width: 100%; padding: 11px; background: #00ff88; color: #04120a; border: none; border-radius: 10px; font-weight: 800; font-size: 13.5px; cursor: pointer;">
-                📨 ОТПРАВИТЬ В ИГРЕ
-            </button>
-            <div style="border-top: 1px solid rgba(0,212,255,0.2); margin-top: 4px; padding-top: 8px;">
-                <div style="font-size: 12.5px; font-weight: bold; color: #ffd54f; margin-bottom: 6px;">📬 МОИ ТИКЕТЫ И СТАТУСЫ:</div>
-                <div id="ndMyTicketsList" style="max-height: 180px; overflow-y: auto; font-size: 12.5px; color: #ccc;">Загрузка...</div>
-            </div>
-        </div>
-    </div>
-</div>
-
+<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 2А (АНТИ-МАТ, ВАРНЫ И ОТПРАВКА) === -->
 <script>
-(function() {
+window.NeonSupportCore = (function() {
   let lastTicketSent = 0;
+  let supportMuteUntil = Number(localStorage.getItem('nd_support_mute_until') || 0);
+  let supportBanUntil = Number(localStorage.getItem('nd_support_ban_until') || 0);
+  let supportWarns = Number(localStorage.getItem('nd_support_warns') || 0);
+
+  const BAD_ROOTS = [
+    'бля', 'сук', 'хуй', 'хуе', 'хуя', 'пизд', 'еба', 'ёба', 'ебл', 'ебн',
+    'уеб', 'заеб', 'наеб', 'въеб', 'пидор', 'пидар', 'гандон', 'мудак', 'мудил',
+    'шлюх', 'долбоеб', 'долбоёб', 'чмо', 'дебил', 'даун', 'тварь', 'урод', 'лох'
+  ];
+
+  function hasBadWords(text) {
+    const clean = text.toLowerCase().replace(/[^а-яёa-z0-9]/g, '');
+    return BAD_ROOTS.some(r => clean.includes(r));
+  }
 
   function getSenderNick() {
     if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim();
-    if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim();
+    if (typeof save === 'object' && save && save.nick) return String(save.nick).trim();
+    if (typeof save === 'object' && save && save.profile && save.profile.nick) return String(save.profile.nick).trim();
     return 'Гость';
+  }
+
+  function isDevAdmin() {
+    return getSenderNick().toLowerCase() === 'ded123';
+  }
+
+  function escHtml(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   function renderStatusBadge(status) {
@@ -3944,6 +3936,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     if (status === 'closed') return '<span style="background:rgba(255,68,68,0.2);color:#ff6b6b;border:1px solid #ff4444;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">🔒 Закрыт</span>';
     return '<span style="background:rgba(0,212,255,0.2);color:#00d4ff;border:1px solid #00d4ff;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:bold;">⏳ В ожидании</span>';
   }
+
   async function loadMySupportReplies() {
     const listEl = document.getElementById('ndMyTicketsList');
     if (!listEl) return;
@@ -3969,56 +3962,98 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     listEl.innerHTML = mine.map(t => `
       <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(0,212,255,0.25);border-radius:8px;padding:8px;margin-bottom:7px;opacity:${t.status === 'closed' ? '0.75' : '1'};">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-          <span style="color:#00d4ff;font-size:11px;">${String(t.topic).replace(/</g,'&lt;')} • ${t.time || ''}</span>
+          <span style="color:#00d4ff;font-size:11px;">${escHtml(t.topic)} • ${escHtml(t.time)}</span>
           ${renderStatusBadge(t.status)}
         </div>
-        <div style="color:#fff;margin:3px 0;"><b>Ты:</b> ${String(t.text).replace(/</g,'&lt;')}</div>
-        ${t.reply 
-          ? `<div style="background:rgba(0,255,136,0.12);border-left:3px solid #00ff88;padding:5px;border-radius:5px;color:#00ff88;margin-top:4px;"><b>👨‍💻 Разработчик:</b> ${String(t.reply).replace(/</g,'&lt;')}</div>`
-          : ''
-        }
+        <div style="color:#fff;margin:3px 0;"><b>Ты:</b> ${escHtml(t.text)}</div>
+        ${t.reply ? `<div style="background:rgba(0,255,136,0.12);border-left:3px solid #00ff88;padding:5px;border-radius:5px;color:#00ff88;margin-top:4px;"><b>👨‍💻 Разработчик:</b> ${escHtml(t.reply)}</div>` : ''}
         ${t.status === 'closed' ? '<div style="color:#ff8a80;font-size:11px;margin-top:4px;">🔒 Обращение закрыто разработчиком.</div>' : ''}
       </div>
     `).join('');
   }
 
-  document.getElementById('ndSupportSendBtn').onclick = async () => {
-    const now = Date.now();
-    if (now - lastTicketSent < 60000) return alert('⏳ Подожди 1 минуту перед отправкой следующего сообщения!');
+  const sendBtn = document.getElementById('ndSupportSendBtn');
+  if (sendBtn) {
+    sendBtn.onclick = async () => {
+      const now = Date.now();
 
-    const topic = document.getElementById('ndSupportTopic').value;
-    const text = (document.getElementById('ndSupportText').value || '').trim();
-    if (text.length < 4) return alert('Напиши вопрос подробнее (минимум 4 символа)!');
+      if (!isDevAdmin() && now < supportBanUntil) {
+        const leftHours = Math.ceil((supportBanUntil - now) / 3600000);
+        return alert(`⛔ Аккаунт заблокирован на 24 часа за 3 предупреждения (Правило 1.1)! Осталось ~${leftHours} ч.`);
+      }
 
-    const nick = getSenderNick();
-    const ticketId = 't_' + now + '_' + Math.floor(Math.random() * 1000);
-    const ticketObj = {
-      id: ticketId,
-      nick: nick,
-      topic: topic,
-      text: text,
-      reply: '',
-      status: 'pending',
-      time: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
-      at: now
+      if (!isDevAdmin() && now < supportMuteUntil) {
+        const leftMin = Math.ceil((supportMuteUntil - now) / 60000);
+        return alert(`🔇 Отправка тикетов заблокирована (Варнов: ${supportWarns}/3)! Осталось ~${leftMin} мин.`);
+      }
+
+      if (!isDevAdmin() && now - lastTicketSent < 60000) {
+        return alert('⏳ Подожди 1 минуту перед отправкой следующего сообщения!');
+      }
+
+      const topic = document.getElementById('ndSupportTopic').value;
+      const text = (document.getElementById('ndSupportText').value || '').trim();
+      if (text.length < 4) return alert('Напиши вопрос подробнее (минимум 4 символа)!');
+
+      if (hasBadWords(text) && !isDevAdmin()) {
+        document.getElementById('ndSupportText').value = '';
+        supportWarns += 1;
+        localStorage.setItem('nd_support_warns', String(supportWarns));
+
+        if (supportWarns >= 3) {
+          supportBanUntil = now + 24 * 60 * 60 * 1000;
+          localStorage.setItem('nd_support_ban_until', String(supportBanUntil));
+          supportWarns = 0;
+          localStorage.setItem('nd_support_warns', '0');
+
+          if (typeof save !== 'undefined') {
+            save.bannedUntil = supportBanUntil;
+            if (typeof saveGame === 'function') saveGame();
+          }
+          return alert('⛔ Получен 3-й варн (3/3) за мат! Выдан БАН на 24 часа.');
+        }
+
+        supportMuteUntil = now + 15 * 60 * 1000;
+        localStorage.setItem('nd_support_mute_until', String(supportMuteUntil));
+        return alert(`🔇 Нарушение Правила 1.1! Выдан Варн (${supportWarns}/3) и мут на 15 минут. На 3-м варне — бан на 24 часа!`);
+      }
+
+      const nick = getSenderNick();
+      const ticketId = 't_' + now + '_' + Math.floor(Math.random() * 1000);
+      const ticketObj = {
+        id: ticketId,
+        nick: nick,
+        topic: topic,
+        text: text,
+        reply: '',
+        status: 'pending',
+        time: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        at: now
+      };
+
+      try {
+        const loc = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]');
+        loc.push(ticketObj);
+        localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
+      } catch (e) {}
+
+      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
+        try { await onlinePut('/supportTickets/' + ticketId, ticketObj); } catch (e) {}
+      }
+
+      lastTicketSent = now;
+      document.getElementById('ndSupportText').value = '';
+      alert('✅ Тикет создан! Статус: В ожидании.');
+      loadMySupportReplies();
     };
+  }
 
-    try {
-      const loc = JSON.parse(localStorage.getItem('nd_support_tickets') || '[]');
-      loc.push(ticketObj);
-      localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
-    } catch (e) {}
-
-    if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
-      try { await onlinePut('/supportTickets/' + ticketId, ticketObj); } catch (e) {}
-    }
-
-    lastTicketSent = now;
-    document.getElementById('ndSupportText').value = '';
-    alert('✅ Тикет создан! Статус: В ожидании.');
-    loadMySupportReplies();
-  };
-
+  return { escHtml, renderStatusBadge, loadMySupportReplies };
+})();
+</script>
+<!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 2Б (КНОПКА МЕНЮ И АДМИНКА) === -->
+<script>
+(function() {
   window.ndUpdateTicket = async function(ticketId, action) {
     let replyText = null;
     if (action === 'reply') {
@@ -4026,7 +4061,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       if (ans === null || !ans.trim()) return;
       replyText = ans.trim();
     } else if (action === 'close') {
-      if (!confirm('Закрыть этот тикет? Он закроется и у тебя, и у игрока.')) return;
+      if (!confirm('Закрыть этот тикет?')) return;
     }
 
     try {
@@ -4034,7 +4069,10 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       const idx = loc.findIndex(x => x.id === ticketId);
       if (idx !== -1) {
         if (action === 'work') loc[idx].status = 'working';
-        if (action === 'reply') { loc[idx].reply = replyText; if (loc[idx].status === 'pending') loc[idx].status = 'working'; }
+        if (action === 'reply') {
+          loc[idx].reply = replyText;
+          if (loc[idx].status === 'pending') loc[idx].status = 'working';
+        }
         if (action === 'close') loc[idx].status = 'closed';
         localStorage.setItem('nd_support_tickets', JSON.stringify(loc));
       }
@@ -4045,7 +4083,10 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
         const item = await onlineGet('/supportTickets/' + ticketId);
         if (item) {
           if (action === 'work') item.status = 'working';
-          if (action === 'reply') { item.reply = replyText; if (item.status === 'pending') item.status = 'working'; }
+          if (action === 'reply') {
+            item.reply = replyText;
+            if (item.status === 'pending') item.status = 'working';
+          }
           if (action === 'close') item.status = 'closed';
           await onlinePut('/supportTickets/' + ticketId, item);
         }
@@ -4055,7 +4096,11 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
     const loadBtn = document.getElementById('admLoadTicketsBtn');
     if (loadBtn) loadBtn.click();
   };
+
   function injectSupportUI() {
+    const core = window.NeonSupportCore;
+    if (!core) return;
+
     const rulesBtn = document.getElementById('rulesBtn');
     if (rulesBtn && !document.getElementById('devSupportMenuBtn')) {
       const btn = document.createElement('button');
@@ -4064,7 +4109,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
       btn.innerHTML = '👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ';
       btn.onclick = () => {
         document.getElementById('nd-support-modal').style.display = 'flex';
-        loadMySupportReplies();
+        core.loadMySupportReplies();
       };
       rulesBtn.parentNode.insertBefore(btn, rulesBtn.nextSibling);
     }
@@ -4106,12 +4151,12 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
         listEl.innerHTML = items.map(t => `
           <div style="background:rgba(0,0,0,0.45);border-left:3px solid ${t.status === 'closed' ? '#ff4444' : (t.status === 'working' ? '#ffd54f' : '#00d4ff')};padding:7px;margin-bottom:6px;border-radius:6px;opacity:${t.status === 'closed' ? '0.65' : '1'};">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="color:#00d4ff;font-weight:bold;">${String(t.nick).replace(/</g,'&lt;')}</span>
-              ${renderStatusBadge(t.status)}
+              <span style="color:#00d4ff;font-weight:bold;">${core.escHtml(t.nick)}</span>
+              ${core.renderStatusBadge(t.status)}
             </div>
-            <div style="color:#ffd54f;font-size:11px;margin:2px 0;">${String(t.topic).replace(/</g,'&lt;')} • ${t.time || ''}</div>
-            <div style="color:#fff;margin-bottom:5px;">${String(t.text).replace(/</g,'&lt;')}</div>
-            ${t.reply ? `<div style="color:#00ff88;font-size:11px;margin-bottom:5px;">✅ Ответ: ${String(t.reply).replace(/</g,'&lt;')}</div>` : ''}
+            <div style="color:#ffd54f;font-size:11px;margin:2px 0;">${core.escHtml(t.topic)} • ${core.escHtml(t.time)}</div>
+            <div style="color:#fff;margin-bottom:5px;">${core.escHtml(t.text)}</div>
+            ${t.reply ? `<div style="color:#00ff88;font-size:11px;margin-bottom:5px;">✅ Ответ: ${core.escHtml(t.reply)}</div>` : ''}
             ${t.status !== 'closed' ? `
               <div style="display:flex;gap:4px;margin-top:4px;">
                 ${t.status !== 'working' ? `<button onclick="ndUpdateTicket('${t.id}','work')" style="flex:1;padding:5px;background:#ffd54f;color:#000;border:none;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer;">🛠️ В РАБОТУ</button>` : ''}
@@ -4137,6 +4182,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
   setInterval(injectSupportUI, 1000);
 })();
 </script>
+
 <!-- === ЧАСТЬ 3: МАГАЗИН ЗА СНЕЖИНКИ (ИСПРАВЛЕННАЯ) === -->
 <script>
 (function() {
@@ -24063,7 +24109,7 @@ window.NeonCyberData = (function() {
   return { checkBalanceJoke, getEventsInfo, getDiscountsInfo, getMoneyInfo };
 })();
 </script>
-<!-- ЧАСТЬ 4: КИБЕР-ГИД (МОЗГ, АНТИ-МАТ И ДИАЛОГ) -->
+<!-- ЧАСТЬ 4: КИБЕР-ГИД (МОЗГ, ВАРНЫ, БАН НА 24Ч И ДИАЛОГ) -->
 <script>
 window.NeonCyberBrain = (function() {
   const BAD_ROOTS = [
@@ -24080,7 +24126,7 @@ window.NeonCyberBrain = (function() {
   ];
 
   const TOPICS = [
-    { keys: ['что ты умеешь', 'что умеешь', 'все что ты', 'всё что ты', 'возможности', 'функции', 'о себе'], answer: '🤖 Вот всё, что я умею в «Неоновом Дрифте»:\n\n1. 🎉 Проверять активные события (Зимний ивент, Ёлку 2027, Путника в городе и Рейд на Босса).\n2. 🏷 Показывать точные почасовые скидки (1%–50%) на любую машину в Гараже.\n3. 💰 Анализировать твой баланс и подсказывать, как быстрее нафармить монеты и рубины.\n4. 👾 Давать тактику против боссов, Режима Героя (91–120), Биржи NC и Престижа.\n5. 🛡 Следить за порядком по Правилу 1.1 и выводить на чистую воду шутников про баланс!\n\nЧто проверим прямо сейчас?' },
+    { keys: ['что ты умеешь', 'что умеешь', 'все что ты', 'всё что ты', 'возможности', 'функции', 'о себе'], answer: '🤖 Вот всё, что я умею в «Неоновом Дрифте»:\n\n1. 🎉 Проверять активные события (Зимний ивент, Ёлку 2027, Путника в городе и Рейд на Босса).\n2. 🏷 Показывать точные почасовые скидки (1%–50%) на любую машину в Гараже.\n3. 💰 Анализировать твой баланс и подсказывать, как быстрее нафармить монеты и рубины.\n4. 👾 Давать тактику против боссов, Режима Героя (91–120), Биржи NC и Престижа.\n5. 🛡 Следить за порядком по Правилу 1.1 (3 варна = бан на 24ч) и выводить на чистую воду шутников про баланс!\n\nЧто проверим прямо сейчас?' },
     { keys: ['что это за игра', 'как играть', 'как правильно', 'управлен', 'с чего начать', 'новичок', 'суть'], answer: '🏎 «Неоновый Дрифт» — кибер-гонка с прокачкой!\n\n1. Жми «▶ ИГРАТЬ» и уклоняйся от препятствий стрелками ◀ ▶.\n2. Используй NITRO, чтобы пробивать преграды и ускоряться.\n3. Качай «Тюнинг» в Магазине и бери авто по скидке в Гараже.\n\nПодскажи, какой режим или раздел разобрать подробнее?' },
     { keys: ['босс', 'победить', 'убить', 'рейд', 'пушк', 'оружи'], answer: '👾 Чтобы легко побеждать боссов:\n1. Прокачай в «🛒 МАГАЗИНЕ» (Тюнинг) «Плазменные пушки» и «Дрона-помощника» — машина стреляет самонаводящимися залпами.\n2. В «🚗 ГАРАЖЕ» подними Эволюцию машины (усиливает залп).\n3. Перед рейдом включи бустеры урона в разделе «⚡ Бустеры».\n\nНа каком уровне босс вызывает сложности?' },
     { keys: ['подар', 'спрят', 'новогод'], answer: '🎁 3 спрятанных подарка каждый час прячутся в углах открытых вкладок (Меню, Профиль, Друзья, Магазин, Задания, Рулетка, Календарь, Гараж, Зал славы, Кампания, Герой, Настройки). Награда — 1%–10% от твоего баланса!' },
@@ -24091,6 +24137,8 @@ window.NeonCyberBrain = (function() {
   ];
 
   let muteUntil = Number(localStorage.getItem('cyberBotMuteUntil') || 0);
+  let banUntil = Number(localStorage.getItem('cyberBotBanUntil') || 0);
+  let warnCount = Number(localStorage.getItem('cyberBotWarns') || 0);
 
   function isAdmin() {
     try {
@@ -24107,9 +24155,16 @@ window.NeonCyberBrain = (function() {
   }
 
   function reply(raw) {
-    if (!isAdmin() && Date.now() < muteUntil) {
-      const leftMin = Math.ceil((muteUntil - Date.now()) / 60000);
-      return { text: `🔇 У тебя активен мут за нарушение Правила 1.1. Осталось примерно ${leftMin} мин.`, mute: true };
+    const now = Date.now();
+
+    if (!isAdmin() && now < banUntil) {
+      const leftHours = Math.ceil((banUntil - now) / 3600000);
+      return { text: `⛔ Твой аккаунт заблокирован в чате за 3 предупреждения (Правило 1.1). До разбана осталось ~${leftHours} ч.`, mute: true };
+    }
+
+    if (!isAdmin() && now < muteUntil) {
+      const leftMin = Math.ceil((muteUntil - now) / 60000);
+      return { text: `🔇 У тебя активен мут за нарушение Правила 1.1 (Варнов: ${warnCount}/3). Осталось примерно ${leftMin} мин.`, mute: true };
     }
 
     const q = raw.toLowerCase().replace(/[?!;:()]/g, ' ').trim();
@@ -24117,11 +24172,29 @@ window.NeonCyberBrain = (function() {
 
     if (hasBadWords(q)) {
       if (isAdmin()) {
-        return { text: '👑 Статус Администратора подтверждён — иммунитет от мута активен. Но давай общаться культурно! Чем помочь по игре?', mute: false };
+        return { text: '👑 Статус Администратора подтверждён — иммунитет от мута и варнов активен. Но давай общаться культурно! Чем помочь по игре?', mute: false };
       }
-      muteUntil = Date.now() + 15 * 60 * 1000;
+
+      warnCount += 1;
+      localStorage.setItem('cyberBotWarns', String(warnCount));
+
+      if (warnCount >= 3) {
+        banUntil = now + 24 * 60 * 60 * 1000;
+        localStorage.setItem('cyberBotBanUntil', String(banUntil));
+        warnCount = 0;
+        localStorage.setItem('cyberBotWarns', '0');
+
+        if (typeof save !== 'undefined') {
+          save.bannedUntil = banUntil;
+          if (typeof saveGame === 'function') saveGame();
+        }
+
+        return { text: '⛔ БОТ-МОДЕРАТОР: Получен 3-й варн (3/3) за неоднократное нарушение Правила 1.1! Выдан БАН на 24 часа!', mute: true };
+      }
+
+      muteUntil = now + 15 * 60 * 1000;
       localStorage.setItem('cyberBotMuteUntil', String(muteUntil));
-      return { text: '🔇 БОТ-МОДЕРАТОР: Нарушение Правила 1.1 (нецензурная лексика). Я не отвечаю на грубости — выдан мут на 15 минут!', mute: true };
+      return { text: `🔇 БОТ-МОДЕРАТОР: Нарушение Правила 1.1! Выдан Варн (${warnCount}/3) и мут на 15 минут. На 3-м варне — бан на 24 часа!`, mute: true };
     }
 
     const data = window.NeonCyberData;
@@ -24177,7 +24250,7 @@ window.NeonCyberBrain = (function() {
     '🎄 Какие события идут сейчас?',
     '🏷 Скидки на машины сейчас',
     '💰 Как мне заработать денег?',
-    '?? Как победить босса?',
+    '👾 Как победить босса?',
     '🎁 Где спрятаны подарки?'
   );
 
