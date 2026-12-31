@@ -8679,6 +8679,7 @@ try {
   setInterval(enableRussianEverywhere, 1500);
 })();
 </script>
+
 <!-- ЧАСТЬ 1: СНЕЖИНКИ И СТАТИСТИКА СЕССИИ (FPS) -->
 <style>
   @keyframes nySnowFly {
@@ -10099,7 +10100,7 @@ try {
             <span style="font-size:11px;color:#9beeff;">Ур. ${p.lvl}/120</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <b style="color:#00f0ff;font-size:15px;">${p.nc.toLocaleString('ru-RU')} 💠</b>
+            <b style="color:#00f0ff;font-size:15px;">${p.nc.toLocaleString('ru-RU')} ??</b>
             <button class="btn btn-gold" data-nc-like="${safeNick}" style="width:auto;padding:5px 8px;margin:0;font-size:12px;">👍</button>
           </div>
         `;
@@ -17511,7 +17512,7 @@ setInterval(() => {
           if (typeof persist === 'function') persist();
         }
         renderAllTitlesManager();
-        msg('🗑 Титул «' + t.name + '» удалён!');
+        msg('?? Титул «' + t.name + '» удалён!');
       };
       row.appendChild(b);
       box.appendChild(row);
@@ -28529,74 +28530,6 @@ window.ProfileFramesApp = (function() {
 })();
 </script>
 
-<!-- === ЗНАЧКИ «УНИКАЛЬНОЕ» И «ВРЕМЕННОЕ» ДЛЯ ЗИМНЕЙ ТЕМЫ === -->
-<style>
-  .theme-chip[data-theme="winter"] {
-    position: relative;
-    border: 1.5px solid #5ce1e6 !important;
-    background: linear-gradient(135deg, rgba(14, 48, 92, 0.92), rgba(0, 140, 210, 0.45)) !important;
-    box-shadow: 0 0 12px rgba(92, 225, 230, 0.45);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px !important;
-  }
-  .winter-badges-col {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    line-height: 1.1;
-  }
-  .winter-unique-tag {
-    font-size: 8px;
-    font-weight: 900;
-    letter-spacing: 0.5px;
-    padding: 1.5px 5px;
-    border-radius: 5px;
-    background: linear-gradient(90deg, #ffd700, #00f0ff, #ffd700);
-    background-size: 200% 100%;
-    color: #030b1a;
-    text-transform: uppercase;
-    box-shadow: 0 0 6px rgba(255, 215, 0, 0.7);
-    animation: winterTagShimmer 2.4s linear infinite;
-  }
-  .winter-temp-tag {
-    font-size: 7.5px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    padding: 1px 5px;
-    border-radius: 5px;
-    background: rgba(255, 42, 85, 0.85);
-    border: 1px solid rgba(255, 160, 180, 0.7);
-    color: #fff;
-    text-transform: uppercase;
-    box-shadow: 0 0 6px rgba(255, 42, 85, 0.6);
-  }
-  @keyframes winterTagShimmer {
-    0%   { background-position: 0% 50%; }
-    100% { background-position: 200% 50%; }
-  }
-</style>
-
-<script>
-(function() {
-  function markWinterThemeUnique() {
-    const chip = document.querySelector('.theme-chip[data-theme="winter"]');
-    if (!chip || chip.querySelector('.winter-temp-tag')) return;
-    chip.innerHTML = `
-      <span>❄️ Зима</span>
-      <span class="winter-badges-col">
-        <span class="winter-unique-tag">✨ Уникальное</span>
-        <span class="winter-temp-tag">⏳ Временное</span>
-      </span>
-    `;
-  }
-
-  markWinterThemeUnique();
-  setInterval(markWinterThemeUnique, 600);
-})();
-</script>
 <!-- === v2.2 МОДУЛЬ №4: КИБЕР-ЭКВАЛАЙЗЕР ТРАССЫ В ТАКТ МУЗЫКЕ === -->
 <script>
 (function() {
@@ -31589,57 +31522,7 @@ window.RepSystemApp = (function() {
   }, true);
 })();
 </script>
-<!-- === АВТО-УДАЛЕНИЕ ЗИМНЕЙ ТЕМЫ 1 ЯНВАРЯ 2027 В 00:00 === -->
-<script>
-(function() {
-  // Точная дата: 1 января 2027 года, 00:00:00 по местному времени устройства
-  const WINTER_END_TS = new Date(2027, 0, 1, 0, 0, 0).getTime();
-  let alreadyTriggered = false;
 
-  function enforceWinterExpiration() {
-    if (Date.now() < WINTER_END_TS) return;
-
-    // 1. Снимаем зимний класс с body и переключаем на стандартный Неон
-    if (document.body.classList.contains('theme-winter')) {
-      document.body.classList.remove('theme-winter');
-    }
-
-    // 2. Удаляем сугробы, зимний холст снега и кнопку темы «❄️ Зима»
-    const drifts = document.getElementById('winterSnowdrifts');
-    if (drifts) drifts.remove();
-
-    const snowC = document.getElementById('winterSnowCanvas');
-    if (snowC) snowC.remove();
-
-    const winterChip = document.querySelector('.theme-chip[data-theme="winter"]');
-    if (winterChip) winterChip.remove();
-
-    // 3. Переводим сохранение игрока с 'winter' на 'cyber' (Неон)
-    if (typeof save === 'object' && save && save.theme === 'winter') {
-      save.theme = 'cyber';
-      if (typeof persist === 'function') persist();
-      if (typeof syncAccount === 'function') syncAccount();
-
-      const cyberChip = document.querySelector('.theme-chip[data-theme="cyber"]') || document.querySelector('.theme-chip');
-      if (cyberChip) {
-        document.querySelectorAll('.theme-chip').forEach(c => c.classList.remove('active'));
-        cyberChip.classList.add('active');
-      }
-    }
-
-    // 4. Однократное поздравление, если игрок встретил 00:00 в игре
-    if (!alreadyTriggered) {
-      alreadyTriggered = true;
-      if (typeof showToast === 'function') {
-        showToast('🎆 С Новым 2027 Годом! Временная зимняя тема завершена.');
-      }
-    }
-  }
-
-  enforceWinterExpiration();
-  setInterval(enforceWinterExpiration, 1000);
-})();
-</script>
 <!-- === ЗАКРЫТАЯ ТЕМА «🔒❄️ ЗИМА: СЕЗОН 2» (ОТКРОЕТСЯ 1 ЯНВАРЯ 2027 В 00:00) === -->
 <style>
   .theme-chip[data-theme="winter2"] {
