@@ -6380,7 +6380,7 @@ window.NeonSupportCore = (function() {
 </script>
 
 </script>
-<!-- ===== 1 ЧАСТЬ НЕОН БАНКА ===== -->
+<!-- ===== НЕОН БАНК (ИСПРАВЛЕННЫЙ) ===== -->
 <script>
 try {
 (function() {
@@ -6398,6 +6398,9 @@ try {
   };
   const isOnlineReady = () => (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function');
 
+  if (typeof window.refreshCreditsUI !== 'function') window.refreshCreditsUI = () => {};
+  if (typeof window.refreshSafeUI !== 'function') window.refreshSafeUI = () => {};
+
   function allowBankIncome(amount) {
     window._bankSafeIncomeUntil = Date.now() + 8000;
     window._bankLastSafeAmount = (window._bankLastSafeAmount || 0) + Math.abs(Math.floor(+amount || 0));
@@ -6410,6 +6413,50 @@ try {
     logs.unshift(text);
     localStorage.setItem(LOG_KEY, JSON.stringify(logs.slice(0, 12)));
   }
+
+  // ===== ФИКС: получение входящих переводов =====
+  async function claimBankInbox() {
+    const me = myNick().trim().toLowerCase();
+    if (!me || me === 'ник не задан') return;
+    if (!isOnlineReady()) return;
+
+    const inboxPath = '/bank_inbox/' + encodeURIComponent(me);
+    let inbox;
+    try {
+      inbox = await onlineGet(inboxPath);
+    } catch (e) {
+      return;
+    }
+    if (!inbox || typeof inbox !== 'object') return;
+    const ids = Object.keys(inbox);
+    if (!ids.length) return;
+
+    let changed = false;
+    for (const id of ids) {
+      const tx = inbox[id];
+      if (!tx || String(tx.to || '').trim().toLowerCase() !== me) continue;
+      if (typeof save === 'undefined' || !save) break;
+
+      const cur = tx.cur === 'rubies' ? 'rubies' : 'coins';
+      const amt = Math.max(0, Math.floor(+tx.amount || 0));
+      if (amt > 0) {
+        allowBankIncome(amt);
+        save[cur] = (save[cur] || 0) + amt;
+        addLog(`⬅ Получено от ${tx.from}: +${amt} ${cur === 'rubies' ? '💎' : '🪙'}`);
+        changed = true;
+      }
+      delete inbox[id];
+    }
+
+    if (changed) {
+      try { await onlinePut(inboxPath, inbox); } catch (e) {}
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      if (typeof window.refreshBank === 'function') window.refreshBank();
+      msg('💰 Вам поступил перевод!');
+    }
+  }
+  window.claimBankInbox = claimBankInbox;
 
   function getDebtorAmount() {
     return Math.max(0, Math.floor(+(localStorage.getItem(DEBTOR_KEY) || 0)));
@@ -6446,6 +6493,7 @@ try {
       bankBtn.className = 'btn btn-gold';
       bankBtn.innerHTML = '💸 ПЕРЕВОДЫ И БАНК';
       bankBtn.onclick = () => {
+        if (typeof window.claimBankInbox === 'function') window.claimBankInbox();
         if (typeof window.buildBank === 'function') window.buildBank();
         if (typeof window.refreshBank === 'function') window.refreshBank();
         if (typeof window.refreshCreditsUI === 'function') window.refreshCreditsUI(false);
@@ -6454,6 +6502,11 @@ try {
       menu.appendChild(bankBtn);
     }
   }, 300);
+
+  if (window._ndInboxWatch) clearInterval(window._ndInboxWatch);
+  window._ndInboxWatch = setInterval(() => {
+    if (typeof window.claimBankInbox === 'function') window.claimBankInbox();
+  }, 7000);
 
   if (window._ndAdmCreditWatch) clearInterval(window._ndAdmCreditWatch);
   window._ndAdmCreditWatch = setInterval(() => {
@@ -6491,7 +6544,14 @@ try {
       '<option value="43200:2:40">12 часов • лимит x2 • +40%</option>' +
       '<option value="86400:3:50" selected>24 часа • лимит x3 • +50%</option>';
   }
-  // ===== 2 ЧАСТЬ НЕОН БАНКА =====
+
+  function getSysCredits() {
+    try { const p = JSON.parse(localStorage.getItem(CREDITS_KEY)); return Array.isArray(p) ? p : []; } catch (e) { return []; }
+  }
+  function saveSysCredits(arr) {
+    localStorage.setItem(CREDITS_KEY, JSON.stringify(arr));
+  }
+
   function buildBank() {
     if (document.getElementById('neonBankMenu')) return;
     const d = document.createElement('div');
@@ -6556,14 +6616,7 @@ try {
     document.getElementById('tabTransferBtn').onclick = () => switchTab('transfer');
     document.getElementById('tabCreditBtn').onclick = () => switchTab('credit');
     document.getElementById('tabSafeBtn').onclick = () => switchTab('safe');
-    
-    // ===== 3 ЧАСТЬ НЕОН БАНКА =====
-    function getSysCredits() {
-      try { const p = JSON.parse(localStorage.getItem(CREDITS_KEY)); return Array.isArray(p) ? p : []; } catch (e) { return []; }
-    }
-    function saveSysCredits(arr) {
-      localStorage.setItem(CREDITS_KEY, JSON.stringify(arr));
-    }
+
     function getSelectedPlan() {
       const sel = document.getElementById('crTerm');
       const [sec, mult, pct] = (sel ? sel.value : '86400:3:50').split(':');
@@ -6664,7 +6717,7 @@ try {
       window.refreshCreditsUI(false);
       msg(`✅ Кредит на ${c.debt.toLocaleString('ru-RU')} 🪙 погашен!`);
     };
-    // ===== 4 ЧАСТЬ НЕОН БАНКА =====
+
     window.refreshBank = () => {
       if (typeof save === 'undefined' || !save) return;
       const cEl = document.getElementById('bkC'), rEl = document.getElementById('bkR');
@@ -6751,22 +6804,29 @@ try {
       const btn = document.getElementById('bkSend');
       if (btn) btn.disabled = true;
       try {
-        const kLow = to.toLowerCase(), online = isOnlineReady();
-        let acc = online ? (await onlineGet('/accounts/' + encodeURIComponent(kLow)) || (to !== kLow ? await onlineGet('/accounts/' + encodeURIComponent(to)) : null)) : null;
-        if (!acc && typeof loadAccounts === 'function') { const all = loadAccounts() || {}; acc = all[kLow] || all[to]; }
+        const toNorm = to.trim();
+        const kLow = toNorm.toLowerCase(), online = isOnlineReady();
+        let acc = online ? (await onlineGet('/accounts/' + encodeURIComponent(kLow)) || (toNorm !== kLow ? await onlineGet('/accounts/' + encodeURIComponent(toNorm)) : null)) : null;
+        if (!acc && typeof loadAccounts === 'function') { const all = loadAccounts() || {}; acc = all[kLow] || all[toNorm]; }
         if (!acc) return msg('❌ Игрок не найден в базе!');
 
         const fp = (save.isAdmin || me.toLowerCase() === 'ded123' || me.toLowerCase() === 'god123') ? 0 : getFee();
         const net = Math.max(1, amt - Math.floor(amt * fp / 100));
         const txId = 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-        const txData = { id: txId, from: me, to: to, cur: cur, amount: net, time: Date.now() };
+        const txData = { id: txId, from: me, to: toNorm, cur: cur, amount: net, time: Date.now() };
 
         if (online) {
           const inboxPath = '/bank_inbox/' + encodeURIComponent(kLow);
-          let curInbox = await onlineGet(inboxPath);
-          if (!curInbox || typeof curInbox !== 'object') curInbox = {};
-          curInbox[txId] = txData;
-          await onlinePut(inboxPath, curInbox);
+          let savedOk = false;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            let curInbox = await onlineGet(inboxPath);
+            if (!curInbox || typeof curInbox !== 'object') curInbox = {};
+            curInbox[txId] = txData;
+            const ok = await onlinePut(inboxPath, curInbox);
+            if (ok !== false) { savedOk = true; break; }
+            await new Promise(r => setTimeout(r, 150));
+          }
+          if (!savedOk) return msg('🚫 Не удалось сохранить перевод на сервере!');
         }
         try {
           const localInbox = JSON.parse(localStorage.getItem(INBOX_LOCAL_KEY) || '{}') || {};
@@ -6778,10 +6838,10 @@ try {
         save[cur] = (save[cur] || 0) - amt;
         if (typeof persist === 'function') persist();
         if (typeof updateMenuUI === 'function') updateMenuUI();
-        addLog(`${me} ➔ ${to}: +${net} ${ic}`);
+        addLog(`${me} ➔ ${toNorm}: +${net} ${ic}`);
         document.getElementById('bkAmt').value = '';
         window.refreshBank();
-        msg(`✅ Перевод ${net} ${ic} для ${to} отправлен!`);
+        msg(`✅ Перевод ${net} ${ic} для ${toNorm} отправлен!`);
       } catch (e) {
         msg('🚫 Ошибка сети при переводе!');
       } finally {
@@ -6847,7 +6907,6 @@ try {
 })();
 } catch (e) { console.error('NeonBank error:', e); }
 </script>
-
 <!-- ===== ЧАСТЬ 1: КИБЕР-БАНКИР (СТИЛИ И АНИМАЦИЯ SVG) ===== -->
 <style>
   @keyframes ndBankBotFloat {
@@ -11791,7 +11850,7 @@ try {
   };
 })();
 </script>
-<!-- === ШАГ 1: БАН И РАЗБАН НА ВРЕМЯ + БАН-ЛИСТ === -->
+<!-- === ШАГ 1: БАН И РАЗБАН НА ВРЕМЯ + БАН-ЛИСТ (ИСПРАВЛЕНО) === -->
 <style>
   #lockOverlay { position:fixed; inset:0; background:rgba(4,6,16,0.97); z-index:99998; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center; }
 </style>
@@ -11799,7 +11858,60 @@ try {
 (function() {
   window.isAdminDevice = localStorage.getItem('ndAdminDevice') === '1';
   const sub = document.getElementById('adminLoginSubmit');
-  if (sub) { const o = sub.onclick; sub.onclick = function() { if (document.getElementById('adminPassInput').value === 'developer') { window.isAdminDevice = true; localStorage.setItem('ndAdminDevice', '1'); } if (o) o.apply(this, arguments); }; }
+  if (sub) {
+    const o = sub.onclick;
+    sub.onclick = function() {
+      if (document.getElementById('adminPassInput').value === 'developer') {
+        window.isAdminDevice = true;
+        localStorage.setItem('ndAdminDevice', '1');
+      }
+      if (o) o.apply(this, arguments);
+    };
+  }
+
+  const banKey = (k) => String(k || '').trim().toLowerCase();
+
+  async function putBan(key, data) {
+    const k = banKey(key);
+    if (!k) return false;
+    let ok = false;
+    try {
+      const r = await onlinePut('/bannedUsers/' + encodeURIComponent(k), data);
+      ok = (r !== false);
+    } catch (e) {}
+    try {
+      const acc = await onlineGet('/accounts/' + encodeURIComponent(k));
+      if (acc && typeof acc === 'object') {
+        acc.bannedUntil = data.until;
+        acc.banReason = data.reason;
+        acc.banDurText = data.durText;
+        await onlinePut('/accounts/' + encodeURIComponent(k), acc);
+      }
+    } catch (e) {}
+    return ok;
+  }
+
+  async function removeBan(key) {
+    const k = banKey(key);
+    if (!k) return false;
+    try {
+      if (typeof onlineDelete === 'function') {
+        await onlineDelete('/bannedUsers/' + encodeURIComponent(k));
+      } else {
+        await onlinePut('/bannedUsers/' + encodeURIComponent(k), null);
+      }
+    } catch (e) {}
+    try {
+      const acc = await onlineGet('/accounts/' + encodeURIComponent(k));
+      if (acc && typeof acc === 'object') {
+        delete acc.bannedUntil;
+        delete acc.banReason;
+        delete acc.banDurText;
+        await onlinePut('/accounts/' + encodeURIComponent(k), acc);
+      }
+    } catch (e) {}
+    return true;
+  }
 
   const pReset = document.getElementById('admPResetBtn');
   if (pReset && !document.getElementById('admBanBox')) {
@@ -11808,6 +11920,7 @@ try {
     box.style.cssText = 'border:1px solid #ff2a55;background:rgba(45,6,18,0.55);border-radius:10px;padding:8px;margin:8px 0;';
     box.innerHTML = `
       <div style="font-size:12px;color:#ff7597;font-weight:bold;margin-bottom:6px;">🔨 БЛОКИРОВКА (БАН)</div>
+      <input type="text" id="admBanNick" placeholder="Ник нарушителя..." style="width:100%;margin-bottom:6px;">
       <div style="display:flex;gap:5px;justify-content:center;margin-bottom:6px;">
         <input type="number" id="admBanVal" value="1" min="1" style="width:70px;">
         <select id="admBanUnit" style="width:120px;">
@@ -11837,33 +11950,54 @@ try {
     };
 
     document.getElementById('admDoBanBtn').onclick = async () => {
-      const key = await admFindKey(); if (!key || !onlineReady()) return;
+      const nick = (document.getElementById('admBanNick').value || '').trim();
+      if (!nick) return showToast('❌ Введите ник!');
+      if (!onlineReady()) return showToast('❌ Нет онлайн-режима!');
+      const key = banKey(nick);
       const { until, durText } = getAdmDur();
       const reason = (document.getElementById('admBanReason').value || '').trim() || 'Нарушение правил';
-      await onlinePut('/bannedUsers/' + encodeURIComponent(key), { nick: key, until, reason, durText });
-      sfxCrash(); admPInfo(`?? <b>${key}</b> ЗАБАНЕН (${durText})`, '#ff7597'); showToast(`🔨 ${key} забанен на ${durText}`);
+      const ok = await putBan(key, { nick: key, until, reason, durText });
+      if (typeof sfxCrash === 'function') sfxCrash();
+      if (typeof admPInfo === 'function') admPInfo(`🔨 <b>${key}</b> ЗАБАНЕН (${durText})`, '#ff7597');
+      showToast(ok ? `🔨 ${key} забанен на ${durText}` : `⚠️ Бан записан локально, но сервер не ответил`);
     };
 
     document.getElementById('admUnbanBtn').onclick = async () => {
-      const key = await admFindKey(); if (!key || !onlineReady()) return;
-      await onlineDelete('/bannedUsers/' + encodeURIComponent(key));
-      sfxBuy(); admPInfo(`🔓 <b>${key}</b> РАЗБАНЕН`, '#7dffb0'); showToast(`🔓 Бан с ${key} снят`);
+      const nick = (document.getElementById('admBanNick').value || '').trim();
+      if (!nick) return showToast('❌ Введите ник!');
+      if (!onlineReady()) return showToast('❌ Нет онлайн-режима!');
+      const key = banKey(nick);
+      await removeBan(key);
+      if (typeof sfxBuy === 'function') sfxBuy();
+      if (typeof admPInfo === 'function') admPInfo(`🔓 <b>${key}</b> РАЗБАНЕН`, '#7dffb0');
+      showToast(`🔓 Бан с ${key} снят`);
     };
 
     document.getElementById('admBanListBtn').onclick = async () => {
       const bl = document.getElementById('admBanListBox');
       if (bl.style.display === 'block') { bl.style.display = 'none'; return; }
-      bl.style.display = 'block'; bl.innerHTML = 'Загрузка...';
+      bl.style.display = 'block';
+      bl.innerHTML = 'Загрузка...';
       const bans = (await onlineGet('/bannedUsers')) || {};
       const keys = Object.keys(bans).filter(k => bans[k] && bans[k].until);
       bl.innerHTML = keys.length ? '' : '<div style="font-size:12px;color:#7dffb0;">Забаненных нет</div>';
       keys.forEach(k => {
-        const b = bans[k], r = document.createElement('div');
+        const b = bans[k];
+        const r = document.createElement('div');
         r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px;margin-bottom:4px;background:rgba(255,42,85,0.2);border-radius:6px;font-size:11px;';
-        r.innerHTML = `<span><b>${escHtml(b.nick || k)}</b> (${escHtml(b.durText || '')})</span>`;
-        const ub = document.createElement('button'); ub.textContent = '🔓'; ub.style.cssText = 'padding:3px 7px;background:#00ff88;color:#000;border-radius:5px;border:none;';
-        ub.onclick = async () => { await onlineDelete('/bannedUsers/' + encodeURIComponent(k)); r.remove(); showToast('🔓 Разбанен'); };
-        r.appendChild(ub); bl.appendChild(r);
+        const nickTxt = (typeof escHtml === 'function') ? escHtml(b.nick || k) : (b.nick || k);
+        const durTxt = (typeof escHtml === 'function') ? escHtml(b.durText || '') : (b.durText || '');
+        r.innerHTML = `<span><b>${nickTxt}</b> (${durTxt})</span>`;
+        const ub = document.createElement('button');
+        ub.textContent = '🔓';
+        ub.style.cssText = 'padding:3px 7px;background:#00ff88;color:#000;border-radius:5px;border:none;';
+        ub.onclick = async () => {
+          await removeBan(k);
+          r.remove();
+          showToast('🔓 Разбанен');
+        };
+        r.appendChild(ub);
+        bl.appendChild(r);
       });
     };
   }
@@ -17699,7 +17833,7 @@ setInterval(() => {
       const btn = document.createElement('button');
       btn.className = 'btn btn-hero adm-full-np-btn';
       btn.style.cssText = 'padding:7px;margin:0;font-size:12px;';
-      btn.textContent = '🎫 ВЫДАТЬ ФУЛЛ НЕОН ПАСС (15/15)';
+      btn.textContent = '?? ВЫДАТЬ ФУЛЛ НЕОН ПАСС (15/15)';
       btn.onclick = () => {
         if (applyFullPassByNick(nick)) {
           const oldBadge = card.querySelector('.adm-title-row');
