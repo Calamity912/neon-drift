@@ -3897,6 +3897,7 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
 
 })();
 </script>
+
 <!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 1 (ОКНО) === -->
 <div id="nd-support-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
     <div style="background: linear-gradient(180deg, #09171a 0%, #050a0c 100%); border: 2px solid #00d4ff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0, 212, 255, 0.35); color: #fff; overflow: hidden;">
@@ -17833,7 +17834,7 @@ setInterval(() => {
       const btn = document.createElement('button');
       btn.className = 'btn btn-hero adm-full-np-btn';
       btn.style.cssText = 'padding:7px;margin:0;font-size:12px;';
-      btn.textContent = '?? ВЫДАТЬ ФУЛЛ НЕОН ПАСС (15/15)';
+      btn.textContent = '🎫 ВЫДАТЬ ФУЛЛ НЕОН ПАСС (15/15)';
       btn.onclick = () => {
         if (applyFullPassByNick(nick)) {
           const oldBadge = card.querySelector('.adm-title-row');
@@ -20354,96 +20355,149 @@ window.customStyle = {
   }, true);
 })();
 </script>
-<!-- === РАСШИРЕНИЕ КНОПКИ "ВЫДАТЬ ВСЁ ИГРОКУ" В АДМИНКЕ === -->
+
+<!-- === ДОСТАВКА ВЫДАЧИ НА СЕРВЕР (ИСПРАВЛЕНО) === -->
 <script>
 (function() {
-  function unlockAllNewStuff(targetSave) {
-    if (!targetSave || typeof targetSave !== 'object') return;
+  const normKey = (k) => String(k || '').trim().toLowerCase();
 
-    // 1. Все неоны под днищем
-    var allNeons = ['auto', 'cyan', 'pink', 'green', 'gold', 'purple', 'rgb'];
-    if (!Array.isArray(targetSave.ownedUnderNeons)) targetSave.ownedUnderNeons = [];
-    allNeons.forEach(function(id) {
-      if (!targetSave.ownedUnderNeons.includes(id)) targetSave.ownedUnderNeons.push(id);
-    });
-    targetSave.underNeon = 'rgb';
-
-    // 2. Все диски колёс
-    var allRims = ['stock', 'neon', 'crimson', 'gold'];
-    if (!Array.isArray(targetSave.ownedWheelRims)) targetSave.ownedWheelRims = [];
-    allRims.forEach(function(id) {
-      if (!targetSave.ownedWheelRims.includes(id)) targetSave.ownedWheelRims.push(id);
-    });
-    targetSave.wheelRim = 'gold';
-
-    // 3. Все машины (включая Ледокол)
-    if (!Array.isArray(targetSave.ownedCars)) targetSave.ownedCars = ['street'];
-    if (typeof CARS !== 'undefined' && Array.isArray(CARS)) {
-      CARS.forEach(function(c) {
-        if (!targetSave.ownedCars.includes(c.id)) targetSave.ownedCars.push(c.id);
-      });
-    }
-    if (!targetSave.ownedCars.includes('icebreaker')) targetSave.ownedCars.push('icebreaker');
-
-    // 4. Все зимние скины и следы
-    if (!Array.isArray(targetSave.ownedSkins)) targetSave.ownedSkins = [];
-    ['winter_dragon', 'santa_turbo', 'frost_phantom'].forEach(function(s) {
-      if (!targetSave.ownedSkins.includes(s)) targetSave.ownedSkins.push(s);
-    });
-
-    if (!Array.isArray(targetSave.ownedTrails)) targetSave.ownedTrails = [];
-    ['winter_blizzard', 'aurora_trail'].forEach(function(t) {
-      if (!targetSave.ownedTrails.includes(t)) targetSave.ownedTrails.push(t);
-    });
-
-    // 5. Зимний питомец Снеговик-Бот
-    if (!targetSave.winterEvent || typeof targetSave.winterEvent !== 'object') {
-      targetSave.winterEvent = { flakes: 300, claimed: [] };
-    }
-    targetSave.winterEvent.hasSnowman = true;
-    targetSave.pet = 'snowman';
+  async function pushAccountToServer(key, snap) {
+    const k = normKey(key);
+    if (!k || !snap) return false;
+    if (typeof onlineReady !== 'function' || !onlineReady() || typeof onlinePut !== 'function') return false;
+    let ok = false;
+    try {
+      // 1) плоский путь (его читает игрок)
+      const r1 = await onlinePut('/accounts/' + encodeURIComponent(k), snap);
+      if (r1 !== false) ok = true;
+      // 2) дублируем в /snap на случай старой логики
+      await onlinePut('/accounts/' + encodeURIComponent(k) + '/snap', snap);
+    } catch (e) {}
+    return ok;
   }
+  window.pushAccountToServer = pushAccountToServer;
 
-  // Перехватываем функцию редактирования аккаунта игрока из админки
+  // Перехват admEditAcc: после мутатора пушим на сервер
   if (typeof admEditAcc === 'function') {
     var _origAdmEdit = admEditAcc;
     admEditAcc = function(key, mutator, msg) {
       return _origAdmEdit(key, function(s) {
         if (typeof mutator === 'function') mutator(s);
-        if (msg && (msg.indexOf('ВСЁ') !== -1 || msg.indexOf('Всё') !== -1 || msg.indexOf('Выдано всё') !== -1)) {
-          unlockAllNewStuff(s);
+        // после изменения — отправить на сервер
+        setTimeout(function() {
+          try {
+            var k = normKey(key);
+            var accs = (typeof loadAccounts === 'function') ? (loadAccounts() || {}) : {};
+            var snap = (accs[k] && accs[k].snap) || (accs[key] && accs[key].snap) || null;
+            if (snap) pushAccountToServer(k, snap);
+          } catch (e) {}
+        }, 50);
+      }, msg);
+    };
+  }
+
+  // Страховка по клику на "ВЫДАТЬ ВСЁ ИГРОКУ"
+  document.addEventListener('click', function(e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn || !btn.textContent || btn.textContent.indexOf('ВЫДАТЬ ВСЁ ИГРОКУ') === -1) return;
+    setTimeout(async function() {
+      try {
+        if (typeof admFindKey !== 'function') return;
+        var key = await admFindKey();
+        if (!key) return;
+        var k = normKey(key);
+        var accs = (typeof loadAccounts === 'function') ? (loadAccounts() || {}) : {};
+        var snap = (accs[k] && accs[k].snap) || (accs[key] && accs[key].snap);
+        if (!snap) return;
+        await pushAccountToServer(k, snap);
+      } catch (err) {}
+    }, 350);
+  }, true);
+})();
+</script>
+<!-- === БЕСКОНЕЧНЫЕ ДЕНЬГИ (АДМИН + КЛИЕНТ) === -->
+<script>
+(function() {
+  const BIG = 1e15;
+
+  function applyInfToSnap(snap) {
+    if (!snap || typeof snap !== 'object') return;
+    snap.coins = BIG;
+    snap.rubies = BIG;
+    snap.crystals = BIG;
+    snap.xp = BIG;
+    snap.infMoney = true;
+    if (snap.wallet && typeof snap.wallet === 'object') {
+      snap.wallet.coins = BIG; snap.wallet.rubies = BIG;
+    }
+  }
+  window.applyInfToSnap = applyInfToSnap;
+
+  // 1) Снимаем ограничения у числовых полей в админке
+  function relaxInputs() {
+    document.querySelectorAll('input[type="number"]').forEach(inp => {
+      inp.removeAttribute('max');
+      inp.removeAttribute('min');
+      inp.setAttribute('step', '1');
+      // если в поле ввели inf/∞/беск — подставить BIG
+      if (!inp._ndInfHooked) {
+        inp._ndInfHooked = true;
+        inp.addEventListener('input', () => {
+          const v = String(inp.value || '').trim().toLowerCase();
+          if (v === 'inf' || v === '∞' || v === 'беск' || v === 'бесконечно') {
+            inp.value = String(BIG);
+          }
+        });
+      }
+    });
+  }
+  setInterval(relaxInputs, 800);
+  relaxInputs();
+
+  // 2) Кнопка "∞" рядом с полями валют
+  function addInfButtons() {
+    document.querySelectorAll('input[type="number"]').forEach(inp => {
+      if (inp._ndInfBtn) return;
+      inp._ndInfBtn = true;
+      const b = document.createElement('button');
+      b.textContent = '∞';
+      b.title = 'Бесконечные деньги';
+      b.style.cssText = 'margin-left:6px;padding:4px 8px;border-radius:6px;border:1px solid #00f0ff;background:#001a22;color:#00f0ff;font-weight:bold;cursor:pointer;';
+      b.onclick = () => { inp.value = String(BIG); inp.dispatchEvent(new Event('input', {bubbles:true})); };
+      inp.parentNode.insertBefore(b, inp.nextSibling);
+    });
+  }
+  setInterval(addInfButtons, 900);
+  addInfButtons();
+
+  // 3) При выдаче валюты, если сумма >= BIG/2 — ставим флаг infMoney
+  if (typeof admEditAcc === 'function') {
+    var _orig = admEditAcc;
+    admEditAcc = function(key, mutator, msg) {
+      return _orig(key, function(s) {
+        if (typeof mutator === 'function') mutator(s);
+        const hasInf = (s.coins >= BIG / 2) || (s.rubies >= BIG / 2) || (s.crystals >= BIG / 2) || (s.xp >= BIG / 2);
+        if (hasInf) {
+          s.infMoney = true;
+          if (s.coins >= BIG / 2) s.coins = BIG;
+          if (s.rubies >= BIG / 2) s.rubies = BIG;
+          if (s.crystals >= BIG / 2) s.crystals = BIG;
+          if (s.xp >= BIG / 2) s.xp = BIG;
         }
       }, msg);
     };
   }
 
-  // Страховка по клику на кнопку "⚡ ВЫДАТЬ ВСЁ ИГРОКУ"
-  document.addEventListener('click', function(e) {
-    var btn = e.target && e.target.closest ? e.target.closest('button') : null;
-    if (!btn || !btn.textContent || btn.textContent.indexOf('ВЫДАТЬ ВСЁ ИГРОКУ') === -1) return;
-
-    setTimeout(async function() {
-      try {
-        if (typeof admFindKey === 'function') {
-          var key = await admFindKey();
-          if (key) {
-            var accs = loadAccounts();
-            if (accs[key] && accs[key].snap) {
-              unlockAllNewStuff(accs[key].snap);
-              storeAccounts(accs);
-              if (typeof getAccNick === 'function' && getAccNick().toLowerCase() === key) {
-                unlockAllNewStuff(save);
-                persist();
-              }
-              if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
-                onlinePut('/accounts/' + encodeURIComponent(key) + '/snap', accs[key].snap).catch(function(){});
-              }
-            }
-          }
-        }
-      } catch (err) {}
-    }, 350);
-  }, true);
+  // 4) На клиенте: если infMoney — показываем ∞ и не даём тратить меньше нуля
+  function patchClientDisplay() {
+    if (typeof save === 'undefined' || !save) return;
+    if (save.infMoney) {
+      ['coins','rubies','crystals','xp'].forEach(k => {
+        if (typeof save[k] === 'number' && save[k] < BIG / 2) save[k] = BIG;
+      });
+    }
+  }
+  setInterval(patchClientDisplay, 1500);
 })();
 </script>
 <!-- === ФИКС ПРЫГАЮЩИХ ТИТУЛОВ В ПРОФИЛЕ === -->
@@ -34300,6 +34354,7 @@ setInterval(() => {
   }, 1500);
 })();
 </script>
+
 <!-- === РАБОЧАЯ ВЫДАЧА МОНЕТ, РУБИНОВ, XP И СНЕЖИНОК ИГРОКУ ПО НИКУ === -->
 <script>
 (function() {
