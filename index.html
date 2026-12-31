@@ -6556,6 +6556,7 @@ try {
     document.getElementById('tabTransferBtn').onclick = () => switchTab('transfer');
     document.getElementById('tabCreditBtn').onclick = () => switchTab('credit');
     document.getElementById('tabSafeBtn').onclick = () => switchTab('safe');
+    
     // ===== 3 ЧАСТЬ НЕОН БАНКА =====
     function getSysCredits() {
       try { const p = JSON.parse(localStorage.getItem(CREDITS_KEY)); return Array.isArray(p) ? p : []; } catch (e) { return []; }
@@ -6782,7 +6783,7 @@ try {
         window.refreshBank();
         msg(`✅ Перевод ${net} ${ic} для ${to} отправлен!`);
       } catch (e) {
-        msg('❌ Ошибка сети при переводе!');
+        msg('🚫 Ошибка сети при переводе!');
       } finally {
         sending = false;
         if (btn) btn.disabled = false;
