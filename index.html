@@ -6380,13 +6380,15 @@ window.NeonSupportCore = (function() {
 </script>
 
 </script>
-<!-- ===== НЕОНОВЫЙ БАНК FULL + ЗАЩИТА ОТ АНТИЧИТА ===== -->
+<!-- ===== 1 ЧАСТЬ НЕОН БАНКА ===== -->
 <script>
 try {
 (function() {
   const FEE_KEY = 'neonDrift_bankFee_v1';
   const LOG_KEY = 'neonDrift_bankLog_v1';
   const INBOX_LOCAL_KEY = 'neonDrift_bankInbox_v1';
+  const CREDITS_KEY = 'neonDrift_sysCredits_v1';
+  const DEBTOR_KEY = 'neonDrift_debtorAmt_v1';
 
   const msg = t => (typeof showToast === 'function' ? showToast(t) : alert(t));
   const myNick = () => (typeof getAccNick === 'function' && getAccNick()) || (typeof save !== 'undefined' && save && save.profile && save.profile.nick) || '';
@@ -6399,14 +6401,7 @@ try {
   function allowBankIncome(amount) {
     window._bankSafeIncomeUntil = Date.now() + 8000;
     window._bankLastSafeAmount = (window._bankLastSafeAmount || 0) + Math.abs(Math.floor(+amount || 0));
-  }
-
-  function check100kUnlock() {
-    if (typeof save !== 'undefined' && save) {
-      if ((save.coins || 0) >= 100000) save.bank100kUnlocked = true;
-      return !!save.bank100kUnlocked || (save.coins || 0) >= 100000;
-    }
-    return false;
+    if (typeof window.ndAllowLegitGain === 'function') window.ndAllowLegitGain(Math.abs(Math.floor(+amount || 0)));
   }
 
   function addLog(text) {
@@ -6416,21 +6411,87 @@ try {
     localStorage.setItem(LOG_KEY, JSON.stringify(logs.slice(0, 12)));
   }
 
+  function getDebtorAmount() {
+    return Math.max(0, Math.floor(+(localStorage.getItem(DEBTOR_KEY) || 0)));
+  }
+
+  function setDebtorAmount(val) {
+    localStorage.setItem(DEBTOR_KEY, String(Math.max(0, Math.floor(val))));
+    updateDebtorBanner();
+  }
+
   function updateDebtorBanner() {
+    const debt = getDebtorAmount();
     let bar = document.getElementById('neonDebtorBanner');
-    if (typeof save !== 'undefined' && save && (save.coins || 0) < 0) {
+    if (debt > 0) {
       if (!bar) {
         bar = document.createElement('div');
         bar.id = 'neonDebtorBanner';
         bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:linear-gradient(90deg,#990022,#ff0044);color:#fff;font-size:11px;font-weight:bold;text-align:center;padding:4px 8px;box-shadow:0 2px 8px rgba(255,0,68,0.6);pointer-events:none;';
         document.body.appendChild(bar);
       }
-      bar.textContent = `⚠️ СТАТУС: ДОЛЖНИК (${save.coins} 🪙) — Погасите минус для разблокировки переводов!`;
+      bar.textContent = `🚨 СТАТУС: ДОЛЖНИК (Долг: ${debt.toLocaleString('ru-RU')} 🪙) — Весь заработок идёт на погашение!`;
     } else if (bar) {
       bar.remove();
     }
   }
 
+  if (window._ndBankBtnWatch) clearInterval(window._ndBankBtnWatch);
+  window._ndBankBtnWatch = setInterval(() => {
+    if (document.getElementById('openNeonBankBtn')) return;
+    const menu = document.getElementById('mainMenu');
+    if (menu) {
+      const bankBtn = document.createElement('button');
+      bankBtn.id = 'openNeonBankBtn';
+      bankBtn.className = 'btn btn-gold';
+      bankBtn.innerHTML = '💸 ПЕРЕВОДЫ И БАНК';
+      bankBtn.onclick = () => {
+        if (typeof window.buildBank === 'function') window.buildBank();
+        if (typeof window.refreshBank === 'function') window.refreshBank();
+        if (typeof window.refreshCreditsUI === 'function') window.refreshCreditsUI(false);
+        if (typeof showScreen === 'function') showScreen('neonBankMenu');
+      };
+      menu.appendChild(bankBtn);
+    }
+  }, 300);
+
+  if (window._ndAdmCreditWatch) clearInterval(window._ndAdmCreditWatch);
+  window._ndAdmCreditWatch = setInterval(() => {
+    if (document.getElementById('admTestCreditBtn')) return;
+    const treeBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent && b.textContent.includes('ПОКАЗАТЬ ЁЛКУ'));
+    if (treeBtn && treeBtn.parentNode && treeBtn.parentNode.parentNode) {
+      const testBtn = document.createElement('button');
+      testBtn.id = 'admTestCreditBtn';
+      testBtn.className = 'btn btn-gold';
+      const syncStyle = () => {
+        if (window._ndAdminTestCredit) {
+          testBtn.style.cssText = 'margin:8px 0 4px 0;width:100%;background:linear-gradient(90deg,#ff003c,#990024);color:#fff;border:1.5px solid #ff5577;';
+          testBtn.innerHTML = '❌ УБРАТЬ ТЕСТ-КРЕДИТ (1 МИН)';
+        } else {
+          testBtn.style.cssText = 'margin:8px 0 4px 0;width:100%;border:1.5px solid #00f0ff;';
+          testBtn.innerHTML = '⏱ ВКЛЮЧИТЬ ТЕСТ-КРЕДИТ (1 МИН)';
+        }
+      };
+      syncStyle();
+      testBtn.onclick = () => {
+        window._ndAdminTestCredit = !window._ndAdminTestCredit;
+        syncStyle();
+        if (typeof window.refreshCreditsUI === 'function') window.refreshCreditsUI(true);
+        msg(window._ndAdminTestCredit ? '✅ Тест-кредит (1 мин) добавлен в банк!' : '❌ Тест-кредит (1 мин) убран из банка!');
+      };
+      treeBtn.parentNode.parentNode.insertBefore(testBtn, treeBtn.parentNode);
+    }
+  }, 500);
+
+  function buildCreditOptions() {
+    let opts = window._ndAdminTestCredit ? '<option value="60:1:20">1 мин (ТЕСТ АДМИНА) • лимит x1 • +20%</option>' : '';
+    return opts +
+      '<option value="3600:1:20">1 час • лимит x1 • +20%</option>' +
+      '<option value="21600:1.5:30">6 часов • лимит x1.5 • +30%</option>' +
+      '<option value="43200:2:40">12 часов • лимит x2 • +40%</option>' +
+      '<option value="86400:3:50" selected>24 часа • лимит x3 • +50%</option>';
+  }
+  // ===== 2 ЧАСТЬ НЕОН БАНКА =====
   function buildBank() {
     if (document.getElementById('neonBankMenu')) return;
     const d = document.createElement('div');
@@ -6447,25 +6508,23 @@ try {
       '<select id="bkCur" style="width:100%;padding:8px;margin:5px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
       '<option value="coins">🪙 Монеты</option><option value="rubies">💎 Рубины</option></select>' +
       '<input id="bkAmt" type="number" class="profile-input" min="1" placeholder="Сумма перевода">' +
-      
       '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:4px 0;">Комиссия: 5%<div style="margin-top:3px;padding:4px 8px;border-radius:8px;border:1px solid #ff4d4d;background:linear-gradient(90deg,rgba(255,40,40,0.25),rgba(255,140,0,0.2));color:#ff7b7b;font-size:10px;line-height:1.2;">⚠️ <b>Осторожно!</b> Не переводите больше <b>450к</b> за раз (анти чит может дать бан за дюп)!</div></div>' +
-
       '<button class="btn btn-gold" id="bkSend">🚀 ПЕРЕВЕСТИ</button>' +
       '<div id="bkLogs" style="width:100%;margin-top:8px;font-size:11px;text-align:left;"></div></div>' +
 
       '<div id="bkTabCredit" class="profile-form hidden" style="border:1.5px solid #ff007f;border-radius:12px;padding:10px;">' +
-      '<div style="font-size:12px;color:#00f0ff;font-weight:bold;margin-bottom:4px;">📤 ВЫДАТЬ КРЕДИТ (🪙)</div>' +
-      '<input id="crTo" class="profile-input" maxlength="16" placeholder="Ник заёмщика (от 100k)">' +
-      '<input id="crAmt" type="number" class="profile-input" min="100" placeholder="Сумма займа (монеты)">' +
-      '<div style="display:flex;gap:5px;margin:5px 0;">' +
-      '<select id="crPct" style="flex:1;padding:8px;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
-      '<option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option>' +
-      '<option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select>' +
-      '<select id="crHours" style="flex:1;padding:8px;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
-      '<option value="1">1 мин (тест)</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="30">30 минут</option>' +
-      '<option value="60">1 час</option><option value="720">12 часов</option><option value="1440" selected>24 часа</option><option value="2880">48 часов</option></select></div>' +
-      '<div id="crCalc" style="font-size:11px;color:#ffd166;margin-bottom:5px;">К возврату: 0 🪙</div>' +
-      '<button class="btn btn-gold" id="crOfferBtn">📝 ОТПРАВИТЬ ДОГОВОР</button>' +
+      '<div id="crDebtorBox" style="display:none;background:rgba(255,0,60,0.2);border:1.5px solid #ff003c;border-radius:8px;padding:8px;margin-bottom:8px;text-align:center;">' +
+      '<div style="color:#ff003c;font-weight:bold;font-size:12px;">🚨 СТАТУС: ДОЛЖНИК</div>' +
+      '<div style="color:#fff;font-size:11px;margin-top:3px;">Остаток долга: <b id="crDebtorVal" style="color:#ffd700;">0</b> 🪙</div>' +
+      '<div style="color:#aaa;font-size:10px;margin-top:2px;">Весь заработок автоматически уходит на погашение</div></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+      '<span style="font-size:12px;color:#00f0ff;font-weight:bold;">💳 НЕОНОВЫЙ КРЕДИТ (🪙)</span>' +
+      '<span style="font-size:11px;color:#ff007f;font-weight:bold;">Активно: <span id="crCnt">0</span>/2</span></div>' +
+      '<div style="font-size:11px;color:#ccc;margin-bottom:5px;text-align:left;">Доступный лимит: <b id="crMaxLimit" style="color:#00ff88;">0</b> 🪙</div>' +
+      '<input id="crAmt" type="number" class="profile-input" min="1" placeholder="Сумма кредита (монеты)">' +
+      '<select id="crTerm" style="width:100%;padding:8px;margin:5px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' + buildCreditOptions() + '</select>' +
+      '<div id="crCalc" style="font-size:11px;color:#ffd166;margin-bottom:6px;">К возврату: 0 🪙</div>' +
+      '<button class="btn btn-gold" id="crTakeBtn">📝 ВЗЯТЬ КРЕДИТ</button>' +
       '<div id="crLists" style="margin-top:8px;text-align:left;font-size:11px;max-height:230px;overflow-y:auto;"></div></div>' +
 
       '<div id="bkTabSafe" class="profile-form hidden" style="border:1.5px solid #00ff88;border-radius:12px;padding:10px;">' +
@@ -6490,13 +6549,181 @@ try {
       document.getElementById('tabTransferBtn').className = tab === 'transfer' ? 'btn btn-gold' : 'btn btn-dark';
       document.getElementById('tabCreditBtn').className = tab === 'credit' ? 'btn btn-gold' : 'btn btn-dark';
       document.getElementById('tabSafeBtn').className = tab === 'safe' ? 'btn btn-gold' : 'btn btn-dark';
-      if (tab === 'transfer') refreshBank();
-      if (tab === 'credit') refreshCreditsUI();
-      if (tab === 'safe') refreshSafeUI();
+      if (tab === 'transfer') window.refreshBank();
+      if (tab === 'credit') window.refreshCreditsUI(false);
+      if (tab === 'safe') window.refreshSafeUI();
     };
     document.getElementById('tabTransferBtn').onclick = () => switchTab('transfer');
     document.getElementById('tabCreditBtn').onclick = () => switchTab('credit');
     document.getElementById('tabSafeBtn').onclick = () => switchTab('safe');
+    // ===== 3 ЧАСТЬ НЕОН БАНКА =====
+    function getSysCredits() {
+      try { const p = JSON.parse(localStorage.getItem(CREDITS_KEY)); return Array.isArray(p) ? p : []; } catch (e) { return []; }
+    }
+    function saveSysCredits(arr) {
+      localStorage.setItem(CREDITS_KEY, JSON.stringify(arr));
+    }
+    function getSelectedPlan() {
+      const sel = document.getElementById('crTerm');
+      const [sec, mult, pct] = (sel ? sel.value : '86400:3:50').split(':');
+      return { sec: +sec || 86400, mult: +mult || 3, pct: +pct || 50 };
+    }
+    function fmtSec(s) {
+      if (s < 60) return s + 'с';
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      return (h > 0 ? h + 'ч ' : '') + (m > 0 ? m + 'м ' : '') + sec + 'с';
+    }
+
+    window.refreshCreditsUI = (rebuildOpts) => {
+      const sel = document.getElementById('crTerm');
+      if (rebuildOpts && sel) {
+        sel.innerHTML = buildCreditOptions();
+        if (!window._ndAdminTestCredit) sel.value = '86400:3:50';
+      }
+      const bal = (typeof save !== 'undefined' && save) ? Math.max(0, Math.floor(save.coins || 0)) : 0;
+      const debt = getDebtorAmount();
+      const list = getSysCredits();
+      const plan = getSelectedPlan();
+
+      const debtorBox = document.getElementById('crDebtorBox');
+      const takeBtn = document.getElementById('crTakeBtn');
+      if (debt > 0) {
+        debtorBox.style.display = 'block';
+        document.getElementById('crDebtorVal').textContent = debt.toLocaleString('ru-RU');
+        takeBtn.disabled = true; takeBtn.style.opacity = '0.5'; takeBtn.textContent = '🔒 ПОГАСИТЕ ДОЛГ ДОЛЖНИКА';
+      } else {
+        debtorBox.style.display = 'none';
+        takeBtn.disabled = false; takeBtn.style.opacity = '1'; takeBtn.textContent = '📝 ВЗЯТЬ КРЕДИТ';
+      }
+
+      const maxLimit = debt > 0 ? 0 : Math.floor(bal * plan.mult);
+      document.getElementById('crMaxLimit').textContent = `${maxLimit.toLocaleString('ru-RU')} (x${plan.mult})`;
+      document.getElementById('crCnt').textContent = list.length;
+
+      const amt = Math.max(0, Math.floor(+document.getElementById('crAmt').value || 0));
+      const ret = amt + Math.ceil(amt * plan.pct / 100);
+      document.getElementById('crCalc').textContent = `К возврату (+${plan.pct}%): ${ret.toLocaleString('ru-RU')} 🪙`;
+
+      const listsEl = document.getElementById('crLists');
+      listsEl.innerHTML = list.length === 0 ? 'Активных долгов нет' : list.map((c, idx) =>
+        `<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,0,127,0.15);border:1px solid #ff007f;border-radius:8px;padding:6px 8px;margin-top:5px;">` +
+        `<span>Долг: <b>${c.debt.toLocaleString('ru-RU')}</b> 🪙<br>⏱ Осталось: <b>${fmtSec(c.timeLeft)}</b></span>` +
+        `<button onclick="window.repaySysCredit(${idx})" style="background:#ff007f;color:#fff;border:none;border-radius:6px;padding:5px 10px;font-weight:bold;cursor:pointer;">Погасить</button></div>`
+      ).join('');
+    };
+
+    document.getElementById('crAmt').oninput = () => window.refreshCreditsUI(false);
+    document.getElementById('crTerm').onchange = () => window.refreshCreditsUI(false);
+
+    document.getElementById('crTakeBtn').onclick = () => {
+      if (typeof save === 'undefined' || !save) return;
+      if (getDebtorAmount() > 0) return msg('❌ Сначала погасите долг должника!');
+      const list = getSysCredits();
+      if (list.length >= 2) return msg('❌ Максимум 2 активных кредита!');
+
+      const amt = Math.floor(+document.getElementById('crAmt').value || 0);
+      const plan = getSelectedPlan();
+      const bal = Math.max(0, Math.floor(save.coins || 0));
+      const maxLimit = Math.floor(bal * plan.mult);
+
+      if (amt < 1) return msg('❌ Введите сумму кредита!');
+      if (amt > maxLimit) return msg(`❌ Превышен лимит x${plan.mult}! Максимум: ${maxLimit.toLocaleString('ru-RU')} 🪙`);
+
+      allowBankIncome(amt);
+      save.coins = bal + amt;
+      const debt = amt + Math.ceil(amt * plan.pct / 100);
+      list.push({ debt: debt, timeLeft: plan.sec });
+      saveSysCredits(list);
+
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      window.refreshBank();
+      document.getElementById('crAmt').value = '';
+      window.refreshCreditsUI(false);
+      msg(`✅ Кредит на ${amt.toLocaleString('ru-RU')} 🪙 выдан! К возврату: ${debt.toLocaleString('ru-RU')} 🪙`);
+    };
+
+    window.repaySysCredit = (idx) => {
+      if (typeof save === 'undefined' || !save) return;
+      const list = getSysCredits();
+      const c = list[idx];
+      if (!c) return;
+      const bal = Math.max(0, Math.floor(save.coins || 0));
+      if (bal < c.debt) return msg(`❌ Не хватает монет! Нужно: ${c.debt.toLocaleString('ru-RU')} 🪙`);
+
+      save.coins = bal - c.debt;
+      list.splice(idx, 1);
+      saveSysCredits(list);
+
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      window.refreshBank();
+      window.refreshCreditsUI(false);
+      msg(`✅ Кредит на ${c.debt.toLocaleString('ru-RU')} 🪙 погашен!`);
+    };
+    // ===== 4 ЧАСТЬ НЕОН БАНКА =====
+    window.refreshBank = () => {
+      if (typeof save === 'undefined' || !save) return;
+      const cEl = document.getElementById('bkC'), rEl = document.getElementById('bkR');
+      if (cEl) cEl.textContent = '🪙 ' + Math.floor(save.coins || 0).toLocaleString('ru-RU');
+      if (rEl) rEl.textContent = '💎 ' + Math.floor(save.rubies || 0).toLocaleString('ru-RU');
+      const logsEl = document.getElementById('bkLogs');
+      if (logsEl) {
+        let logs = [];
+        try { const p = JSON.parse(localStorage.getItem(LOG_KEY)); if (Array.isArray(p)) logs = p; } catch (e) {}
+        logsEl.innerHTML = logs.length ? '<b>История:</b><br>' + logs.join('<br>') : '';
+      }
+    };
+
+    window.refreshSafeUI = () => {
+      if (typeof save === 'undefined' || !save) return;
+      const box = document.getElementById('safeStatusBox'), form = document.getElementById('safeFormBox');
+      if (!box || !form) return;
+      if (save.bankSafe && save.bankSafe.amount > 0) {
+        form.classList.add('hidden');
+        const left = Math.max(0, Math.ceil((save.bankSafe.dueAt - Date.now()) / 1000));
+        if (left <= 0) {
+          box.innerHTML = `✅ Вклад готов! К получению: <b>${save.bankSafe.reward.toLocaleString('ru-RU')} 🪙</b><br><button class="btn btn-gold" id="safeClaimBtn" style="margin-top:6px;">💰 ЗАБРАТЬ ВКЛАД</button>`;
+          document.getElementById('safeClaimBtn').onclick = () => {
+            const rew = save.bankSafe.reward;
+            allowBankIncome(rew);
+            save.coins = (save.coins || 0) + rew;
+            delete save.bankSafe;
+            if (typeof persist === 'function') persist();
+            if (typeof updateMenuUI === 'function') updateMenuUI();
+            window.refreshBank();
+            window.refreshSafeUI();
+            msg(`💰 Вы забрали ${rew.toLocaleString('ru-RU')} 🪙 из сейфа!`);
+          };
+        } else {
+          box.innerHTML = `🔒 Вложено: <b>${save.bankSafe.amount.toLocaleString('ru-RU')} 🪙</b> ➔ Итог: <b>${save.bankSafe.reward.toLocaleString('ru-RU')} 🪙</b><br>⏱ Осталось: <b>${fmtSec(left)}</b>`;
+        }
+      } else {
+        form.classList.remove('hidden');
+        box.innerHTML = 'Открытых вкладов нет';
+      }
+    };
+
+    document.getElementById('safeOpenBtn').onclick = () => {
+      if (typeof save === 'undefined' || !save) return;
+      if (getDebtorAmount() > 0) return msg('❌ Нельзя открыть вклад со статусом Должник!');
+      if (save.bankSafe && save.bankSafe.amount > 0) return msg('❌ У тебя уже открыт сейф!');
+      const amt = Math.floor(+document.getElementById('safeAmt').value || 0);
+      if (amt < 100 || (save.coins || 0) < amt) return msg('❌ Минимум 100 🪙 или недостаточно монет!');
+      const [minsStr, pctStr] = (document.getElementById('safePlan').value || '1440:12').split(':');
+      const mins = +minsStr || 1440, pct = +pctStr || 12;
+      const reward = amt + Math.floor(amt * pct / 100);
+      save.coins -= amt;
+      save.bankSafe = { amount: amt, reward: reward, pct: pct, dueAt: Date.now() + mins * 60000 };
+      if (typeof persist === 'function') persist();
+      if (typeof updateMenuUI === 'function') updateMenuUI();
+      document.getElementById('safeAmt').value = '';
+      window.refreshBank();
+      window.refreshSafeUI();
+      msg(`🔐 Вклад на ${amt} 🪙 открыт! Заберёшь ${reward} 🪙 (+${pct}%)`);
+    };
 
     const upd = () => {
       const a = Math.max(0, Math.floor(+document.getElementById('bkAmt').value || 0));
@@ -6508,46 +6735,14 @@ try {
     document.getElementById('bkAmt').oninput = upd;
     document.getElementById('bkCur').onchange = upd;
 
-    const updCr = () => {
-      const a = Math.max(0, Math.floor(+document.getElementById('crAmt').value || 0));
-      const p = Math.max(5, Math.min(50, Math.floor(+document.getElementById('crPct').value || 20)));
-      const ret = a + Math.floor(a * p / 100);
-      document.getElementById('crCalc').textContent = `К возврату: ${ret} 🪙 (+${p}%)`;
-    };
-    document.getElementById('crAmt').oninput = updCr;
-    document.getElementById('crPct').onchange = updCr;
-
-    document.getElementById('safeOpenBtn').onclick = () => {
-      if (typeof save === 'undefined' || !save) return;
-      if ((save.coins || 0) < 0) return msg('❌ Нельзя открыть вклад с долгом!');
-      if (save.bankSafe && save.bankSafe.amount > 0) return msg('❌ У тебя уже открыт сейф!');
-      const amt = Math.floor(+document.getElementById('safeAmt').value || 0);
-      if (amt < 100 || (save.coins || 0) < amt) return msg('❌ Минимум 100 🪙 или недостаточно монет!');
-      const [minsStr, pctStr] = (document.getElementById('safePlan').value || '1440:12').split(':');
-      const mins = +minsStr || 1440;
-      const pct = +pctStr || 12;
-      const reward = amt + Math.floor(amt * pct / 100);
-
-      save.coins -= amt;
-      save.bankSafe = { amount: amt, reward: reward, pct: pct, dueAt: Date.now() + mins * 60000 };
-      if (typeof persist === 'function') persist();
-      if (typeof updateMenuUI === 'function') updateMenuUI();
-      document.getElementById('safeAmt').value = '';
-      refreshBank();
-      refreshSafeUI();
-      msg(`🔐 Вклад на ${amt} 🪙 открыт! Заберёшь ${reward} 🪙 (+${pct}%)`);
-    };
     let sending = false;
     document.getElementById('bkSend').onclick = async () => {
       if (sending) return;
-      const me = myNick().trim();
-      const to = (document.getElementById('bkTo').value || '').trim();
-      const cur = document.getElementById('bkCur').value;
-      const ic = cur === 'rubies' ? '💎' : '🪙';
+      const me = myNick().trim(), to = (document.getElementById('bkTo').value || '').trim();
+      const cur = document.getElementById('bkCur').value, ic = cur === 'rubies' ? '💎' : '🪙';
       const amt = Math.floor(+document.getElementById('bkAmt').value || 0);
-
       if (!me || me === 'Ник не задан') return msg('❌ Задай ник в Профиле!');
-      if ((save.coins || 0) < 0) return msg('❌ У тебя долг! Погаси минус на балансе.');
+      if (getDebtorAmount() > 0) return msg('❌ У тебя статус Должник! Погаси долг для разблокировки переводов.');
       if (!to || to.toLowerCase() === me.toLowerCase()) return msg('❌ Неверный ник получателя!');
       if (typeof save === 'undefined' || !save || amt < 1 || (save[cur] || 0) < amt) return msg('❌ Неверная сумма или мало средств!');
 
@@ -6555,16 +6750,9 @@ try {
       const btn = document.getElementById('bkSend');
       if (btn) btn.disabled = true;
       try {
-        const kLow = to.toLowerCase();
-        const online = isOnlineReady();
-        let acc = null;
-        if (online) {
-          acc = await onlineGet('/accounts/' + encodeURIComponent(kLow)) || (to !== kLow ? await onlineGet('/accounts/' + encodeURIComponent(to)) : null);
-        }
-        if (!acc && typeof loadAccounts === 'function') {
-          const allLocal = loadAccounts() || {};
-          acc = allLocal[kLow] || allLocal[to];
-        }
+        const kLow = to.toLowerCase(), online = isOnlineReady();
+        let acc = online ? (await onlineGet('/accounts/' + encodeURIComponent(kLow)) || (to !== kLow ? await onlineGet('/accounts/' + encodeURIComponent(to)) : null)) : null;
+        if (!acc && typeof loadAccounts === 'function') { const all = loadAccounts() || {}; acc = all[kLow] || all[to]; }
         if (!acc) return msg('❌ Игрок не найден в базе!');
 
         const fp = (save.isAdmin || me.toLowerCase() === 'ded123' || me.toLowerCase() === 'god123') ? 0 : getFee();
@@ -6589,10 +6777,9 @@ try {
         save[cur] = (save[cur] || 0) - amt;
         if (typeof persist === 'function') persist();
         if (typeof updateMenuUI === 'function') updateMenuUI();
-
         addLog(`${me} ➔ ${to}: +${net} ${ic}`);
         document.getElementById('bkAmt').value = '';
-        refreshBank();
+        window.refreshBank();
         msg(`✅ Перевод ${net} ${ic} для ${to} отправлен!`);
       } catch (e) {
         msg('❌ Ошибка сети при переводе!');
@@ -6602,413 +6789,64 @@ try {
       }
     };
 
-    document.getElementById('crOfferBtn').onclick = async () => {
-      if (!isOnlineReady()) return msg('❌ Кредиты работают только при активной онлайн-базе!');
-      const me = myNick().trim();
-      const to = (document.getElementById('crTo').value || '').trim();
-      const amt = Math.floor(+document.getElementById('crAmt').value || 0);
-      const pct = Math.max(5, Math.min(50, Math.floor(+document.getElementById('crPct').value || 20)));
-      const mins = Math.max(1, Math.min(4320, Math.floor(+document.getElementById('crHours').value || 1440)));
-      const timeLabel = mins < 60 ? `${mins} мин.` : `${Math.round(mins / 60)} ч.`;
-
-      if (!me || me === 'Ник не задан') return msg('❌ Задай ник в Профиле!');
-      if ((save.coins || 0) < 0) return msg('❌ Нельзя выдавать кредиты с долгом!');
-      if (!to || to.toLowerCase() === me.toLowerCase()) return msg('❌ Укажи ник другого игрока!');
-      if (amt < 100 || (save.coins || 0) < amt) return msg('❌ Минимум 100 🪙 или недостаточно монет!');
-
-      const btn = document.getElementById('crOfferBtn');
-      btn.disabled = true;
-      try {
-        const kLow = to.toLowerCase();
-        let acc = await onlineGet('/accounts/' + encodeURIComponent(kLow));
-        if (!acc && to !== kLow) acc = await onlineGet('/accounts/' + encodeURIComponent(to));
-        if (!acc) return msg('❌ Игрок не найден!');
-
-        const s = (acc && typeof acc === 'object') ? (acc.save || acc.data || acc) : {};
-        const coinsVal = +(s.coins ?? acc.coins ?? s.balance ?? 0);
-        const isUnlocked = !!(s.bank100kUnlocked || acc.bank100kUnlocked || s.bankCreditUnlocked || acc.bankCreditUnlocked);
-        const isVip = kLow === 'god123' || kLow === 'ded123' || !!(s.isAdmin || acc.isAdmin);
-
-        if ((coinsVal < 0) || (s.coins < 0)) return msg('❌ У этого игрока уже есть неоплаченный минус!');
-        if (!isVip && !isUnlocked && coinsVal < 100000) {
-          return msg(`❌ Игрок ещё не достигал порога 100 000 🪙 (в базе: ${coinsVal})!`);
-        }
-
-        const targetCredits = await onlineGet('/bank_credits/' + encodeURIComponent(kLow)) || {};
-        const activeCount = Object.values(targetCredits).filter(x => x && (x.status === 'active' || x.status === 'pending')).length;
-        if (activeCount >= 2) return msg('❌ У игрока уже максимум кредитов/заявок (2 шт.)!');
-
-        const crId = 'cr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-        const returnAmt = amt + Math.floor(amt * pct / 100);
-        const offer = { id: crId, lender: me, borrower: to, amount: amt, returnAmount: returnAmt, pct: pct, mins: mins, timeLabel: timeLabel, status: 'pending', createdAt: Date.now() };
-
-        await onlinePut('/bank_credits/' + encodeURIComponent(kLow) + '/' + crId, offer);
-        await onlinePut('/bank_issued/' + encodeURIComponent(me.toLowerCase()) + '/' + crId, offer);
-
-        addLog(`📝 Кредит ${me} ➔ ${to}: ${amt} 🪙 (вернёт ${returnAmt} 🪙 за ${timeLabel})`);
-        document.getElementById('crAmt').value = '';
-        msg(`✅ Договор на ${amt} 🪙 (${timeLabel}) отправлен игроку ${to}!`);
-        refreshCreditsUI();
-      } catch (e) {
-        msg('❌ Ошибка отправки договора!');
-      } finally {
-        btn.disabled = false;
-      }
-    };
-  }
-  function refreshSafeUI() {
-    const box = document.getElementById('safeStatusBox');
-    const form = document.getElementById('safeFormBox');
-    if (!box || !form || typeof save === 'undefined' || !save) return;
-
-    if (save.bankSafe && save.bankSafe.amount > 0) {
-      form.classList.add('hidden');
-      const leftMs = Math.max(0, save.bankSafe.dueAt - Date.now());
-      const ready = leftMs === 0;
-      const leftTxt = leftMs < 3600000 ? `${Math.ceil(leftMs / 60000)} мин.` : `~${Math.ceil(leftMs / 3600000)} ч.`;
-      box.innerHTML = `<div style="border:1px solid #00ff88;border-radius:8px;padding:8px;background:#0e241c;">` +
-        `<div>💰 Вложено: <b>${save.bankSafe.amount} 🪙</b></div>` +
-        `<div style="color:#00ff88;">Итоговая выплата: <b>${save.bankSafe.reward} 🪙</b> (+${save.bankSafe.pct}%)</div>` +
-        `<div style="color:#ffd166;margin:4px 0;">Статус: ${ready ? '✅ ГОТОВО К ВЫПЛАТЕ!' : '⏳ Осталось ' + leftTxt}</div>` +
-        `<button class="btn btn-gold" style="width:100%;padding:6px;font-size:11px;" onclick="window._claimSafe()">` +
-        (ready ? `💎 ЗАБРАТЬ ${save.bankSafe.reward} 🪙` : `⚠️ ЗАБРАТЬ ДОСРОЧНО (${save.bankSafe.amount} 🪙 без %)`) + `</button></div>`;
-    } else {
-      form.classList.remove('hidden');
-      box.innerHTML = '<div style="color:#7d8bb0;">У тебя пока нет активного вклада. Положи монеты под процент!</div>';
-    }
-  }
-
-  window._claimSafe = () => {
-    if (typeof save === 'undefined' || !save || !save.bankSafe) return;
-    const s = save.bankSafe;
-    const ready = Date.now() >= s.dueAt;
-    const payout = ready ? s.reward : s.amount;
-    allowBankIncome(payout);
-    save.coins = (save.coins || 0) + payout;
-    delete save.bankSafe;
-    if (typeof persist === 'function') persist();
-    if (typeof updateMenuUI === 'function') updateMenuUI();
-    refreshBank();
-    refreshSafeUI();
-    msg(ready ? `🎉 Вклад закрыт! Получено +${payout} 🪙 с процентами!` : `🔐 Вклад закрыт досрочно: возвращено ${payout} 🪙`);
-  };
-
-  async function refreshCreditsUI() {
-    const box = document.getElementById('crLists');
-    if (!box) return;
-    if (!isOnlineReady()) { box.innerHTML = '<div style="color:#ff5555;">Нет подключения к онлайн-базе</div>'; return; }
-    const me = myNick().trim();
-    const kLow = me.toLowerCase();
-    box.innerHTML = '<div style="color:#7d8bb0;">Загрузка договоров...</div>';
-
-    try {
-      const myCreditsObj = await onlineGet('/bank_credits/' + encodeURIComponent(kLow)) || {};
-      const myIssuedObj = await onlineGet('/bank_issued/' + encodeURIComponent(kLow)) || {};
-      const list = Object.values(myCreditsObj).filter(Boolean);
-      const issuedList = Object.values(myIssuedObj).filter(Boolean);
-      const unlocked = check100kUnlock();
-
-      let html = `<div style="padding:5px;border-radius:6px;background:#121836;margin-bottom:6px;color:${unlocked ? '#00ff88' : '#ffaa00'};">` +
-        (unlocked ? '✅ Доступ к получению кредитов открыт (порог 100k пройден)' : '🔒 Брать кредиты можно после накопления 100 000 🪙') + '</div>';
-
-      if (list.length) {
-        html += '<div style="color:#ffd166;font-weight:bold;margin:4px 0;">📥 МОИ ЗАЯВКИ И ДОЛГИ:</div>';
-        for (const c of list) {
-          if (c.status === 'pending') {
-            const tLbl = c.timeLabel || (c.mins ? `${c.mins} мин.` : `${c.hours} ч.`);
-            html += `<div style="border:1px solid #ffd166;border-radius:8px;padding:6px;margin-bottom:6px;background:#161b33;">` +
-              `<div>📩 Заявка от <b>${c.lender}</b>: <b>${c.amount} 🪙</b></div>` +
-              `<div style="color:#ffd166;">Вернуть: <b>${c.returnAmount} 🪙</b> (+${c.pct}%) за ${tLbl}</div>` +
-              `<div style="display:flex;gap:5px;margin-top:5px;">` +
-              `<button class="btn btn-gold" style="padding:4px;font-size:11px;flex:1;" onclick="window._acceptCredit('${c.id}')">✅ ПРИНЯТЬ</button>` +
-              `<button class="btn btn-dark" style="padding:4px;font-size:11px;flex:1;" onclick="window._declineCredit('${c.id}')">❌ ОТКАЗ</button></div></div>`;
-          } else if (c.status === 'active') {
-            const leftMs = Math.max(0, c.dueAt - Date.now());
-            const leftTxt = leftMs < 3600000 ? `${Math.ceil(leftMs / 60000)} мин.` : `~${Math.ceil(leftMs / 3600000)} ч.`;
-            html += `<div style="border:1px solid #ff007f;border-radius:8px;padding:6px;margin-bottom:6px;background:#221024;">` +
-              `<div>⚠️ Долг игроку <b>${c.lender}</b>: <b>${c.returnAmount} 🪙</b></div>` +
-              `<div style="color:#ff88aa;">Осталось: ${leftTxt} (просрочка спишет в минус!)</div>` +
-              `<div style="display:flex;gap:5px;margin-top:5px;">` +
-              `<input id="payAmt_${c.id}" type="number" class="profile-input" min="1" max="${c.returnAmount}" value="${c.returnAmount}" placeholder="Сумма" style="flex:1;margin:0;padding:4px;font-size:11px;">` +
-              `<button class="btn btn-gold" style="padding:4px 8px;font-size:11px;flex:1;" onclick="window._repayCredit('${c.id}')">💸 ПОГАСИТЬ</button></div></div>`;
-          }
-        }
-      }
-
-      if (issuedList.length) {
-        html += '<div style="color:#00f0ff;font-weight:bold;margin:6px 0 4px;">📤 ВЫДАННЫЕ МНОЙ КРЕДИТЫ:</div>';
-        for (const ic of issuedList) {
-          const stTxt = ic.status === 'pending' ? '⏳ Ждёт ответа' : `🔥 Активен (осталось ${ic.returnAmount} 🪙)`;
-          html += `<div style="border:1px solid #00f0ff;border-radius:8px;padding:6px;margin-bottom:6px;background:#101c30;">` +
-            `<div>Заёмщик: <b>${ic.borrower}</b> • Выдано: <b>${ic.amount} 🪙</b></div>` +
-            `<div style="color:#00ff88;">${stTxt}</div>` +
-            (ic.status === 'pending' ? `<button class="btn btn-dark" style="padding:3px 6px;font-size:10px;width:100%;margin-top:4px;" onclick="window._cancelIssued('${ic.id}','${ic.borrower}')">❌ ОТОЗВАТЬ ЗАЯВКУ</button>` : '') +
-            `</div>`;
-        }
-      }
-
-      if (!list.length && !issuedList.length) {
-        html += '<div style="color:#7d8bb0;">Активных заявок и долгов нет</div>';
-      }
-      box.innerHTML = html;
-    } catch (e) {
-      box.innerHTML = '<div style="color:#ff5555;">Ошибка загрузки кредитов</div>';
-    }
-  }
-
-  window._cancelIssued = async (crId, borrower) => {
-    const meLow = myNick().trim().toLowerCase();
-    const bLow = borrower.toLowerCase();
-    const c = await onlineGet('/bank_credits/' + encodeURIComponent(bLow) + '/' + crId);
-    if (c && c.status !== 'pending') {
-      refreshCreditsUI();
-      return msg('❌ Заёмщик уже принял договор, отозвать нельзя!');
-    }
-    await onlinePut('/bank_credits/' + encodeURIComponent(bLow) + '/' + crId, null);
-    await onlinePut('/bank_issued/' + encodeURIComponent(meLow) + '/' + crId, null);
-    refreshCreditsUI();
-    msg('🗑️ Заявка отозвана');
-  };
-  window._acceptCredit = async (crId) => {
-    if (!check100kUnlock()) return msg('❌ Сначала накопи 100 000 🪙, чтобы брать кредиты!');
-    if ((save.coins || 0) < 0) return msg('❌ Сначала выведи баланс из минуса!');
-    const kLow = myNick().trim().toLowerCase();
-    const path = '/bank_credits/' + encodeURIComponent(kLow) + '/' + crId;
-    const c = await onlineGet(path);
-    if (!c || c.status !== 'pending') return msg('❌ Заявка уже неактуальна!');
-
-    const lenderKey = c.lender.toLowerCase();
-    let lenderAcc = await onlineGet('/accounts/' + encodeURIComponent(lenderKey));
-    if (!lenderAcc && c.lender !== lenderKey) lenderAcc = await onlineGet('/accounts/' + encodeURIComponent(c.lender));
-    const ls = (lenderAcc && typeof lenderAcc === 'object') ? (lenderAcc.save || lenderAcc.data || lenderAcc) : {};
-    const lenderCoins = +(ls.coins ?? (lenderAcc && lenderAcc.coins) ?? 0);
-
-    if (lenderCoins < c.amount) {
-      await onlinePut(path, null);
-      await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, null);
-      refreshCreditsUI();
-      return msg('❌ У кредитора недостаточно монет! Заявка отменена.');
-    }
-
-    const txId = 'cr_out_' + Date.now();
-    await onlinePut('/bank_inbox/' + encodeURIComponent(lenderKey) + '/' + txId, {
-      id: txId, from: c.borrower, to: c.lender, cur: 'coins', amount: -c.amount, isCreditDebit: true, time: Date.now()
-    });
-
-    const durationMs = c.mins ? (c.mins * 60000) : ((c.hours || 1) * 3600000);
-    const tLbl = c.timeLabel || (c.mins ? `${c.mins} мин.` : `${c.hours} ч.`);
-    c.status = 'active';
-    c.dueAt = Date.now() + durationMs;
-    await onlinePut(path, c);
-    await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, c);
-
-    allowBankIncome(c.amount);
-    save.coins = (save.coins || 0) + c.amount;
-    addLog(`✅ Взят кредит у ${c.lender}: +${c.amount} 🪙`);
-    if (typeof persist === 'function') persist();
-    if (typeof updateMenuUI === 'function') updateMenuUI();
-    refreshBank();
-    refreshCreditsUI();
-    msg(`✅ Кредит +${c.amount} 🪙 получен! Верни ${c.returnAmount} 🪙 через ${tLbl}`);
-  };
-
-  window._declineCredit = async (crId) => {
-    const kLow = myNick().trim().toLowerCase();
-    const c = await onlineGet('/bank_credits/' + encodeURIComponent(kLow) + '/' + crId);
-    await onlinePut('/bank_credits/' + encodeURIComponent(kLow) + '/' + crId, null);
-    if (c && c.lender) await onlinePut('/bank_issued/' + encodeURIComponent(c.lender.toLowerCase()) + '/' + crId, null);
-    refreshCreditsUI();
-    msg('🗑️ Заявка отклонена');
-  };
-
-  window._repayCredit = async (crId) => {
-    const kLow = myNick().trim().toLowerCase();
-    const path = '/bank_credits/' + encodeURIComponent(kLow) + '/' + crId;
-    const c = await onlineGet(path);
-    if (!c || c.status !== 'active') return;
-
-    const inp = document.getElementById('payAmt_' + crId);
-    const rawAmt = inp ? Math.floor(+inp.value || 0) : c.returnAmount;
-    const payAmt = Math.min(c.returnAmount, rawAmt);
-
-    if (payAmt < 1) return msg('❌ Введи корректную сумму для погашения!');
-    if ((save.coins || 0) < payAmt) return msg(`❌ На балансе не хватает ${payAmt} 🪙!`);
-
-    save.coins -= payAmt;
-    c.returnAmount -= payAmt;
-    const lenderKey = c.lender.toLowerCase();
-
-    if (c.returnAmount <= 0) {
-      await onlinePut(path, null);
-      await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, null);
-      msg(`✅ Кредит перед ${c.lender} полностью погашен!`);
-    } else {
-      await onlinePut(path, c);
-      await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, c);
-      msg(`✅ Внесено ${payAmt} 🪙! Осталось вернуть: ${c.returnAmount} 🪙`);
-    }
-
-    const txId = 'cr_pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
-    await onlinePut('/bank_inbox/' + encodeURIComponent(lenderKey) + '/' + txId, {
-      id: txId, from: c.borrower + ' (Выплата по кредиту)', to: c.lender, cur: 'coins', amount: payAmt, time: Date.now()
-    });
-
-    addLog(`💸 Выплата кредита ${c.lender}: -${payAmt} 🪙`);
-    if (typeof persist === 'function') persist();
-    if (typeof updateMenuUI === 'function') updateMenuUI();
-    refreshBank();
-    refreshCreditsUI();
-  };
-  async function checkOverdueCredits() {
-    if (!isOnlineReady() || typeof save === 'undefined' || !save) return;
-    const me = myNick().trim();
-    if (!me || me === 'Ник не задан') return;
-    const kLow = me.toLowerCase();
-
-    try {
-      const myCreditsObj = await onlineGet('/bank_credits/' + encodeURIComponent(kLow));
-      if (!myCreditsObj || typeof myCreditsObj !== 'object') return;
-
-      let changed = false;
-      for (const [crId, c] of Object.entries(myCreditsObj)) {
-        if (c && c.status === 'active' && Date.now() >= c.dueAt) {
-          save.coins = (save.coins || 0) - c.returnAmount;
-          const lenderKey = c.lender.toLowerCase();
-          await onlinePut('/bank_credits/' + encodeURIComponent(kLow) + '/' + crId, null);
-          await onlinePut('/bank_issued/' + encodeURIComponent(lenderKey) + '/' + crId, null);
-
-          const txId = 'cr_force_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
-          await onlinePut('/bank_inbox/' + encodeURIComponent(lenderKey) + '/' + txId, {
-            id: txId, from: me + ' (Взыскание долга)', to: c.lender, cur: 'coins', amount: c.returnAmount, time: Date.now()
-          });
-          addLog(`🚨 ПРОСРОЧКА! Списано ${c.returnAmount} 🪙 для ${c.lender}`);
-          changed = true;
-          msg(`🚨 ПРОСРОЧКА КРЕДИТА! Списано ${c.returnAmount} 🪙 в пользу ${c.lender}. Баланс: ${save.coins} 🪙`);
-        }
-      }
-      if (changed) {
-        updateDebtorBanner();
+    if (window._ndDebtorLoop) clearInterval(window._ndDebtorLoop);
+    window._ndDebtorLoop = setInterval(() => {
+      const debt = getDebtorAmount();
+      if (debt <= 0 || typeof save === 'undefined' || !save) return;
+      const cur = Math.max(0, Math.floor(save.coins || 0));
+      if (cur > 0) {
+        const take = Math.min(cur, debt);
+        save.coins = cur - take;
+        setDebtorAmount(debt - take);
         if (typeof persist === 'function') persist();
         if (typeof updateMenuUI === 'function') updateMenuUI();
-        refreshBank();
-        refreshCreditsUI();
+        window.refreshBank();
+        window.refreshCreditsUI(false);
+        if (getDebtorAmount() === 0) msg('✅ Долг полностью погашен! Статус «Должник» снят.');
       }
-    } catch (e) {}
-  }
+    }, 400);
 
-  let checkingInbox = false;
-  async function claimIncomingTransfers() {
-    if (checkingInbox || typeof save === 'undefined' || !save) return;
-    check100kUnlock();
-    updateDebtorBanner();
-    const me = myNick().trim();
-    if (!me || me === 'Ник не задан') return;
-    const kLow = me.toLowerCase();
-
-    checkingInbox = true;
-    try {
-      let receivedAny = false;
-      const online = isOnlineReady();
-
-      if (online) {
-        const inboxPath = '/bank_inbox/' + encodeURIComponent(kLow);
-        const inbox = await onlineGet(inboxPath);
-        if (inbox && typeof inbox === 'object') {
-          const keys = Object.keys(inbox);
-          if (keys.length > 0) {
-            await onlinePut(inboxPath, null);
-            for (const key of keys) {
-              const tx = inbox[key];
-              if (tx && tx.isCreditDebit && tx.amount < 0) {
-                save.coins = (save.coins || 0) + Math.floor(tx.amount);
-                receivedAny = true;
-                msg(`💳 Выдан кредит для ${tx.from}: ${tx.amount} 🪙`);
-              } else if (tx && (tx.cur === 'coins' || tx.cur === 'rubies') && tx.amount > 0) {
-                allowBankIncome(tx.amount);
-                save[tx.cur] = (save[tx.cur] || 0) + Math.floor(tx.amount);
-                receivedAny = true;
-                const ic = tx.cur === 'rubies' ? '💎' : '🪙';
-                msg(`💸 Перевод от ${tx.from}: +${tx.amount} ${ic}!`);
-              }
+    if (window._ndSysCrLoop) clearInterval(window._ndSysCrLoop);
+    window._ndSysCrLoop = setInterval(() => {
+      const list = getSysCredits();
+      if (list.length > 0) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          list[i].timeLeft--;
+          if (list[i].timeLeft <= 0) {
+            const debt = list[i].debt;
+            list.splice(i, 1);
+            const cur = (typeof save !== 'undefined' && save) ? Math.max(0, Math.floor(save.coins || 0)) : 0;
+            if (cur >= debt) {
+              if (typeof save !== 'undefined' && save) save.coins = cur - debt;
+              msg(`⏰ Время кредита вышло! Банк списал ${debt.toLocaleString('ru-RU')} 🪙`);
+            } else {
+              const unpaid = debt - cur;
+              if (typeof save !== 'undefined' && save) save.coins = 0;
+              setDebtorAmount(getDebtorAmount() + unpaid);
+              msg(`🚨 Время вышло! Списан весь баланс (0 🪙). Статус ДОЛЖНИК на ${unpaid.toLocaleString('ru-RU')} 🪙!`);
             }
+            if (typeof persist === 'function') persist();
+            if (typeof updateMenuUI === 'function') updateMenuUI();
+            window.refreshBank();
           }
         }
+        saveSysCredits(list);
       }
+      window.refreshCreditsUI(false);
+      window.refreshSafeUI();
+    }, 1000);
 
-      try {
-        const localInbox = JSON.parse(localStorage.getItem(INBOX_LOCAL_KEY) || '{}') || {};
-        if (Array.isArray(localInbox[kLow]) && localInbox[kLow].length > 0) {
-          const list = localInbox[kLow];
-          delete localInbox[kLow];
-          localStorage.setItem(INBOX_LOCAL_KEY, JSON.stringify(localInbox));
-          for (const tx of list) {
-            if (tx && (tx.cur === 'coins' || tx.cur === 'rubies') && tx.amount > 0) {
-              allowBankIncome(tx.amount);
-              save[tx.cur] = (save[tx.cur] || 0) + Math.floor(tx.amount);
-              receivedAny = true;
-              const ic = tx.cur === 'rubies' ? '💎' : '🪙';
-              msg(`💸 Перевод от ${tx.from}: +${tx.amount} ${ic}!`);
-            }
-          }
-        }
-      } catch (e) {}
-
-      if (receivedAny) {
-        check100kUnlock();
-        updateDebtorBanner();
-        if (typeof persist === 'function') persist();
-        if (typeof updateMenuUI === 'function') updateMenuUI();
-        if (document.getElementById('neonBankMenu') && !document.getElementById('neonBankMenu').classList.contains('hidden')) {
-          refreshBank();
-        }
-      }
-    } catch (e) {
-      console.error('Claim inbox error:', e);
-    } finally {
-      checkingInbox = false;
-    }
+    updateDebtorBanner();
+    window.refreshBank();
+    window.refreshCreditsUI(false);
   }
 
-  function refreshBank() {
-    buildBank();
-    check100kUnlock();
-    updateDebtorBanner();
-    if (typeof save !== 'undefined' && save) {
-      const cEl = document.getElementById('bkC');
-      cEl.textContent = '🪙 ' + (save.coins || 0);
-      cEl.style.color = (save.coins || 0) < 0 ? '#ff4444' : '';
-      document.getElementById('bkR').textContent = '💎 ' + (save.rubies || 0);
-    }
-    let logs = [];
-    try { const p = JSON.parse(localStorage.getItem(LOG_KEY)); if (Array.isArray(p)) logs = p; } catch (e) {}
-    document.getElementById('bkLogs').innerHTML = logs.length
-      ? logs.map(x => `<div style="padding:4px;border-bottom:1px solid #1e2749;color:#00ff88;">${x}</div>`).join('')
-      : '<div style="color:#7d8bb0;">Переводов пока нет</div>';
-  }
-
-  setInterval(() => {
-    buildBank();
-    updateDebtorBanner();
-    if (!document.getElementById('openBankMainBtn')) {
-      const anchor = Array.from(document.querySelectorAll('#mainMenu button')).find(b => (b.textContent || '').includes('ДРУЗЬЯ') || (b.textContent || '').includes('ПРОФИЛЬ'));
-      if (anchor) {
-        const b = document.createElement('button');
-        b.id = 'openBankMainBtn';
-        b.className = anchor.className || 'btn btn-gold';
-        b.textContent = '💸 ПЕРЕВОДЫ (БАНК)';
-        b.onclick = () => { refreshBank(); showScreen('neonBankMenu'); };
-        anchor.insertAdjacentElement('afterend', b);
-      }
-    }
-  }, 1000);
-
-  setInterval(() => {
-    claimIncomingTransfers();
-    checkOverdueCredits();
-  }, 4000);
+  window.buildBank = buildBank;
+  buildBank();
 })();
-} catch (err) { console.error(err); }
+} catch (e) { console.error('NeonBank error:', e); }
 </script>
+
 <!-- ===== ЧАСТЬ 1: КИБЕР-БАНКИР (СТИЛИ И АНИМАЦИЯ SVG) ===== -->
 <style>
   @keyframes ndBankBotFloat {
@@ -24882,6 +24720,231 @@ window.GhostDuelModule = (function() {
   requestAnimationFrame(ghostLoop);
 })();
 </script>
+<!-- === БЛОК НОВЫХ КРЕДИТОВ НЕОНОВОГО БАНКА === -->
+<style>
+  .neon-credit-box {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid #00f3ff;
+    border-radius: 12px;
+    padding: 15px;
+    margin-top: 12px;
+    box-shadow: 0 0 15px rgba(0, 243, 255, 0.15);
+    color: #fff;
+    font-family: inherit;
+  }
+  .neon-credit-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(0, 243, 255, 0.25);
+    padding-bottom: 8px;
+  }
+  .neon-credit-title {
+    color: #00f3ff;
+    font-weight: bold;
+    font-size: 16px;
+    text-shadow: 0 0 8px rgba(0, 243, 255, 0.5);
+  }
+  .neon-credit-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 12px;
+    color: #cbd5e1;
+  }
+  .neon-credit-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .neon-credit-input {
+    flex: 1;
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid #00f3ff;
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+  }
+  .neon-credit-btn {
+    background: linear-gradient(90deg, #00f3ff, #0066ff);
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    color: #000;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .neon-credit-btn:hover {
+    filter: brightness(1.15);
+    box-shadow: 0 0 10px rgba(0, 243, 255, 0.6);
+  }
+  .neon-credit-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255, 0, 128, 0.12);
+    border: 1px solid rgba(255, 0, 128, 0.4);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .neon-repay-btn {
+    background: #ff0080;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+  }
+</style>
+
+<div id="neon-bank-credits" class="neon-credit-box">
+  <div class="neon-credit-header">
+    <span class="neon-credit-title">💳 НЕОНОВЫЙ КРЕДИТ</span>
+    <span style="font-size: 12px; color: #00f3ff;">Срок: 58 сек</span>
+  </div>
+  
+  <div class="neon-credit-stats">
+    <span>Лимит (3x): <b id="credit-max-limit" style="color: #00f3ff;">0</b> 💰</span>
+    <span>Активно: <b id="credit-active-count" style="color: #ff0080;">0</b> / 2</span>
+  </div>
+  
+  <div class="neon-credit-input-row">
+    <input type="number" id="credit-amount-input" class="neon-credit-input" placeholder="Сумма кредита..." min="1">
+    <button type="button" class="neon-credit-btn" onclick="takeNeonCredit()">Взять</button>
+  </div>
+
+  <div id="active-credits-list"></div>
+</div>
+
+<script>
+(function() {
+  let activeCredits = JSON.parse(localStorage.getItem('neonActiveCredits')) || [];
+
+  // Универсальное получение/изменение баланса с обходом античита
+  function getCoins() {
+    if (typeof coins !== 'undefined') return coins;
+    if (typeof state !== 'undefined' && typeof state.coins !== 'undefined') return state.coins;
+    return 0;
+  }
+
+  function changeCoins(delta) {
+    if (delta > 0 && typeof window.ndAllowLegitGain === 'function') {
+      window.ndAllowLegitGain(delta);
+    }
+    if (typeof coins !== 'undefined') {
+      coins += delta;
+    } else if (typeof state !== 'undefined' && typeof state.coins !== 'undefined') {
+      state.coins += delta;
+    }
+    if (typeof saveGame === 'function') saveGame();
+    if (typeof updateUI === 'function') updateUI();
+  }
+
+  window.updateBankUI = function() {
+    const maxEl = document.getElementById('credit-max-limit');
+    const countEl = document.getElementById('credit-active-count');
+    const listEl = document.getElementById('active-credits-list');
+    if (!maxEl || !countEl || !listEl) return;
+
+    const currentBalance = Math.max(0, getCoins());
+    const maxLimit = Math.floor(currentBalance * 3);
+
+    maxEl.innerText = maxLimit;
+    countEl.innerText = activeCredits.length;
+    listEl.innerHTML = '';
+
+    activeCredits.forEach((credit, index) => {
+      const item = document.createElement('div');
+      item.className = 'neon-credit-item';
+      item.innerHTML = `
+        <span>Долг: <b>${credit.debt}</b> 💰 | ⏱ <b>${credit.timeLeft}с</b></span>
+        <button type="button" class="neon-repay-btn" onclick="repayNeonCredit(${index})">Погасить</button>
+      `;
+      listEl.appendChild(item);
+    });
+  };
+
+  window.takeNeonCredit = function() {
+    const input = document.getElementById('credit-amount-input');
+    const amount = parseInt(input.value, 10);
+    const currentBalance = Math.max(0, getCoins());
+    const maxLimit = Math.floor(currentBalance * 3);
+
+    if (!amount || amount <= 0) {
+      alert('Введите корректную сумму кредита!');
+      return;
+    }
+    if (activeCredits.length >= 2) {
+      alert('Можно иметь максимум 2 активных кредита!');
+      return;
+    }
+    if (amount > maxLimit) {
+      alert(`Превышен лимит! Доступно максимум: ${maxLimit} монет (3x от баланса).`);
+      return;
+    }
+
+    changeCoins(amount);
+    activeCredits.push({
+      amount: amount,
+      debt: Math.ceil(amount * 1.2), // +20% комиссия банка
+      timeLeft: 58 // Новый таймер 58 секунд
+    });
+
+    input.value = '';
+    localStorage.setItem('neonActiveCredits', JSON.stringify(activeCredits));
+    window.updateBankUI();
+  };
+
+  window.repayNeonCredit = function(index) {
+    const credit = activeCredits[index];
+    if (!credit) return;
+
+    if (getCoins() >= credit.debt) {
+      changeCoins(-credit.debt);
+      activeCredits.splice(index, 1);
+      localStorage.setItem('neonActiveCredits', JSON.stringify(activeCredits));
+      window.updateBankUI();
+    } else {
+      alert(`Недостаточно монет для погашения! Нужно: ${credit.debt} 💰`);
+    }
+  };
+
+  // Очищаем старый интервал, если скрипт перезапускался
+  if (window._neonCreditTimer) clearInterval(window._neonCreditTimer);
+
+  window._neonCreditTimer = setInterval(() => {
+    if (activeCredits.length === 0) {
+      window.updateBankUI();
+      return;
+    }
+
+    for (let i = activeCredits.length - 1; i >= 0; i--) {
+      activeCredits[i].timeLeft--;
+
+      if (activeCredits[i].timeLeft <= 0) {
+        const debt = activeCredits[i].debt;
+        changeCoins(-debt);
+        activeCredits.splice(i, 1);
+        alert(`Время вышло (58 сек)! Банк автоматически списал ${debt} монет.`);
+      }
+    }
+
+    localStorage.setItem('neonActiveCredits', JSON.stringify(activeCredits));
+    window.updateBankUI();
+  }, 1000);
+
+  // Первичная отрисовка при загрузке
+  setTimeout(window.updateBankUI, 100);
+})();
+</script>
+
 <!-- === ПАТЧ: ВКЛАДКА «👻 ПРИЗРАК» В ХАБ «РЕЖИМЫ И БОССЫ» === -->
 <script>
 (function() {
