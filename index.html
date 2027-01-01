@@ -3736,167 +3736,6 @@ if (!getAccNick()) setTimeout(() => showToast('🔒 Обязателен акк�
   .winter-prog-bg { width:100%; height:12px; background:rgba(0,0,0,0.55); border-radius:8px; overflow:hidden; margin:8px 0; border:1px solid #66e0ff; }
   .winter-prog-fill { height:100%; background:linear-gradient(90deg,#00b4d8,#fff); width:0%; transition:width 0.3s; }
 </style>
-<script>
-(function() {
-  function ensureW() {
-    if (!save.winterEvent || typeof save.winterEvent !== 'object') save.winterEvent = { flakes: 0, claimed: [] };
-    if (!Array.isArray(save.winterEvent.claimed)) save.winterEvent.claimed = [];
-    return save.winterEvent;
-  }
-  ensureW();
-  document.title = 'Неоновый Дрифт v1.9 — Зимнее Событие';
-
-  if (!SKINS.find(s => s.id === 'winter_dragon')) SKINS.push({ id:'winter_dragon', name:'❄️ Ледяной Дракон', color:'#66e0ff', accent:'#ffffff', price:999999, currency:'case', rarity:'Зимний ивент' });
-  if (!TRAILS.find(t => t.id === 'winter_blizzard')) TRAILS.push({ id:'winter_blizzard', name:'🌨️ Новогодняя Метель', color:'#aef4ff', price:999999, currency:'coins' });
-
-  const bar = document.querySelector('.theme-bar');
-  if (bar && !bar.querySelector('[data-theme="winter"]')) {
-    const b = document.createElement('button'); b.className = 'theme-chip'; b.dataset.theme = 'winter'; b.textContent = '❄️ Зима';
-    b.onclick = () => applyTheme('winter'); bar.prepend(b);
-  }
-
-  const playBtn = document.getElementById('playBtn');
-  if (playBtn && !document.getElementById('winterEventBtn')) {
-    const w = document.createElement('button'); w.id = 'winterEventBtn'; w.className = 'btn btn-winter';
-    w.textContent = '🎄 ЗИМНЕЕ СОБЫТИЕ (НАГРАДЫ)'; w.onclick = () => showScreen('winterMenu');
-    playBtn.parentNode.insertBefore(w, playBtn.nextSibling);
-  }
-
-  const REWARDS = [
-    { step:1, req:15,  label:'🪙 1 000 монет', fn:()=>{ save.coins += 1000; } },
-    { step:2, req:40,  label:'💎 8 рубинов', fn:()=>{ save.rubies += 8; save.stats.rubiesEarned += 8; } },
-    { step:3, req:80,  label:'🌨️ След «Новогодняя Метель»', fn:()=>{ if(!save.ownedTrails.includes('winter_blizzard')) save.ownedTrails.push('winter_blizzard'); save.trail = 'winter_blizzard'; } },
-    { step:4, req:130, label:'🪙 3 500 монет + 💎 12 рубинов', fn:()=>{ save.coins += 3500; save.rubies += 12; save.stats.rubiesEarned += 12; } },
-    { step:5, req:200, label:'👻 Режим Призрака + ⭐ 1500 XP', fn:()=>{ save.ghostPass = true; addXp(1500); } },
-    { step:6, req:300, label:'❄️ СКИН «ЛЕДЯНОЙ ДРАКОН»', fn:()=>{ if(!save.ownedSkins.includes('winter_dragon')) save.ownedSkins.push('winter_dragon'); save.skin = 'winter_dragon'; } }
-  ];
-
-  const scr = document.createElement('div'); scr.id = 'winterMenu'; scr.className = 'screen hidden';
-  scr.innerHTML = '<h2>🎄 ЗИМНЕЕ СОБЫТИЕ</h2><div class="rank-card"><div style="font-size:15px;font-weight:bold;color:#aef4ff;">❄️ Снежинок: <span id="wFlakes">0</span> / 300</div><div class="winter-prog-bg"><div class="winter-prog-fill" id="wFill"></div></div><div style="font-size:12px;color:#bde0fe;">Собирай ❄️ на трассе и побеждай Снежного Короля!</div></div><button class="btn btn-winter" id="wBossBtn" style="margin-bottom:10px;">👑 СНЕЖНЫЙ КОРОЛЬ (+25 ❄️)</button><div id="wList" style="width:100%;max-width:340px;margin-bottom:12px;"></div><button class="btn btn-dark" onclick="showScreen(\'mainMenu\')">◀ В ГЛАВНОЕ МЕНЮ</button>';
-  document.getElementById('gameContainer').appendChild(scr);
-
-  function renderWinter() {
-    const we = ensureW(), fl = we.flakes || 0;
-    document.getElementById('wFlakes').textContent = fl;
-    document.getElementById('wFill').style.width = Math.min(100, (fl / 300) * 100) + '%';
-    const l = document.getElementById('wList'); l.innerHTML = '';
-    REWARDS.forEach(r => {
-      const cl = we.claimed.includes(r.step), rd = fl >= r.req && !cl;
-      const card = document.createElement('div'); card.className = 'card';
-      card.innerHTML = '<div><b>Этап ' + r.step + ' (' + r.req + ' ❄️)</b><br><span style="font-size:12px;color:#aef4ff;">' + r.label + '</span></div>';
-      const btn = document.createElement('button');
-      if (cl) { btn.disabled = true; btn.textContent = '✔ ПОЛУЧЕНО'; }
-      else if (rd) { btn.className = 'btn-winter'; btn.textContent = 'ЗАБРАТЬ'; btn.onclick = () => { r.fn(); ensureW().claimed.push(r.step); persist(); sfxFinish(); showToast('🎁 Получено: ' + r.label); renderWinter(); updateMenuUI(); }; }
-      else { btn.disabled = true; btn.textContent = fl + '/' + r.req + ' ❄️'; }
-      card.appendChild(btn); l.appendChild(card);
-    });
-  }
-
-  const _show = showScreen;
-  showScreen = function(n) { _show(n); if (n === 'winterMenu') renderWinter(); };
-
-  let wBoss = false;
-  document.getElementById('wBossBtn').onclick = () => {
-    startGame(50, false); wBoss = true;
-    const hp = Math.floor(2400 * getDiffCfg().bossHpMult);
-    boss = { name:'👑 СНЕЖНЫЙ КОРОЛЬ', color:'#66e0ff', accent:'#fff', w:96, h:104, hp:hp, maxHp:hp, speed:2.8, pattern:'ice_shards', moveMode:'phase', shape:'crown', shootEvery:48, rubies:15, x:canvas.width/2, y:115, vx:2.8, shootTimer:0, specialTimer:0, laserWarning:0, laserActive:0, t:0 };
-    document.getElementById('hudBoss').classList.remove('hidden');
-    showToast('👑 СНЕЖНЫЙ КОРОЛЬ! Победи его ради +25 ❄️');
-  };
-
-  const _start = startGame;
-  startGame = function(l, e) { wBoss = false; _start(l, e); };
-
-  const _upd = update;
-  update = function() {
-    const had = !!boss; _upd();
-    if (gameState !== 'playing') return;
-    if (Math.random() < 0.025) {
-      const rl = canvas.width * 0.14, rr = canvas.width * 0.86;
-      pickups.push({ x: rl + 24 + Math.random() * (rr - rl - 48), y: -30, type: 'snowflake' });
-    }
-    pickups.forEach(p => {
-      if (p.type === 'snowflake' && Math.abs(player.x - p.x) < 36 && Math.abs(player.y - p.y) < 42) {
-        p.y = 9999; const we = ensureW(); we.flakes = (we.flakes || 0) + 1;
-        sfxRuby(); spawnParticles(p.x, p.y, '#aef4ff', 10); persist();
-      }
-    });
-    if (had && !boss && wBoss) {
-      wBoss = false; const we = ensureW(); we.flakes = (we.flakes || 0) + 25; persist();
-      showToast('❄️ СНЕЖНЫЙ КОРОЛЬ ПОВЕРЖЕН! +25 Снежинок!');
-    }
-  };
-
-  const _drw = draw;
-  draw = function() {
-    _drw();
-    if (gameState === 'playing') {
-      ctx.save(); ctx.font = '22px sans-serif'; ctx.textAlign = 'center';
-      pickups.forEach(p => {
-        if (p.type === 'snowflake') { ctx.shadowBlur = 12; ctx.shadowColor = '#00e5ff'; ctx.fillText('❄️', p.x, p.y + 8); }
-        else if (p.type === 'coin' && save.theme === 'winter') { ctx.fillStyle = '#102438'; ctx.fillRect(p.x - 11, p.y - 11, 22, 22); ctx.fillText('🎁', p.x, p.y + 7); }
-      });
-      ctx.restore();
-    }
-  };
-
-  for (let i = 0; i < 28; i++) {
-    const f = document.createElement('div'); f.className = 'menu-snow'; f.textContent = i % 2 === 0 ? '❄' : '❅';
-    f.style.left = (Math.random() * 98) + 'vw'; f.style.fontSize = (11 + Math.random() * 14) + 'px';
-    f.style.animationDuration = (3.5 + Math.random() * 4.5) + 's'; f.style.animationDelay = (-Math.random() * 8) + 's';
-    document.body.appendChild(f);
-  }
-
-  const _app = applyTheme;
-  applyTheme = function(t) {
-    _app(t); if (t === 'winter') document.body.classList.add('theme-winter');
-    document.querySelectorAll('.menu-snow').forEach(el => el.style.display = (t === 'winter' ? 'block' : 'none'));
-  };
-
-  const _tr = getTrackTheme;
-  getTrackTheme = function(l) {
-    const b = _tr(l); if (save.theme !== 'winter') return b;
-    return { name:'❄️ ' + b.name.replace(/^[^\s]+\s/, ''), road:l>90?'#1b0b18':'#102438', line:l>90?'#ff6699':'#80e5ff', bg:l>90?'#0b040c':'#051220', obs:b.obs, weather:'snow', hero:b.hero };
-  };
-
-  if (!localStorage.getItem('w19ok')) { localStorage.setItem('w19ok', '1'); save.theme = 'winter'; persist(); }
-  applyTheme(save.theme || 'winter');   // === ВЫДАЧА СНЕЖИНОК В АДМИН-ПАНЕЛИ ===
-  const admXpBtn = document.getElementById('admGiveXpBtn');
-  if (admXpBtn && !document.getElementById('admGiveFlakesBtn')) {
-    const row = document.createElement('div');
-    row.className = 'toggle-row';
-    row.innerHTML = '<input type="number" id="admFlakesInput" value="50"><button class="btn btn-winter" id="admGiveFlakesBtn" style="width:auto;padding:8px 12px;">± ВЫДАТЬ ❄️</button>';
-    admXpBtn.parentNode.parentNode.insertBefore(row, admXpBtn.parentNode.nextSibling);
-    document.getElementById('admGiveFlakesBtn').onclick = () => {
-      const v = parseInt(document.getElementById('admFlakesInput').value) || 0;
-      if (!v) return;
-      const we = ensureW();
-      we.flakes = Math.max(0, (we.flakes || 0) + v);
-      persist();
-      showToast((v > 0 ? '❄️ Выдано ' : '❄️ Снято ') + Math.abs(v) + ' снежинок (всего: ' + we.flakes + ')');
-    };
-  }
-
-  const admPXpBtn = document.getElementById('admPXpBtn');
-  if (admPXpBtn && !document.getElementById('admPFlakesBtn')) {
-    const pRow = document.createElement('div');
-    pRow.className = 'toggle-row';
-    pRow.innerHTML = '<input type="number" id="admPFlakes" value="50"><button class="btn btn-winter" id="admPFlakesBtn" style="width:auto;padding:8px 12px;">❄️ ±</button>';
-    admPXpBtn.parentNode.parentNode.insertBefore(pRow, admPXpBtn.parentNode.nextSibling);
-    document.getElementById('admPFlakesBtn').onclick = async () => {
-      const key = await admFindKey();
-      if (!key) return;
-      const v = parseInt(document.getElementById('admPFlakes').value) || 0;
-      if (!v) return;
-      admEditAcc(key, s => {
-        if (!s.winterEvent || typeof s.winterEvent !== 'object') s.winterEvent = { flakes: 0, claimed: [] };
-        s.winterEvent.flakes = Math.max(0, (s.winterEvent.flakes || 0) + v);
-      }, (v > 0 ? '❄️ Выдано ' : '❄️ Снято ') + Math.abs(v) + ' снежинок');
-    };
-  }
-
-})();
-</script>
 
 <!-- === 👨‍💻 СВЯЗЬ С РАЗРАБОТЧИКОМ — ЧАСТЬ 1 (ОКНО) === -->
 <div id="nd-support-modal" onclick="if(event.target===this)this.style.display='none'" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 99999; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px); font-family: 'Segoe UI', Roboto, sans-serif;">
@@ -12198,16 +12037,33 @@ try {
   setInterval(checkSrvLoop, 6000);
 })();
 </script>
-<!-- === ПОДПИСИ ВАЛЮТ В МАССОВОЙ РАЗДАЧЕ АДМИН-ПАНЕЛИ === -->
+<!-- ПОДПИСИ ВАЛЮТ В МАССОВОЙ РАЗДАЧЕ (КУБЫ 🧊 ВМЕСТО СНЕЖИНОК) -->
 <script>
 (function() {
   const cInp = document.getElementById('admMassCoins');
   const rInp = document.getElementById('admMassRubies');
   const fInp = document.getElementById('admMassFlakes');
-  if (!cInp || !rInp || !fInp) return;
+  if (!cInp || !rInp) return;
 
   const row = cInp.parentNode;
   row.style.gap = '6px';
+
+  // Ищем/создаём поле для кубов 🧊
+  let cubeInp = document.getElementById('admMassCubes');
+  if (!cubeInp) {
+    cubeInp = document.createElement('input');
+    cubeInp.type = 'number';
+    cubeInp.id = 'admMassCubes';
+    cubeInp.value = '50';
+    cubeInp.min = '1';
+  }
+
+  // Снежинки убираем
+  if (fInp) {
+    const box = fInp.closest('.mass-flakes-wrap') || fInp.parentNode;
+    if (box && box !== row) box.remove();
+    else fInp.remove();
+  }
 
   function wrapWithLabel(inp, labelText, color) {
     const box = document.createElement('div');
@@ -12225,7 +12081,783 @@ try {
   row.innerHTML = '';
   row.appendChild(wrapWithLabel(cInp, '🪙 Монеты', '#ffd700'));
   row.appendChild(wrapWithLabel(rInp, '💎 Рубины', '#ff4d94'));
-  row.appendChild(wrapWithLabel(fInp, '❄️ Снежинки', '#66e0ff'));
+  row.appendChild(wrapWithLabel(cubeInp, '🧊 Кубы льда', '#8be9ff'));
+
+  // Привязка кнопки «РАЗДАТЬ ВСЕМ» к кубам
+  const giveAllBtn = document.getElementById('admMassGiveBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('РАЗДАТЬ ВСЕМ'));
+  if (giveAllBtn) {
+    const _origClick = giveAllBtn.onclick;
+    giveAllBtn.onclick = async function(e) {
+      const val = Math.max(1, parseInt(cubeInp.value) || 0);
+      // Выдаём кубы всем через онлайн-базу, как монеты/рубины
+      if (typeof onlineReady === 'function' && onlineReady() && val > 0) {
+        try {
+          const all = (await onlineGet('/accounts')) || {};
+          for (const key in all) {
+            const acc = all[key]; if (!acc || !acc.nick) continue;
+            if (!acc.snap) acc.snap = {};
+            if (!acc.snap.iceCore || typeof acc.snap.iceCore !== 'object') acc.snap.iceCore = { crystals: 0, bought: [], earn: {} };
+            acc.snap.iceCore.crystals = (Number(acc.snap.iceCore.crystals) || 0) + val;
+            try { await onlinePut('/accounts/' + encodeURIComponent(key), acc); } catch (er) {}
+          }
+          if (typeof save === 'object' && save) {
+            if (!save.iceCore) save.iceCore = { crystals: 0, bought: [], earn: {} };
+            save.iceCore.crystals = (save.iceCore.crystals || 0) + val;
+            if (typeof persist === 'function') persist();
+            if (typeof window.renderIceShop === 'function') window.renderIceShop();
+          }
+          if (typeof showToast === 'function') showToast(`🧊 +${val} кубов льда выдано всем!`);
+        } catch (er) {
+          if (typeof showToast === 'function') showToast('❌ Ошибка раздачи кубов');
+        }
+      }
+      if (typeof _origClick === 'function') _origClick.call(this, e);
+    };
+  }
+})();
+</script>
+<!-- ❄️ ЛЕДЯНОЕ ЯДРО — ФИНАЛ (БЕЗ ТЕКСТА «3% ОТ БАЛАНСА») -->
+<style id="iceFinalStyle2">
+  .theme-chip[data-theme="winter2"] {
+    border: 1.5px solid #8be9ff !important;
+    background: linear-gradient(135deg, rgba(6, 22, 54, 0.96), rgba(0, 160, 220, 0.42)) !important;
+    color: #c9f6ff !important;
+    box-shadow: 0 0 12px rgba(120, 235, 255, 0.55);
+    display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 5px 9px !important; line-height: 1.1 !important;
+  }
+  .theme-chip[data-theme="winter2"] .w2-title { font-weight: 900; font-size: 11px; letter-spacing: 0.3px; white-space: nowrap; }
+  .theme-chip[data-theme="winter2"] .w2-badges { display: flex; gap: 3px; align-items: center; }
+  .theme-chip[data-theme="winter2"] .w2-badge { font-size: 7px; font-weight: 800; padding: 1px 4px; border-radius: 5px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 2px; }
+  .theme-chip[data-theme="winter2"] .w2-badge.unique { background: linear-gradient(135deg, #fff3a0 0%, #ffd700 35%, #ffb700 70%, #ff8c00 100%) !important; color: #1a1200 !important; box-shadow: 0 0 8px rgba(255,215,0,0.65); }
+  .theme-chip[data-theme="winter2"] .w2-badge.temp { background: linear-gradient(135deg, #ff8a9a 0%, #ff2a55 45%, #c4002e 100%) !important; color: #fff !important; box-shadow: 0 0 8px rgba(255,42,85,0.6); }
+  .theme-chip[data-theme="winter2"] .w2-timer { font-size: 7px; color: #b8e6ff; margin-top: 1px; display: inline-flex; align-items: center; gap: 2px; }
+  body.theme-winter2 .theme-chip[data-theme="winter2"] { box-shadow: 0 0 20px rgba(120, 235, 255, 0.95); }
+
+  body.theme-winter2 {
+    --bg-main: #02081a;
+    --bg-panel: linear-gradient(180deg, rgba(6, 28, 66, 0.96) 0%, rgba(3, 12, 34, 0.98) 55%, rgba(7, 32, 76, 1) 100%);
+    --accent-1: #8be9ff; --accent-2: #4aa8ff;
+    --card-bg: rgba(10, 30, 66, 0.8); --border-col: rgba(120, 235, 255, 0.65);
+  }
+  body.theme-winter2 .screen {
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(0, 235, 255, 0.28) 0%, rgba(0, 130, 255, 0.18) 42%, transparent 72%),
+      linear-gradient(180deg, #041a40 0%, #02081a 52%, #06204c 100%) !important;
+    padding-bottom: 68px !important;
+  }
+  body.theme-winter2 .stats-bar, body.theme-winter2 .rank-card,
+  body.theme-winter2 .card, body.theme-winter2 .profile-card {
+    border: 1.5px solid rgba(140, 235, 255, 0.6) !important;
+    box-shadow: 0 4px 18px rgba(0, 190, 255, 0.22), inset 0 0 12px rgba(200, 248, 255, 0.15) !important;
+  }
+  body.theme-winter2 .btn { border-top: 2.5px solid #e6f9ff !important; box-shadow: 0 4px 14px rgba(0, 200, 255, 0.32), inset 0 2px 6px rgba(255, 255, 255, 0.35) !important; }
+  body.theme-winter2 h1 { color: #ffffff; text-shadow: 0 0 12px #8be9ff, 0 0 26px #0088ff, 0 2px 5px #010616; }
+
+  #iceCoreBgCanvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none; }
+  body.theme-winter2 #iceCoreBgCanvas { display: block; }
+  body.theme-winter2 .screen > *, body.theme-winter2 #gameContainer > *:not(canvas):not(#iceCoreBgCanvas):not(#iceSnowCanvas):not(#iceDrifts) { position: relative; z-index: 2; }
+
+  #iceDrifts { display: none; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; height: 46px; pointer-events: none; z-index: 15; }
+  body.theme-winter2:not(.playing-mode) #iceDrifts { display: block; }
+
+  #iceSnowCanvas { display: none; position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; height: 100vh; pointer-events: none; z-index: 14; }
+  body.theme-winter2 #iceSnowCanvas { display: block; }
+  body.playing-mode #iceSnowCanvas, body.playing-mode #iceCoreBgCanvas { display: none !important; }
+
+  .ic-tabs { display: flex; gap: 6px; width: 100%; max-width: 340px; margin-bottom: 10px; }
+  .ic-tab { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #8be9ff; background: rgba(8, 28, 60, 0.85); color: #a9f0ff; font-weight: bold; font-size: 12px; cursor: pointer; }
+  .ic-tab.active { background: linear-gradient(90deg, #8be9ff, #2a8cff); color: #001426; box-shadow: 0 0 12px rgba(120, 235, 255, 0.6); }
+  .ic-card { background: var(--card-bg); border: 1.5px solid rgba(120, 235, 255, 0.6); border-radius: 12px; padding: 11px; margin-bottom: 9px; text-align: left; }
+  .ic-mine-btn { width: 100%; padding: 12px; margin-top: 8px; border: none; border-radius: 10px; background: linear-gradient(90deg, #8be9ff, #4aa8ff, #0077ff); color: #001528; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 0 14px rgba(0, 220, 255, 0.55); }
+  .ic-mine-btn:disabled { background: #22324d; color: #7488a8; box-shadow: none; cursor: not-allowed; }
+  .ic-prog-bg { width: 100%; height: 7px; background: rgba(0,0,0,0.55); border-radius: 5px; overflow: hidden; margin-top: 6px; }
+  .ic-prog-fill { height: 100%; background: linear-gradient(90deg, #8be9ff, #00ffd5); transition: width 0.2s; }
+
+  @keyframes icFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes icShake { 0%,100% { transform: translate(0,0) rotate(0deg); } 25% { transform: translate(-4px,2px) rotate(-6deg); } 50% { transform: translate(4px,-2px) rotate(6deg); } 75% { transform: translate(-3px,-1px) rotate(-4deg); } }
+  #iceBotBox { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 390px; margin: 6px auto 12px; padding: 10px 14px; background: linear-gradient(135deg, rgba(4, 20, 52, 0.95), rgba(2, 8, 26, 0.98)); border: 1.5px solid rgba(140, 235, 255, 0.65); border-radius: 16px; box-shadow: 0 0 20px rgba(120, 235, 255, 0.28), inset 0 0 16px rgba(0, 240, 255, 0.1); cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; transition: border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
+  #iceBotBox.angry { border-color: rgba(255, 215, 0, 0.85); box-shadow: 0 0 20px rgba(255, 215, 0, 0.4); }
+  #iceBotBox.panic { border-color: rgba(255, 60, 95, 0.95); box-shadow: 0 0 26px rgba(255, 60, 95, 0.5); }
+  #iceBotAvatar { width: 60px; height: 66px; min-width: 60px; animation: icFloat 2.6s ease-in-out infinite; filter: drop-shadow(0 0 10px rgba(120, 235, 255, 0.8)); }
+  #iceBotBox.shake #iceBotAvatar { animation: icShake 0.28s ease-in-out; }
+  #iceBotBubble { flex: 1; text-align: left; }
+  #iceBotName { font-size: 11px; font-weight: bold; letter-spacing: 0.8px; color: #8be9ff; margin-bottom: 3px; text-transform: uppercase; }
+  #iceBotBox.angry #iceBotName { color: #ffd700; }
+  #iceBotBox.panic #iceBotName { color: #ff6b81; }
+  #iceBotText { font-size: 13.5px; line-height: 1.35; color: #eaf8ff; }
+
+  #admGiveFlakesBtn, #admPFlakesBtn, #admFlakesInput, #admPFlakes,
+  #admSeason2PreviewBox, #admPreviewS2OnBtn, #admPreviewS2OffBtn,
+  #admGiveS2CrystalsBtn, #adminPanel .adm-season2-row, #adminPanel [data-adm-flakes],
+  #adminPanel .adm-flakes-col, #admGiveAllFlakes, #admGiveFlakesAllBtn, #admGiveAllFlakesBtn,
+  #admMassFlakes, #admFlakesBtn, .mass-flakes-wrap { display: none !important; }
+
+  #admIceCubesBox, #admGiveAllCubesBox {
+    width: 100%; max-width: 330px; background: rgba(0, 240, 255, 0.08);
+    border: 1.5px solid #8be9ff; border-radius: 10px; padding: 9px; margin: 8px 0; text-align: center;
+  }
+  #admIceCubesBox .ttl, #admGiveAllCubesBox .ttl { font-size: 12px; font-weight: bold; color: #8be9ff; margin-bottom: 6px; }
+  #admIceCubesBox .row, #admGiveAllCubesBox .row { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  #admIceCubesBox button, #admGiveAllCubesBox button { flex: 1; padding: 7px 5px; font-size: 11px; border-radius: 8px; border: none; cursor: pointer; font-weight: 800; }
+  #admIceCubesBox button.gold, #admGiveAllCubesBox button.gold { background: linear-gradient(135deg, #8be9ff, #2a8cff); color: #001528; }
+  #admIceCubesBox button.red { background: linear-gradient(135deg, #ff0044, #aa0022); color: #fff; }
+  #admIceCubesBox button.dark, #admGiveAllCubesBox button.dark { background: #22324d; color: #8be9ff; border: 1px solid #8be9ff; }
+  #admGiveAllCubesBox input { flex: 1; min-width: 70px; padding: 7px 8px; border-radius: 8px; border: 1px solid #8be9ff; background: #071a36; color: #fff; text-align: center; font-weight: 800; }
+
+  @media (max-width: 520px) {
+    body.theme-winter2 .stats-bar, body.theme-winter2 .rank-card,
+    body.theme-winter2 .card, body.theme-winter2 .profile-card {
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    }
+  }
+</style>
+
+<canvas id="iceCoreBgCanvas"></canvas>
+
+<script id="iceFinalScript2">
+(function() {
+  'use strict';
+  if (window._iceFinal2) return;
+  window._iceFinal2 = true;
+
+  const $ = id => document.getElementById(id);
+  const S = Math.min(window.devicePixelRatio || 1, 2);
+  const THEME = 'winter2';
+  const OPEN_TS = new Date(2027, 0, 1, 0, 0, 0).getTime();
+  const END_TS = new Date(2027, 1, 1, 0, 0, 0).getTime();
+  const state = { preview: false };
+  const MAX_LVL = 120;
+  const PCT = 3;
+  const MIN_COINS = 500;
+
+  function coinsReward() {
+    if (typeof save !== 'object' || !save) return MIN_COINS;
+    const bal = Math.max(0, Math.floor(save.coins || 0));
+    return Math.max(MIN_COINS, Math.floor(bal * PCT / 100));
+  }
+  function rubiesReward() {
+    if (typeof save !== 'object' || !save) return 5;
+    const bal = Math.max(0, Math.floor(save.rubies || 0));
+    return Math.max(5, Math.floor(bal * PCT / 100));
+  }
+  function cubesReward() {
+    if (typeof save !== 'object' || !save) return 20;
+    const ice = save.iceCore || {};
+    const bal = Math.max(0, Math.floor(ice.crystals || 0));
+    return Math.max(20, Math.floor(bal * PCT / 100));
+  }
+
+  const ITEMS = [
+    { id: 'ic_shard', icon: '💠', name: 'Ледяные Рубины',        desc: 'Обмен на рубины',              cost: 60,  once: false },
+    { id: 'ic_chest', icon: '🧊', name: 'Сундук Крио-Монет',     desc: 'Обмен на монеты',               cost: 55,  once: false },
+    { id: 'ic_core',  icon: '⚛️', name: 'Крио-Ядро',             desc: '+2 500 XP и монеты',            cost: 90,  once: false },
+    { id: 'ic_evo',   icon: '🧬', name: 'Крио-Катализатор',      desc: '+1 ранг эволюции машины',       cost: 220, once: false },
+    { id: 'ic_box',   icon: '🎁', name: 'Большой Крио-Бокс',     desc: 'Рубины, монеты и +5 000 XP',    cost: 350, once: false },
+    { id: 'ic_title_ice', icon: '❄️', name: 'Титул «Полярный Владыка»', desc: 'Уникальный титул с градиентом', cost: 180, once: true },
+    { id: 'ic_title_inf', icon: '🔥', name: 'Титул «Инферно-Король»',    desc: 'Уникальный титул с градиентом', cost: 180, once: true },
+    { id: 'ic_title_mat', icon: '🟢', name: 'Титул «Код Матрицы»',       desc: 'Уникальный титул с градиентом', cost: 180, once: true }
+  ];
+
+  const TITLES = [
+    { id: 'title_icecore', name: '❄️ Полярный Владыка', cls: 'title-icecore' },
+    { id: 'title_inferno', name: '🔥 Инферно-Король',  cls: 'title-inferno' },
+    { id: 'title_matrix',  name: '🟢 Код Матрицы',     cls: 'title-matrix' }
+  ];
+
+  const OTHER_THEMES = ['theme-volcano','theme-matrix','theme-gold','theme-synth','theme-mechanica','theme-neon','theme-winter'];
+
+  function isActive() { return state.preview || Date.now() >= OPEN_TS; }
+  function ensureData() {
+    if (typeof save !== 'object' || !save) return { crystals: 0, bought: [], earn: {} };
+    if (!save.iceCore || typeof save.iceCore !== 'object') save.iceCore = { crystals: 0, bought: [], earn: {} };
+    if (!Array.isArray(save.iceCore.bought)) save.iceCore.bought = [];
+    save.iceCore.crystals = Math.max(0, Math.floor(Number(save.iceCore.crystals) || 0));
+    return save.iceCore;
+  }
+  function ensureTitles() {
+    if (typeof save !== 'object' || !save) return;
+    if (!Array.isArray(save.ownedTitles)) save.ownedTitles = [];
+  }
+
+  function buyItem(id) {
+    if (typeof save !== 'object' || !save) return;
+    const d = ensureData();
+    const it = ITEMS.find(x => x.id === id);
+    if (!it) return;
+    if (it.once && d.bought.includes(it.id)) return alert('Этот товар уже куплен!');
+    if (d.crystals < it.cost) return alert(`❌ Не хватает 🧊! Нужно ${it.cost} 🧊`);
+    d.crystals -= it.cost;
+    if (it.once) d.bought.push(it.id);
+
+    if (it.id === 'ic_shard') {
+      const rew = rubiesReward();
+      save.rubies = (save.rubies || 0) + rew;
+      if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + rew;
+      alert(`🎉 Куплено: ${it.name}! +${rew} 💎`);
+    } else if (it.id === 'ic_chest') {
+      const rew = coinsReward();
+      save.coins = (save.coins || 0) + rew;
+      alert(`🎉 Куплено: ${it.name}! +${rew.toLocaleString('ru-RU')} 🪙`);
+    } else if (it.id === 'ic_core') {
+      const rew = coinsReward();
+      save.coins = (save.coins || 0) + rew;
+      if (typeof addXp === 'function') addXp(2500); else save.xp = (save.xp || 0) + 2500;
+      alert(`🎉 Куплено: ${it.name}! +${rew.toLocaleString('ru-RU')} 🪙 и +2 500 XP`);
+    } else if (it.id === 'ic_evo') {
+      if (!save.carEvo || typeof save.carEvo !== 'object') save.carEvo = {};
+      const cur = save.car || 'street';
+      const lvl = Math.min(3, Number(save.carEvo[cur]) || 0);
+      if (lvl >= 3) { d.crystals += it.cost; return alert('⚠️ У этой машины уже максимальный ранг!'); }
+      save.carEvo[cur] = lvl + 1;
+      alert(`🎉 Куплено: ${it.name}!`);
+    } else if (it.id === 'ic_box') {
+      const rewC = coinsReward(), rewR = rubiesReward();
+      save.coins = (save.coins || 0) + rewC;
+      save.rubies = (save.rubies || 0) + rewR;
+      if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + rewR;
+      if (typeof addXp === 'function') addXp(5000); else save.xp = (save.xp || 0) + 5000;
+      alert(`🎉 Куплено: ${it.name}! +${rewC.toLocaleString('ru-RU')} 🪙, +${rewR} 💎 и +5 000 XP`);
+    } else if (it.id === 'ic_title_ice' || it.id === 'ic_title_inf' || it.id === 'ic_title_mat') {
+      ensureTitles();
+      const tid = it.id === 'ic_title_ice' ? 'title_icecore' : (it.id === 'ic_title_inf' ? 'title_inferno' : 'title_matrix');
+      if (!save.ownedTitles.includes(tid)) save.ownedTitles.push(tid);
+      save.activeTitle = tid;
+      alert(`🎉 Куплено: ${it.name}!`);
+    }
+    if (typeof persist === 'function') persist();
+    if (typeof syncAccount === 'function') syncAccount();
+    if (typeof playTone === 'function') playTone(820, 'triangle', 0.22);
+    window.renderIceShop && window.renderIceShop();
+  }
+
+  function fmtTimer(ms) {
+    if (ms <= 0) return 'Завершено';
+    const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+    return d > 0 ? `${d}д ${h}ч` : `${h}ч ${String(m).padStart(2, '0')}м`;
+  }
+
+  function mountChip() {
+    const bar = document.querySelector('.theme-bar'); if (!bar) return;
+    let chip = bar.querySelector('[data-theme="' + THEME + '"]');
+    if (!chip) {
+      chip = document.createElement('button');
+      chip.className = 'theme-chip'; chip.dataset.theme = THEME;
+      const w1 = bar.querySelector('[data-theme="winter"]');
+      if (w1) w1.insertAdjacentElement('afterend', chip); else bar.appendChild(chip);
+    }
+    const left = END_TS - Date.now();
+    const timerHtml = left > 0 ? `<span class="w2-timer">⏳ ${fmtTimer(left)}</span>` : '';
+    chip.innerHTML =
+      '<span class="w2-title">❄️ ЛЕДЯНОЕ ЯДРО</span>' +
+      '<span class="w2-badges"><span class="w2-badge unique">⭐ Уникальное</span><span class="w2-badge temp">⏳ Временное</span></span>' + timerHtml;
+    if (bar.firstElementChild !== chip) bar.insertBefore(chip, bar.firstElementChild);
+
+    chip.onclick = null;
+    chip.onclick = (e) => {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!isActive()) { alert('🔒 «❄️ ЛЕДЯНОЕ ЯДРО» откроется 1 января в 00:00!'); return; }
+      OTHER_THEMES.forEach(c => document.body.classList.remove(c));
+      document.body.classList.remove('theme-' + THEME);
+      setTheme(true);
+    };
+  }
+
+  function setTheme(on) {
+    document.body.classList.remove('theme-' + THEME);
+    if (on) {
+      document.body.classList.add('theme-' + THEME);
+      if (typeof save === 'object' && save) { save.theme = THEME; if (typeof persist === 'function') persist(); }
+      startBg();
+    } else stopBg();
+    document.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === THEME && on));
+  }
+
+  document.addEventListener('click', (e) => {
+    const chip = e.target.closest('.theme-chip'); if (!chip) return;
+    if (chip.dataset.theme !== THEME) { document.body.classList.remove('theme-' + THEME); stopBg(); }
+  }, true);
+
+  let activeTab = 'shop';
+  const MINE_MAX = 15, MINE_REGEN = 120000, CHEST_CD = 1800000, QUEST_CD = 21600000;
+
+  function ensureEarn() {
+    const d = ensureData();
+    if (!d.earn || typeof d.earn !== 'object') d.earn = {};
+    const e = d.earn;
+    if (!Array.isArray(e.qClaimed)) e.qClaimed = [];
+    const now = Date.now();
+    if (e.energy === undefined) e.energy = MINE_MAX;
+    if (e.lastEnergyAt === undefined) e.lastEnergyAt = now;
+    if (e.energy < MINE_MAX) {
+      const g = Math.floor((now - (e.lastEnergyAt || now)) / MINE_REGEN);
+      if (g > 0) { e.energy = Math.min(MINE_MAX, e.energy + g); e.lastEnergyAt = e.energy >= MINE_MAX ? now : (e.lastEnergyAt + g * MINE_REGEN); }
+    } else e.lastEnergyAt = now;
+    if (now >= (e.qResetAt || 0)) { e.qResetAt = now + QUEST_CD; e.distProg = 0; e.scoreProg = 0; e.blocksMined = 0; e.qClaimed = []; }
+    return { d, e };
+  }
+
+  function fmt(ms) {
+    if (ms <= 0) return 'Готово!';
+    const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (h > 0 ? h + 'ч ' : '') + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+  }
+
+  function quests(e) {
+    return [
+      { id: 'q_dist',  icon: '🧊', title: 'Ледяной Разлом',   desc: 'Проедь 3 000 м', cur: Math.floor(e.distProg || 0),  goal: 3000,  reward: 45 },
+      { id: 'q_score', icon: '⚛️', title: 'Крио-Удар',        desc: 'Набери 30 000 очков', cur: Math.floor(e.scoreProg || 0), goal: 30000, reward: 50 },
+      { id: 'q_mine',  icon: '⛏️', title: 'Морозный Контракт', desc: 'Расколи 6 глыб',   cur: Math.floor(e.blocksMined || 0), goal: 6,   reward: 40 }
+    ];
+  }
+
+  window.renderIceShop = function() {
+    const scr = $('iceShopMenu'); if (!scr) return;
+    const { d, e } = ensureEarn();
+    ensureTitles();
+
+    let tabs = $('icTabsRow');
+    if (!tabs) {
+      tabs = document.createElement('div'); tabs.id = 'icTabsRow'; tabs.className = 'ic-tabs';
+      tabs.innerHTML = `<button class="ic-tab active" data-ictab="shop">🧊 МАРКЕТ</button><button class="ic-tab" data-ictab="earn">⚛️ ЗАРАБОТОК</button>`;
+      const h2 = scr.querySelector('h2'); if (h2) h2.insertAdjacentElement('afterend', tabs);
+      tabs.querySelectorAll('.ic-tab').forEach(b => b.onclick = () => {
+        activeTab = b.dataset.ictab; tabs.querySelectorAll('.ic-tab').forEach(x => x.classList.toggle('active', x === b)); window.renderIceShop();
+      });
+    }
+
+    const body = $('icShopBody'); if (!body) return;
+
+    if (activeTab === 'shop') {
+      body.innerHTML = `
+        <div style="font-size:14px;font-weight:bold;color:#8be9ff;margin-bottom:8px;">Крио-кристаллы: <span style="color:#fff;">${d.crystals} 🧊</span></div>
+        <div style="font-size:11.5px;color:#b8e6ff;margin-bottom:10px;">Перейди во вкладку «⚛️ Заработок», чтобы добыть кристаллы.</div>
+        ${ITEMS.map(it => {
+          const owned = it.once && d.bought.includes(it.id);
+          return `<div class="ic-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div><div style="font-size:13px;font-weight:bold;color:#fff;">${it.icon} ${it.name}</div><div style="font-size:11px;color:#9be7ff;">${it.desc}</div></div>
+            <button data-icbuy="${it.id}" ${owned ? 'disabled' : ''} style="padding:7px 10px;border:none;border-radius:8px;background:${owned ? '#22324d' : 'linear-gradient(90deg,#8be9ff,#2a8cff)'};color:${owned ? '#7488a8' : '#001528'};font-weight:bold;font-size:12px;cursor:pointer;">${owned ? 'КУПЛЕНО' : it.cost + ' 🧊'}</button>
+          </div>`;
+        }).join('')}`;
+      body.querySelectorAll('[data-icbuy]').forEach(b => b.onclick = () => { buyItem(b.dataset.icbuy); window.renderIceShop(); });
+    } else {
+      const now = Date.now(), chestReady = now >= (e.chestNextAt || 0), chestLeft = fmt((e.chestNextAt || 0) - now), qs = quests(e);
+      const chestCoins = coinsReward(), chestCubes = cubesReward();
+      body.innerHTML = `
+        <div style="font-size:14px;font-weight:bold;color:#8be9ff;margin-bottom:8px;">Баланс: <span style="color:#fff;">${d.crystals} 🧊</span> • <span style="color:#ffd166;">${save.coins || 0} 🪙</span></div>
+        <div class="ic-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div><div style="font-size:13.5px;font-weight:bold;color:#fff;">🧊 Крио-Реактор (30 мин)</div><div style="font-size:11.5px;color:#9be7ff;">+${chestCubes} 🧊 и +${chestCoins.toLocaleString('ru-RU')} 🪙</div></div>
+          <button id="icChestBtn" ${chestReady ? '' : 'disabled'} style="padding:8px 11px;border:none;border-radius:8px;background:${chestReady ? 'linear-gradient(90deg,#8be9ff,#2a8cff)' : '#22324d'};color:${chestReady ? '#001528' : '#7488a8'};font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap;">${chestReady ? 'ЗАБРАТЬ' : '⏳ ' + chestLeft}</button>
+        </div></div>
+        <div class="ic-card"><div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:13.5px;font-weight:bold;color:#fff;">⛏️ Ледяной Разлом</div>
+          <div style="font-size:12px;color:#7dffb0;font-weight:bold;">⚡ Энергия: ${e.energy} / ${MINE_MAX}</div>
+        </div>
+        <div style="font-size:11.5px;color:#9be7ff;margin-top:2px;">Расколи глыбу (5 ударов) — получи +${cubesReward()} 🧊 или +${coinsReward().toLocaleString('ru-RU')} 🪙.</div>
+        <div class="ic-prog-bg"><div class="ic-prog-fill" style="width:${(e.mineHits || 0) / 5 * 100}%;"></div></div>
+        <button id="icMineBtn" class="ic-mine-btn" ${e.energy <= 0 ? 'disabled' : ''}>${e.energy > 0 ? `🔨 УДАРИТЬ (${e.mineHits || 0}/5)` : `⏳ НЕТ ЭНЕРГИИ (+1 через ${fmt(MINE_REGEN - (now - e.lastEnergyAt))})`}</button></div>
+        <div class="ic-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <div style="font-size:13.5px;font-weight:bold;color:#fff;">📋 Морозные Контракты</div>
+          <div style="font-size:11px;color:#ffd166;">⏳ ${fmt((e.qResetAt || 0) - now)}</div>
+        </div>
+        ${qs.map(q => {
+          const done = q.cur >= q.goal, claimed = e.qClaimed.includes(q.id), pct = Math.min(100, Math.floor(q.cur / q.goal * 100));
+          const rew = Math.max(20, Math.floor((d.crystals || 0) * PCT / 100));
+          return `<div style="background:rgba(0,0,0,0.32);border:1px solid rgba(120,235,255,0.3);border-radius:8px;padding:7px;margin-top:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div><div style="font-size:12.5px;font-weight:bold;color:#fff;">${q.icon} ${q.title} (${Math.min(q.cur, q.goal)}/${q.goal})</div><div style="font-size:11px;color:#9be7ff;">${q.desc}</div></div>
+              <button data-icq="${q.id}" ${(!done || claimed) ? 'disabled' : ''} style="padding:6px 9px;border:none;border-radius:7px;background:${claimed ? '#1f3a2e' : (done ? '#00ff88' : '#22324d')};color:${claimed ? '#7dffb0' : (done ? '#000' : '#7488a8')};font-weight:bold;font-size:11.5px;cursor:pointer;white-space:nowrap;">${claimed ? '✔' : (done ? '+' + rew + ' 🧊' : rew + ' 🧊')}</button>
+            </div><div class="ic-prog-bg"><div class="ic-prog-fill" style="width:${pct}%;"></div></div></div>`;
+        }).join('')}</div>`;
+
+      const cb = $('icChestBtn');
+      if (cb) cb.onclick = () => {
+        const st = ensureEarn(); if (Date.now() < st.e.chestNextAt) return;
+        const addC = cubesReward(), addCoins = coinsReward();
+        st.d.crystals += addC; save.coins = (save.coins || 0) + addCoins;
+        st.e.chestNextAt = Date.now() + CHEST_CD;
+        if (typeof persist === 'function') persist();
+        if (typeof sfxCase === 'function') sfxCase();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        if (typeof showToast === 'function') showToast(`🧊 Крио-Реактор: +${addC} 🧊 и +${addCoins.toLocaleString('ru-RU')} 🪙`);
+        window.renderIceShop();
+      };
+      const mb = $('icMineBtn');
+      if (mb) mb.onclick = () => {
+        const st = ensureEarn(); if (st.e.energy <= 0) return;
+        st.e.energy--; if (st.e.energy === MINE_MAX - 1) st.e.lastEnergyAt = Date.now();
+        st.e.mineHits = (st.e.mineHits || 0) + 1;
+        if (typeof playTone === 'function') playTone(320 + st.e.mineHits * 90, 'triangle', 0.08, 0.12);
+        if (st.e.mineHits >= 5) {
+          st.e.mineHits = 0; st.e.blocksMined = (st.e.blocksMined || 0) + 1;
+          if (Math.random() < 0.7) {
+            const cr = cubesReward(); st.d.crystals += cr;
+            if (typeof sfxRuby === 'function') sfxRuby();
+            if (typeof showToast === 'function') showToast(`🧊 Глыба расколота! +${cr} 🧊`);
+          } else {
+            const rw = coinsReward(); save.coins = (save.coins || 0) + rw;
+            if (typeof sfxCoin === 'function') sfxCoin();
+            if (typeof showToast === 'function') showToast(`🪙 Глыба расколота! +${rw.toLocaleString('ru-RU')} 🪙`);
+          }
+        }
+        if (typeof persist === 'function') persist();
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        window.renderIceShop();
+      };
+      body.querySelectorAll('[data-icq]').forEach(btn => btn.onclick = () => {
+        const st = ensureEarn(); const q = quests(st.e).find(x => x.id === btn.dataset.icq);
+        if (!q || q.cur < q.goal || st.e.qClaimed.includes(q.id)) return;
+        st.e.qClaimed.push(q.id);
+        const rew = Math.max(20, Math.floor((st.d.crystals || 0) * PCT / 100));
+        st.d.crystals += rew;
+        if (typeof persist === 'function') persist();
+        if (typeof sfxBuy === 'function') sfxBuy();
+        if (typeof showToast === 'function') showToast(`✅ Контракт выполнен: +${rew} 🧊!`);
+        window.renderIceShop();
+      });
+    }
+  };
+
+  function ensureUI() {
+    const cont = $('gameContainer'); if (!cont) return;
+    if (!$('iceDrifts')) {
+      const dr = document.createElement('div'); dr.id = 'iceDrifts';
+      dr.innerHTML = `<svg viewBox="0 0 480 46" preserveAspectRatio="none" style="width:100%;height:100%;display:block;filter:drop-shadow(0 -3px 8px rgba(120,235,255,0.55));"><path d="M0,26 Q65,6 140,22 T290,18 T420,10 Q455,14 480,22 L480,46 L0,46 Z" fill="rgba(120,235,255,0.55)"/><path d="M0,32 Q90,12 180,28 T350,20 T480,28 L480,46 L0,46 Z" fill="#eaf8ff"/></svg>`;
+      cont.appendChild(dr);
+    }
+    if (!$('iceSnowCanvas')) {
+      const sc = document.createElement('canvas'); sc.id = 'iceSnowCanvas'; cont.appendChild(sc);
+      flakes = [];
+      for (let i = 0; i < 70; i++) flakes.push({ x: Math.random() * 480, y: Math.random() * 900, r: 1.4 + Math.random() * 3.0, vy: 1.2 + Math.random() * 2.2, ph: Math.random() * 6.28 });
+    }
+    if (!$('iceShopMenu')) {
+      const scr = document.createElement('div'); scr.id = 'iceShopMenu'; scr.className = 'screen hidden';
+      scr.innerHTML = `<h2 style="color:#8be9ff;text-shadow:0 0 14px #00e5ff;">🧊 КРИО-МАРКЕТ</h2><div id="icShopBody" style="width:100%;max-width:340px;margin-bottom:14px;"></div><button class="btn btn-dark" onclick="showScreen('mainMenu')">◀ В ГЛАВНОЕ МЕНЮ</button>`;
+      cont.appendChild(scr);
+    }
+    const mainMenu = $('mainMenu'), playBtn = $('playBtn');
+    if (mainMenu && playBtn) {
+      let shopBtn = $('openIceShopBtn');
+      if (isActive()) {
+        if (!shopBtn) {
+          shopBtn = document.createElement('button'); shopBtn.id = 'openIceShopBtn'; shopBtn.className = 'btn';
+          playBtn.insertAdjacentElement('afterend', shopBtn);
+          shopBtn.onclick = () => { window.renderIceShop(); if (typeof showScreen === 'function') showScreen('iceShopMenu'); };
+        }
+        shopBtn.style.display = ''; shopBtn.textContent = `🧊 КРИО-МАРКЕТ (${ensureData().crystals} 🧊)`;
+      } else if (shopBtn) shopBtn.style.display = 'none';
+    }
+  }
+
+  let raf = null;
+  const bg = $('iceCoreBgCanvas');
+  const bgCtx = bg ? bg.getContext('2d') : null;
+  let W = 0, H = 0, stars = [], snowBack = [], flakesBig = [], flakes = [];
+
+  function resizeBg() { if (!bg) return; W = bg.width = window.innerWidth * S; H = bg.height = window.innerHeight * S; bg.style.width = window.innerWidth + 'px'; bg.style.height = window.innerHeight + 'px'; initBg(); }
+  window.addEventListener('resize', resizeBg);
+  resizeBg();
+
+  function initBg() {
+    stars = [];
+    for (let i = 0; i < 60; i++) stars.push({ x: Math.random() * W, y: Math.random() * H * 0.6, r: Math.random() * 1.2 * S + 0.3 * S, tw: Math.random() * Math.PI * 2 });
+    snowBack = [];
+    for (let i = 0; i < 90; i++) snowBack.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.8 * S + 0.6 * S, vx: (Math.random() - 0.5) * 0.5, vy: 0.8 + Math.random() * 1.6, tw: Math.random() * Math.PI * 2, sp: 0.02 + Math.random() * 0.03 });
+    flakesBig = [];
+    for (let i = 0; i < 5; i++) flakesBig.push({ x: Math.random() * W, y: Math.random() * H, size: 18 + Math.random() * 24, rot: Math.random() * Math.PI, speed: 0.3 + Math.random() * 0.5 });
+  }
+
+  let lastDraw = 0;
+  function drawBg(ts) {
+    if (!bg || !bgCtx || !document.body.classList.contains('theme-' + THEME)) { raf = null; if (bgCtx) bgCtx.clearRect(0, 0, W, H); return; }
+    if (ts - lastDraw < 33) { raf = requestAnimationFrame(drawBg); return; }
+    lastDraw = ts;
+    bgCtx.clearRect(0, 0, W, H);
+    const g = bgCtx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#020a18'); g.addColorStop(0.5, '#04162e'); g.addColorStop(1, '#020814');
+    bgCtx.fillStyle = g; bgCtx.fillRect(0, 0, W, H);
+
+    const mx = W * 0.8, my = H * 0.15, mr = 40 * S;
+    const mg = bgCtx.createRadialGradient(mx, my, 0, mx, my, mr * 2.5);
+    mg.addColorStop(0, 'rgba(200,240,255,0.9)'); mg.addColorStop(0.4, 'rgba(125,224,255,0.35)'); mg.addColorStop(1, 'transparent');
+    bgCtx.fillStyle = mg; bgCtx.beginPath(); bgCtx.arc(mx, my, mr * 2.5, 0, Math.PI * 2); bgCtx.fill();
+    bgCtx.fillStyle = '#dff6ff'; bgCtx.beginPath(); bgCtx.arc(mx, my, mr, 0, Math.PI * 2); bgCtx.fill();
+
+    for (const s of stars) { s.tw += 0.03; bgCtx.globalAlpha = 0.3 + 0.6 * Math.abs(Math.sin(s.tw)); bgCtx.fillStyle = '#fff'; bgCtx.beginPath(); bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); bgCtx.fill(); }
+    bgCtx.globalAlpha = 1;
+
+    bgCtx.fillStyle = 'rgba(200,240,255,0.18)';
+    bgCtx.beginPath(); bgCtx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 20 * S) { const y = H * 0.82 + Math.sin(x * 0.01) * 14 * S + Math.cos(x * 0.02) * 8 * S; bgCtx.lineTo(x, y); }
+    bgCtx.lineTo(W, H); bgCtx.closePath(); bgCtx.fill();
+
+    for (let i = 0; i < 4; i++) {
+      const tx = (0.15 + i * 0.25) * W + Math.sin(i * 2) * 30 * S, ty = H * 0.78, th = 70 * S + i * 10 * S;
+      bgCtx.fillStyle = '#041e14'; bgCtx.beginPath(); bgCtx.moveTo(tx, ty - th); bgCtx.lineTo(tx + 20 * S, ty); bgCtx.lineTo(tx - 20 * S, ty); bgCtx.closePath(); bgCtx.fill();
+      bgCtx.fillStyle = 'rgba(220,245,255,0.5)'; bgCtx.beginPath(); bgCtx.moveTo(tx, ty - th); bgCtx.lineTo(tx + 8 * S, ty - th + 18 * S); bgCtx.lineTo(tx - 8 * S, ty - th + 18 * S); bgCtx.closePath(); bgCtx.fill();
+    }
+
+    for (const s of snowBack) {
+      s.x += s.vx; s.y += s.vy;
+      if (s.y > H) { s.y = -10; s.x = Math.random() * W; }
+      if (s.x < 0) s.x = W; if (s.x > W) s.x = 0;
+      bgCtx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(s.tw)); bgCtx.fillStyle = '#fff';
+      bgCtx.shadowBlur = 8 * S; bgCtx.shadowColor = '#bdefff';
+      bgCtx.beginPath(); bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); bgCtx.fill();
+    }
+    bgCtx.globalAlpha = 1; bgCtx.shadowBlur = 0;
+
+    for (const f of flakesBig) {
+      f.y += f.speed * S; f.rot += 0.01;
+      if (f.y > H + 40) { f.y = -40; f.x = Math.random() * W; }
+      bgCtx.save(); bgCtx.translate(f.x, f.y); bgCtx.rotate(f.rot);
+      bgCtx.strokeStyle = 'rgba(220,245,255,0.25)'; bgCtx.lineWidth = 1.5 * S;
+      for (let i = 0; i < 6; i++) { bgCtx.beginPath(); bgCtx.moveTo(0, 0); bgCtx.lineTo(0, -f.size * 0.6); bgCtx.stroke(); bgCtx.rotate(Math.PI / 3); }
+      bgCtx.restore();
+    }
+    raf = requestAnimationFrame(drawBg);
+  }
+
+  function startBg() { if (!bg) return; resizeBg(); if (raf) cancelAnimationFrame(raf); lastDraw = 0; raf = requestAnimationFrame(drawBg); }
+  function stopBg() { if (raf) cancelAnimationFrame(raf); raf = null; if (bgCtx) bgCtx.clearRect(0, 0, W, H); }
+
+  let lastSnow = 0;
+  function snowLoop(ts) {
+    requestAnimationFrame(snowLoop);
+    if (!document.body.classList.contains('theme-' + THEME) || document.body.classList.contains('playing-mode')) return;
+    if (ts - lastSnow < 33) return;
+    lastSnow = ts;
+    const sc = $('iceSnowCanvas'); if (!sc) return;
+    const w = sc.parentElement ? sc.parentElement.clientWidth : 480, h = window.innerHeight || 800;
+    if (sc.width !== w || sc.height !== h) { sc.width = w; sc.height = h; }
+    const ctx = sc.getContext('2d');
+    ctx.clearRect(0, 0, w, h); ctx.fillStyle = 'rgba(235, 250, 255, 0.85)';
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i]; f.ph += 0.03; f.y += f.vy; f.x += Math.sin(f.ph) * 0.6;
+      if (f.y > h + 6) { f.y = -8; f.x = Math.random() * w; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  const calm = ['Привет! Я КРИО-БОТ. Что ищешь?', 'Льдинки 🧊 — валюта сезона!', 'Обменяй 🧊 на рубины или монеты!', 'Загляни в «Заработок», там добыча льда!', 'Мороз крепчает, а цены — нет!', 'Ледяные сокровища ждут тебя!', 'Собери больше льдинок 🧊 и обменяй на награды!', 'Титулы Крио-маркета — моя гордость!'];
+  const annoy = ['Эй, хватит тыкать в моё ядро!', 'Ай! Я не кнопка «Заморозить»!', 'Прекрати, у меня сбивается прошивка!', 'Не тыкай, я тебе не ледяная игрушка!', 'Осторожно, сенсоры покрываются льдом!', 'Ты меня сейчас в лёд превратишь!', 'Хватит, я не для тыканья!'];
+  const panic = ['ХВАТИТ! Я сейчас заледенею!', 'НЕ НАЖИМАЙ! Система перегревается!', 'Ещё раз — и мой сейф с льдинками треснет!', 'Остановись, пожалуйста! Это холодно!', 'ТРЕВОГА! Перегрузка корпуса 99%!', 'ЛЁД СЕЙЧАС РАСТАЕТ! Не тыкай!', 'СЕЙФ! МОЙ СЕЙФ С КУБАМИ!'];
+  const after = ['Я же уже отдал льдинки! Отстань!', 'Хватит тыкать, а то выгоню!', 'Сейф пуст! Ещё немного — и дверь закроется!', 'Последнее предупреждение! Перестань тыкать!', 'ОХРАНА! Покупатель ломает прилавок!', 'Всё, льдинок больше нет! Уходи!'];
+
+  let botClicks = 0, postClicks = 0;
+  const COOL_KEY = 'iceCoreKickUntil', REW_KEY = 'iceCoreRewardGiven';
+  function cdLeft() { const u = Number(localStorage.getItem(COOL_KEY) || 0); const l = Math.ceil((u - Date.now()) / 1000); return l > 0 ? l : 0; }
+
+  function botSvg(mood) {
+    const col = mood === 'panic' ? '#ff6b81' : (mood === 'angry' ? '#ffd700' : '#8be9ff');
+    const fo = mood === 'panic' ? '#ff4d6d' : (mood === 'angry' ? '#ffb700' : '#00cfff');
+    const fi = mood === 'panic' ? '#fff066' : '#ffffff';
+    const eyes = mood === 'panic'
+      ? '<path d="M29 40L37 46M37 40L29 46M63 40L71 46M71 40L63 46" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/>'
+      : (mood === 'angry'
+        ? '<path d="M28 41L39 45M72 41L61 45" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/><circle cx="34" cy="47" r="3" fill="' + col + '"/><circle cx="66" cy="47" r="3" fill="' + col + '"/>'
+        : '<rect x="28" y="40" width="12" height="8" rx="4" fill="' + col + '"/><rect x="60" y="40" width="12" height="8" rx="4" fill="' + col + '"/>');
+    const mouth = mood === 'panic'
+      ? '<ellipse cx="50" cy="61" rx="9" ry="5" stroke="' + col + '" stroke-width="3"/>'
+      : (mood === 'angry'
+        ? '<path d="M38 63Q50 55 62 63" stroke="' + col + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+        : '<path d="M38 59Q50 67 62 59" stroke="' + col + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>');
+    const core = `<circle cx="50" cy="45" r="7" fill="${col}" opacity="0.7"/><circle cx="50" cy="45" r="3" fill="#fff"/>`;
+    return `<svg viewBox="0 0 100 112" fill="none" xmlns="http://www.w3.org/2000/svg" style="overflow:visible;">
+      <path d="M18 46L6 58V72L18 68Z" fill="#0b1a38" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M82 46L94 58V72L82 68Z" fill="#0b1a38" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="24" y="72" width="14" height="6" rx="2" fill="#08142b" stroke="${col}" stroke-width="2.5"/>
+      <rect x="62" y="72" width="14" height="6" rx="2" fill="#08142b" stroke="${col}" stroke-width="2.5"/>
+      <path d="M25 78L31 104L37 78Z" fill="${fo}"/><path d="M28 78L31 94L34 78Z" fill="${fi}"/>
+      <path d="M63 78L69 104L75 78Z" fill="${fo}"/><path d="M66 78L69 94L72 78Z" fill="${fi}"/>
+      <rect x="18" y="18" width="64" height="54" rx="16" fill="#07122b" stroke="${col}" stroke-width="4"/>
+      <rect x="10" y="36" width="8" height="16" rx="4" fill="${col}"/><rect x="82" y="36" width="8" height="16" rx="4" fill="${col}"/>
+      ${eyes}${mouth}${core}
+      <path d="M28 20 L50 4 L72 20" stroke="${col}" stroke-width="3" fill="none" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  function hideShopAndReturnMenu() {
+    const shop = $('iceShopMenu'); if (shop) shop.classList.add('hidden');
+    const main = $('mainMenu'); if (main) { main.classList.remove('hidden'); main.style.display = ''; main.style.opacity = ''; }
+    if (typeof showToast === 'function') showToast('🚨 КРИО-БОТ выгнал тебя из маркета на 15 сек!');
+    if (typeof sfxCrash === 'function') sfxCrash();
+  }
+
+  function kick() { localStorage.setItem(COOL_KEY, String(Date.now() + 15000)); hideShopAndReturnMenu(); }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    const isIce = btn.id === 'openIceShopBtn' || (btn.textContent || '').includes('КРИО-МАРКЕТ');
+    if (!isIce) return;
+    const l = cdLeft();
+    if (l > 0) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof showToast === 'function') showToast(`🚫 КРИО-БОТ закрыл маркет! Подожди ${l} сек.`); }
+  }, true);
+
+  setInterval(() => {
+    const btn = $('openIceShopBtn'); if (!btn) return;
+    const l = cdLeft(), d = ensureData();
+    if (l > 0) { btn.textContent = `🔒 КРИО-МАРКЕТ (${l}с)`; btn.style.opacity = '0.65'; }
+    else { btn.textContent = `🧊 КРИО-МАРКЕТ (${d.crystals} 🧊)`; btn.style.opacity = ''; }
+  }, 1000);
+
+  function injectBot() {
+    if ($('iceBotBox')) return;
+    const scr = $('iceShopMenu'); if (!scr) return;
+    const h2 = scr.querySelector('h2'); if (!h2) return;
+    const box = document.createElement('div'); box.id = 'iceBotBox';
+    box.innerHTML = `<div id="iceBotAvatar">${botSvg('calm')}</div><div id="iceBotBubble"><div id="iceBotName">❄️ КРИО-БОТ</div><div id="iceBotText">Привет! Что ищешь?</div></div>`;
+    h2.insertAdjacentElement('afterend', box);
+
+    box.onclick = () => {
+      const rewarded = localStorage.getItem(REW_KEY) === '1';
+      box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+      const av = $('iceBotAvatar'), nm = $('iceBotName'), tx = $('iceBotText');
+
+      if (rewarded) {
+        postClicks++;
+        if (postClicks >= 50) { postClicks = 0; kick(); return; }
+        const crit = postClicks >= 35;
+        box.className = crit ? 'shake panic' : 'shake angry';
+        av.innerHTML = botSvg(crit ? 'panic' : 'angry');
+        nm.textContent = crit ? '🚨 КРИО-БОТ (Вызывает охрану!)' : '⚠️ КРИО-БОТ (Злится)';
+        tx.textContent = after[postClicks % after.length];
+        return;
+      }
+
+      botClicks++;
+      if (botClicks === 50) {
+        localStorage.setItem(REW_KEY, '1'); postClicks = 0;
+        box.className = 'shake'; av.innerHTML = botSvg('calm');
+        nm.textContent = '🎁 СЕКРЕТНЫЙ ПОДАРОК!';
+        const rew = cubesReward();
+        tx.innerHTML = `<b style="color:#00ff88;">Держи +${rew} 🧊 льдинок, только не тыкай больше!</b>`;
+        if (typeof save !== 'undefined' && save) {
+          if (!save.iceCore) save.iceCore = { crystals: 0, bought: [], earn: {} };
+          save.iceCore.crystals = (save.iceCore.crystals || 0) + rew;
+          if (typeof persist === 'function') persist();
+          if (typeof updateMenuUI === 'function') updateMenuUI();
+          if (typeof window.renderIceShop === 'function') window.renderIceShop();
+        }
+        if (typeof sfxFinish === 'function') sfxFinish();
+        if (typeof showToast === 'function') showToast(`❄️ КРИО-БОТ подарил 🧊 +${rew} льдинок!`);
+        return;
+      }
+
+      if (botClicks <= 15) { box.className = 'shake'; av.innerHTML = botSvg('calm'); nm.textContent = '❄️ КРИО-БОТ'; tx.textContent = calm[botClicks % calm.length]; }
+      else if (botClicks <= 35) { box.className = 'shake angry'; av.innerHTML = botSvg('angry'); nm.textContent = '⚠️ КРИО-БОТ (Раздражён)'; tx.textContent = annoy[botClicks % annoy.length]; }
+      else { box.className = 'shake panic'; av.innerHTML = botSvg('panic'); nm.textContent = '🚨 КРИО-БОТ (Перегрев!)'; tx.textContent = panic[botClicks % panic.length]; }
+    };
+  }
+
+  function renderTitlesInProfile() {
+    const profile = $('profileMenu'); if (!profile) return;
+    let box = $('shopTitlesBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'shopTitlesBox';
+      box.style.cssText = 'width:100%;max-width:340px;background:var(--card-bg);border:1px solid var(--border-col);border-radius:14px;padding:12px;margin-bottom:12px;text-align:center;';
+      box.innerHTML = `<div style="font-size:13px;font-weight:900;color:#8be9ff;letter-spacing:1px;margin-bottom:8px;">🏷 ТИТУЛЫ КРИО-МАРКЕТА</div><div id="shopTitlesList" style="display:flex;flex-direction:column;gap:6px;"></div>`;
+      const profileCard = profile.querySelector('.profile-card') || profile.firstElementChild;
+      if (profileCard && profileCard.parentNode) profileCard.parentNode.insertBefore(box, profileCard.nextSibling);
+      else profile.appendChild(box);
+    }
+
+    const list = $('shopTitlesList'); if (!list) return;
+    list.innerHTML = '';
+    ensureTitles();
+    TITLES.forEach(t => {
+      const owned = save.ownedTitles.includes(t.id);
+      const active = save.activeTitle === t.id;
+      const btn = document.createElement('button');
+      btn.className = 'title-badge ' + t.cls;
+      btn.textContent = t.name + (owned ? (active ? ' ✔' : '') : ' 🔒');
+      btn.style.width = '100%';
+      btn.style.cursor = owned ? 'pointer' : 'not-allowed';
+      btn.style.opacity = owned ? '1' : '0.5';
+      btn.onclick = () => {
+        if (!owned) { if (typeof showToast === 'function') showToast('🔒 Купи титул в Крио-маркете'); return; }
+        save.activeTitle = t.id;
+        if (typeof persist === 'function') persist();
+        if (typeof showToast === 'function') showToast('🏷 Титул выбран: ' + t.name);
+        renderTitlesInProfile();
+        showActiveTitle();
+      };
+      list.appendChild(btn);
+    });
+    showActiveTitle();
+  }
+
+  function showActiveTitle() {
+    if (typeof save !== 'object' || !save) return;
+    let el = $('profileTitleShow');
+    if (!el) {
+      const profileCard = document.querySelector('#profileMenu .profile-card');
+      if (!profileCard) return;
+      el = document.createElement('div');
+      el.id = 'profileTitleShow';
+      el.style.cssText = 'margin:8px auto 0;text-align:center;';
+      profileCard.appendChild(el);
+    }
+    const t = TITLES.find(x => x.id === save.activeTitle);
+    el.innerHTML = t ? `<span class="title-badge ${t.cls}">${t.name}</span>` : '<span style="font-size:12px;color:#7d8bb0;">Титул не выбран</span>';
+  }
+
+  const _origShow = window.showScreen;
+  window.showScreen = function(id) {
+    _origShow(id);
+    if (id === 'profileMenu') setTimeout(() => { renderTitlesInProfile(); showActiveTitle(); }, 150);
+  };
+
+  function buildAdmin() {
+    const panel = $('adminPanel'); if (!panel || $('admExtrasBox')) return;
+    const anchor = $('admResetAllBtn') || panel.querySelector('button.btn-dark'); if (!anchor || !anchor.parentNode) return;
+
+    const box = document.createElement('div'); box.id = 'admExtrasBox';
+    box.style.cssText = 'width:100%;max-width:330px;background:rgba(0,240,255,0.08);border:1.5px solid #00f0ff;border-radius:10px;padding:9px;margin:8px 0;text-align:left;';
+    box.innerHTML = `
+      <div style="font-size:12.5px;font-weight:bold;color:#5ce1e6;margin-bottom:6px;text-align:center;">🛠 РАСШИРЕННАЯ ВЫДАЧА</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+        <button class="btn btn-gold" id="admGiveCubesBtn" style="flex:1;padding:7px 5px;font-size:11px;margin:0;">🧊 +500 КУБОВ</button>
+        <button class="btn" id="admResetCubesBtn" style="flex:1;padding:7px 5px;font-size:11px;margin:0;">🧊 СБРОС КУБОВ</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+        <button class="btn btn-dark" id="admResetIceBotBtn" style="flex:1;padding:7px 5px;font-size:11px;margin:0;">🔄 СБРОС КРИО-БОТА</button>
+      </div>`;
+    anchor.parentNode.insertBefore(box, anchor);
+
+    $('admGiveCubesBtn').onclick = () => { const d = ensureData(); d.crystals = (d.crystals || 0) + 500; if (typeof persist === 'function') persist(); if (typeof window.renderIceShop === 'function') window.renderIceShop(); if (typeof showToast === 'function') showToast('🧊 +500 Крио-кристаллов! Всего: ' + d.crystals); };
+    $('admResetCubesBtn').onclick = () => { const d = ensureData(); d.crystals = 0; if (typeof persist === 'function') persist(); if (typeof window.renderIceShop === 'function') window.renderIceShop(); if (typeof showToast === 'function') showToast('🧊 Крио-кристаллы обнулены'); };
+    $('admResetIceBotBtn').onclick = () => { localStorage.removeItem(REW_KEY); localStorage.removeItem(COOL_KEY); localStorage.removeItem('iceBotClicks'); localStorage.removeItem('iceBotPostClicks'); botClicks = 0; postClicks = 0; if (typeof showToast === 'function') showToast('🔄 Крио-бот сброшен: подарок/выгон снова доступны'); };
+  }
+
+  let prevDist = 0, prevScore = 0, lastJp = 0;
+  setInterval(() => {
+    const scr = $('iceShopMenu');
+    if (scr && !scr.classList.contains('hidden') && activeTab === 'earn') window.renderIceShop();
+    if (!isActive() || typeof gameState === 'undefined' || gameState !== 'playing') { prevDist = 0; prevScore = 0; lastJp = 0; return; }
+    const { d, e } = ensureEarn();
+    const curD = (typeof dist !== 'undefined') ? dist : 0, curS = (typeof score !== 'undefined') ? score : 0;
+    if (curD > prevDist) e.distProg = (e.distProg || 0) + (curD - prevDist);
+    if (curS > prevScore) e.scoreProg = (e.scoreProg || 0) + (curS - prevScore);
+    prevDist = curD; prevScore = curS;
+    if (curD - lastJp >= 500) { lastJp = curD; d.crystals += 10; if (typeof showToast === 'function') showToast('🧊 Ледяной бонус: +10 🧊!'); if (typeof persist === 'function') persist(); }
+  }, 1000);
+
+  ensureTitles();
+  mountChip();
+  ensureUI();
+  setInterval(mountChip, 800);
+  setInterval(ensureUI, 800);
+  setInterval(injectBot, 700);
+  setInterval(buildAdmin, 800);
+  requestAnimationFrame(snowLoop);
+  setTimeout(buildAdmin, 500);
+  setTimeout(injectBot, 500);
+
+  if (typeof window.save === 'object' && save && save.theme === THEME) setTheme(true);
+
+  console.log('%c[ЛЕДЯНОЕ ЯДРО] ФИНАЛ: без текста «3% от баланса»', 'color:#8be9ff;font-weight:bold;');
 })();
 </script>
 <!-- === ОТДЕЛЬНОЕ ПОЛЕ НИКА ВНУТРИ БЛОКА БЛОКИРОВКИ И МУТА === -->
@@ -31523,118 +32155,6 @@ window.RepSystemApp = (function() {
 })();
 </script>
 
-<!-- === ЗАКРЫТАЯ ТЕМА «🔒❄️ ЗИМА: СЕЗОН 2» (ОТКРОЕТСЯ 1 ЯНВАРЯ 2027 В 00:00) === -->
-<style>
-  .theme-chip[data-theme="winter2"] {
-    border: 1.5px solid #ffd700 !important;
-    background: linear-gradient(135deg, rgba(20, 16, 56, 0.92), rgba(0, 180, 216, 0.35)) !important;
-    color: #ffe680 !important;
-    box-shadow: 0 0 10px rgba(255, 215, 0, 0.35);
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  /* Оформление темы Зима: Сезон 2 после открытия 1 января */
-  body.theme-winter2 {
-    --bg-main: #05081c;
-    --bg-panel: linear-gradient(180deg, rgba(14, 18, 58, 0.95) 0%, rgba(6, 12, 38, 0.97) 55%, rgba(16, 22, 68, 0.99) 100%);
-    --accent-1: #ffd700;
-    --accent-2: #5ce1e6;
-    --card-bg: rgba(18, 24, 68, 0.78);
-    --border-col: rgba(255, 215, 0, 0.55);
-  }
-  body.theme-winter2 .screen {
-    background:
-      radial-gradient(ellipse at 50% 0%, rgba(255, 215, 0, 0.22) 0%, rgba(0, 210, 255, 0.16) 42%, transparent 72%),
-      linear-gradient(180deg, #0b1038 0%, #050921 55%, #0e174a 100%) !important;
-  }
-  body.theme-winter2 .btn {
-    border-top: 2.5px solid #fff2b2;
-    box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
-  }
-</style>
-
-<script>
-(function() {
-  const SEASON2_OPEN_TS = new Date(2027, 0, 1, 0, 0, 0).getTime();
-
-  function formatCountdown(ms) {
-    if (ms <= 0) return '0 сек.';
-    const sec = Math.floor(ms / 1000);
-    const d = Math.floor(sec / 86400);
-    const h = Math.floor((sec % 86400) / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
-    return `${d} дн. ${h} ч. ${m} мин. ${s} сек.`;
-  }
-
-  function mountWinterSeason2Chip() {
-    const bar = document.querySelector('.theme-bar');
-    if (!bar) return;
-
-    const isUnlocked = Date.now() >= SEASON2_OPEN_TS;
-    let chip = bar.querySelector('[data-theme="winter2"]');
-
-    if (!chip) {
-      chip = document.createElement('button');
-      chip.className = 'theme-chip';
-      chip.dataset.theme = 'winter2';
-
-      const w1 = bar.querySelector('[data-theme="winter"]');
-      if (w1) w1.insertAdjacentElement('afterend', chip);
-      else bar.prepend(chip);
-
-      chip.addEventListener('click', (e) => {
-        const left = SEASON2_OPEN_TS - Date.now();
-        if (left > 0) {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-          alert(`🔒 Тема «❄️ Зима: Сезон 2» пока закрыта!\n\n📅 Откроется 1 января в 00:00!\n⏳ Осталось: ${formatCountdown(left)}`);
-          return;
-        }
-
-        // Если 1 января уже наступило — активируем Зима: Сезон 2
-        document.body.className = document.body.className.replace(/\btheme-\S+/g, '').trim();
-        document.body.classList.add('theme-winter2');
-        bar.querySelectorAll('.theme-chip').forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        if (typeof save === 'object' && save) {
-          save.theme = 'winter2';
-          if (typeof persist === 'function') persist();
-        }
-      }, true);
-
-      // При выборе любой другой темы — снимаем класс winter2
-      bar.querySelectorAll('.theme-chip').forEach(other => {
-        if (other.dataset.theme !== 'winter2') {
-          other.addEventListener('click', () => {
-            document.body.classList.remove('theme-winter2');
-          });
-        }
-      });
-    }
-
-    // Обновляем надпись на кнопке в зависимости от того, наступило ли 1 января
-    const targetLabel = isUnlocked ? '❄️ Зима: Сезон 2 ✨' : '🔒❄️ Зима: Сезон 2';
-    if (chip.textContent !== targetLabel) {
-      chip.textContent = targetLabel;
-    }
-
-    // Восстанавливаем тему Сезона 2 при перезаходе, если она сохранена
-    if (isUnlocked && typeof save === 'object' && save && save.theme === 'winter2') {
-      if (!document.body.classList.contains('theme-winter2')) {
-        document.body.className = document.body.className.replace(/\btheme-\S+/g, '').trim();
-        document.body.classList.add('theme-winter2');
-        bar.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === 'winter2'));
-      }
-    }
-  }
-
-  mountWinterSeason2Chip();
-  setInterval(mountWinterSeason2Chip, 800);
-})();
-</script>
 <!-- === ФИКС ВЫДАЧИ МОНЕТ / РУБИНОВ / XP / СНЕЖИНОК ИГРОКУ ПО НИКУ === -->
 <script>
 (function() {
@@ -31752,826 +32272,6 @@ window.RepSystemApp = (function() {
   }, true);
 })();
 </script>
-<!-- === ОБНОВА «❄️ ЗИМА: СЕЗОН 2» (ПОХОЖА НА 1 СЕЗОН + НОВЫЙ МАГАЗИН): ЧАСТЬ 1 === -->
-<style>
-  .theme-chip[data-theme="winter2"] {
-    border: 1.5px solid #5ce1e6 !important;
-    background: linear-gradient(135deg, rgba(10, 36, 84, 0.94), rgba(0, 195, 255, 0.42)) !important;
-    color: #b8f5ff !important;
-    box-shadow: 0 0 12px rgba(0, 225, 255, 0.45);
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  /* Ледяной дизайн Сезона 2 (в стиле 1 сезона, сапфирово-бирюзовый) */
-  body.theme-winter2 {
-    --bg-main: #030e24;
-    --bg-panel: linear-gradient(180deg, rgba(8, 32, 74, 0.95) 0%, rgba(4, 16, 40, 0.97) 55%, rgba(9, 36, 82, 0.99) 100%);
-    --accent-1: #00f0ff;
-    --accent-2: #7ce8ff;
-    --card-bg: rgba(12, 34, 72, 0.78);
-    --border-col: rgba(110, 225, 255, 0.6);
-  }
-  body.theme-winter2 .screen {
-    background:
-      radial-gradient(ellipse at 50% 0%, rgba(0, 245, 220, 0.26) 0%, rgba(0, 150, 255, 0.16) 40%, transparent 72%),
-      radial-gradient(ellipse at 50% 100%, rgba(0, 210, 255, 0.22) 0%, transparent 60%),
-      linear-gradient(180deg, #061c42 0%, #030e24 52%, #07224f 100%) !important;
-    padding-bottom: 68px !important;
-  }
-  body.theme-winter2 .stats-bar,
-  body.theme-winter2 .rank-card,
-  body.theme-winter2 .card,
-  body.theme-winter2 .profile-card {
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    border: 1.5px solid rgba(130, 232, 255, 0.58) !important;
-    box-shadow: 0 4px 18px rgba(0, 195, 255, 0.2), inset 0 0 12px rgba(200, 248, 255, 0.14) !important;
-  }
-  body.theme-winter2 .btn {
-    border-top: 2.5px solid #e6f9ff !important;
-    box-shadow: 0 4px 14px rgba(0, 200, 255, 0.3), inset 0 2px 6px rgba(255, 255, 255, 0.35) !important;
-  }
-  body.theme-winter2 h1 {
-    color: #ffffff;
-    text-shadow: 0 0 12px #00f0ff, 0 0 24px #0088ff, 0 2px 5px #020a1a;
-  }
-
-  #season2Drifts {
-    display: none; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
-    width: 100%; max-width: 480px; height: 46px; pointer-events: none; z-index: 15;
-  }
-  body.theme-winter2:not(.playing-mode) #season2Drifts { display: block; }
-
-  #season2SnowCanvas {
-    display: none; position: fixed; top: 0; left: 50%; transform: translateX(-50%);
-    width: 100%; max-width: 480px; height: 100vh; pointer-events: none; z-index: 14;
-  }
-  body.theme-winter2:not(.playing-mode) #season2SnowCanvas { display: block; }
-</style>
-
-<script>
-window.WinterSeason2App = (function() {
-  const SEASON2_TS = new Date(2027, 0, 1, 0, 0, 0).getTime();
-  const SHOP_ITEMS = [
-    { id: 's2_rub',   icon: '💎', name: 'Кристальные Рубины',    desc: 'Обмен на +25 рубинов',                 cost: 50,  once: false },
-    { id: 's2_coin',  icon: '🪙', name: 'Ледяной Сундук Монет',  desc: 'Обмен на +15 000 монет',               cost: 40,  once: false },
-    { id: 's2_frame', icon: '🖼️', name: 'Рамка «Тёмная Бездна»', desc: 'Редкая фиолетово-космическая рамка',   cost: 120, once: true },
-    { id: 's2_evo',   icon: '🧬', name: 'Крио-Катализатор',      desc: '+1 ранг эволюции для текущей машины',  cost: 200, once: false },
-    { id: 's2_box',   icon: '🎁', name: 'Супер-Бокс Января',     desc: '+50 💎, +25 000 🪙 и +2 500 XP',       cost: 300, once: false }
-  ];
-
-  const state = { preview: false };
-
-  function isActive() {
-    return state.preview || Date.now() >= SEASON2_TS;
-  }
-
-  function ensureData() {
-    if (typeof save !== 'object' || !save) return { crystals: 0, bought: [] };
-    if (!save.winterS2 || typeof save.winterS2 !== 'object') save.winterS2 = { crystals: 0, bought: [] };
-    if (!Array.isArray(save.winterS2.bought)) save.winterS2.bought = [];
-    save.winterS2.crystals = Math.max(0, Math.floor(Number(save.winterS2.crystals) || 0));
-    return save.winterS2;
-  }
-
-  function buyItem(itemId) {
-    if (typeof save !== 'object' || !save) return;
-    const d = ensureData();
-    const item = SHOP_ITEMS.find(x => x.id === itemId);
-    if (!item) return;
-    if (item.once && d.bought.includes(item.id)) return alert('Этот товар уже куплен!');
-    if (d.crystals < item.cost) return alert(`❌ Не хватает Ледяных Кристаллов! Нужно ${item.cost} 💠`);
-
-    d.crystals -= item.cost;
-    if (item.once) d.bought.push(item.id);
-
-    if (item.id === 's2_rub') {
-      save.rubies = (save.rubies || 0) + 25;
-      if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + 25;
-    } else if (item.id === 's2_coin') {
-      save.coins = (save.coins || 0) + 15000;
-    } else if (item.id === 's2_frame') {
-      if (!Array.isArray(save.ownedFrames)) save.ownedFrames = ['none', 'cyan'];
-      if (!save.ownedFrames.includes('void')) save.ownedFrames.push('void');
-      save.activeFrame = 'void';
-    } else if (item.id === 's2_evo') {
-      if (!save.carEvo || typeof save.carEvo !== 'object') save.carEvo = {};
-      const curCar = save.car || 'street';
-      const curLvl = Math.min(3, Number(save.carEvo[curCar]) || 0);
-      if (curLvl >= 3) {
-        d.crystals += item.cost;
-        return alert('⚠️ У этой машины уже максимальный ранг УЛЬТРА! Выбери другую машину в гараже.');
-      }
-      save.carEvo[curCar] = curLvl + 1;
-    } else if (item.id === 's2_box') {
-      save.rubies = (save.rubies || 0) + 50;
-      save.coins = (save.coins || 0) + 25000;
-      save.xp = (save.xp || 0) + 2500;
-      if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + 50;
-    }
-
-    if (typeof persist === 'function') persist();
-    if (typeof syncAccount === 'function') syncAccount();
-    if (typeof playTone === 'function') playTone(820, 'triangle', 0.22);
-    alert(`🎉 Куплено в Магазине Сезона 2: ${item.name}!`);
-  }
-
-  return { SEASON2_TS, SHOP_ITEMS, state, isActive, ensureData, buyItem };
-})();
-</script>
-<!-- === ОБНОВА «❄️ ЗИМА: СЕЗОН 2»: ЧАСТЬ 2 (ЦЕЛАЯ) === -->
-<script>
-(function() {
-  const S2 = window.WinterSeason2App;
-  if (!S2) return;
-  let flakes = [];
-
-  function fmtLeft(ms) {
-    if (ms <= 0) return '0 сек.';
-    const s = Math.floor(ms / 1000);
-    return `${Math.floor(s / 86400)} дн. ${Math.floor((s % 86400) / 3600)} ч. ${Math.floor((s % 3600) / 60)} мин. ${s % 60} сек.`;
-  }
-
-  function renderS2Shop() {
-    const box = document.getElementById('s2ShopBody');
-    if (!box) return;
-    const d = S2.ensureData();
-    box.innerHTML = `
-      <div style="font-size:14px;font-weight:bold;color:#5ce1e6;margin-bottom:8px;">Ваши кристаллы: <span style="color:#fff;">${d.crystals} 💠</span></div>
-      <div style="font-size:11.5px;color:#b8e6ff;margin-bottom:10px;">Собирай 💠 Кристаллы в заездах и обменивай на награды 2-го сезона!</div>
-      <div style="display:flex;flex-direction:column;gap:7px;">
-        ${S2.SHOP_ITEMS.map(it => {
-          const owned = it.once && d.bought.includes(it.id);
-          return `<div style="background:var(--card-bg);border:1px solid #00f0ff;border-radius:10px;padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;">
-            <div>
-              <div style="font-size:13px;font-weight:bold;color:#fff;">${it.icon} ${it.name}</div>
-              <div style="font-size:11px;color:#9be7ff;">${it.desc}</div>
-            </div>
-            <button data-s2-buy="${it.id}" ${owned ? 'disabled' : ''} style="padding:7px 10px;border:none;border-radius:8px;background:${owned ? '#2a354d' : 'linear-gradient(90deg,#00f0ff,#0077ff)'};color:${owned ? '#889' : '#000'};font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap;">${owned ? 'КУПЛЕНО' : it.cost + ' 💠'}</button>
-          </div>`;
-        }).join('')}
-      </div>`;
-    box.querySelectorAll('[data-s2-buy]').forEach(btn => {
-      btn.onclick = () => { S2.buyItem(btn.dataset.s2Buy); renderS2Shop(); };
-    });
-  }
-
-  function ensureUI() {
-    const cont = document.getElementById('gameContainer');
-    if (!cont) return;
-
-    if (!document.getElementById('season2Drifts')) {
-      const dr = document.createElement('div');
-      dr.id = 'season2Drifts';
-      dr.innerHTML = `<svg viewBox="0 0 480 46" preserveAspectRatio="none" style="width:100%;height:100%;display:block;filter:drop-shadow(0 -3px 8px rgba(0,240,255,0.5));"><path d="M0,26 Q65,6 140,22 T290,18 T420,10 Q455,14 480,22 L480,46 L0,46 Z" fill="rgba(120,235,255,0.55)"/><path d="M0,32 Q90,12 180,28 T350,20 T480,28 L480,46 L0,46 Z" fill="#eaf8ff"/></svg>`;
-      cont.appendChild(dr);
-    }
-
-    if (!document.getElementById('season2SnowCanvas')) {
-      const sc = document.createElement('canvas');
-      sc.id = 'season2SnowCanvas';
-      cont.appendChild(sc);
-      for (let i = 0; i < 85; i++) flakes.push({ x: Math.random() * 480, y: Math.random() * 900, r: 1.5 + Math.random() * 3.4, vy: 1.2 + Math.random() * 2.4, ph: Math.random() * 6.28 });
-    }
-
-    if (!document.getElementById('winterSeason2ShopMenu')) {
-      const scr = document.createElement('div');
-      scr.id = 'winterSeason2ShopMenu';
-      scr.className = 'screen hidden';
-      scr.innerHTML = `<h2 style="color:#5ce1e6;text-shadow:0 0 14px #00f0ff;">❄️ ЗИМА: СЕЗОН 2 — МАГАЗИН</h2><div id="s2ShopBody" style="width:100%;max-width:340px;margin-bottom:14px;"></div><button class="btn btn-dark" onclick="showScreen('mainMenu')">◀ В ГЛАВНОЕ МЕНЮ</button>`;
-      cont.appendChild(scr);
-    }
-  }
-
-  function snowLoop() {
-    requestAnimationFrame(snowLoop);
-    if (!document.body.classList.contains('theme-winter2') || document.body.classList.contains('playing-mode')) return;
-    const sc = document.getElementById('season2SnowCanvas');
-    if (!sc) return;
-    const w = sc.parentElement ? sc.parentElement.clientWidth : 480, h = window.innerHeight || 800;
-    if (sc.width !== w || sc.height !== h) { sc.width = w; sc.height = h; }
-    const ctx = sc.getContext('2d');
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(235, 250, 255, 0.85)';
-    for (let i = 0; i < flakes.length; i++) {
-      const f = flakes[i]; f.ph += 0.03; f.y += f.vy; f.x += Math.sin(f.ph) * 0.6;
-      if (f.y > h + 6) { f.y = -8; f.x = Math.random() * w; }
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  function setTheme2(savePref) {
-    const bar = document.querySelector('.theme-bar');
-    document.body.className = document.body.className.replace(/\btheme-\S+/g, '').trim();
-    document.body.classList.add('theme-winter2');
-    if (bar) bar.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === 'winter2'));
-    if (savePref && typeof save === 'object' && save) { save.theme = 'winter2'; if (typeof persist === 'function') persist(); }
-  }
-
-  function syncAll() {
-    ensureUI();
-    const active = S2.isActive();
-    const bar = document.querySelector('.theme-bar');
-
-    if (bar) {
-      let chip = bar.querySelector('[data-theme="winter2"]');
-      if (!chip) {
-        chip = document.createElement('button');
-        chip.className = 'theme-chip';
-        chip.dataset.theme = 'winter2';
-        const w1 = bar.querySelector('[data-theme="winter"]');
-        if (w1) w1.insertAdjacentElement('afterend', chip);
-        else bar.prepend(chip);
-
-        chip.addEventListener('click', (e) => {
-          if (!S2.isActive()) {
-            e.stopImmediatePropagation(); e.preventDefault();
-            alert(`🔒 «❄️ Зима: Сезон 2» пока закрыт!\n\n📅 Откроется 1 января в 00:00!\n⏳ Осталось: ${fmtLeft(S2.SEASON2_TS - Date.now())}`);
-            return;
-          }
-          setTheme2(!S2.state.preview);
-        }, true);
-
-        bar.querySelectorAll('.theme-chip').forEach(o => {
-          if (o.dataset.theme !== 'winter2') o.addEventListener('click', () => document.body.classList.remove('theme-winter2'));
-        });
-      }
-      const lbl = active ? (S2.state.preview ? '❄️ Зима: Сезон 2 (ТЕСТ)' : '❄️ Зима: Сезон 2 ✨') : '🔒❄️ Зима: Сезон 2';
-      if (chip.textContent !== lbl) chip.textContent = lbl;
-    }
-
-    const mainMenu = document.getElementById('mainMenu');
-    const playBtn = document.getElementById('playBtn');
-    if (mainMenu && playBtn) {
-      let shopBtn = document.getElementById('openSeason2ShopBtn');
-      if (active) {
-        if (!shopBtn) {
-          shopBtn = document.createElement('button');
-          shopBtn.id = 'openSeason2ShopBtn';
-          shopBtn.className = 'btn btn-gold';
-          playBtn.insertAdjacentElement('afterend', shopBtn);
-          shopBtn.onclick = () => { renderS2Shop(); if (typeof showScreen === 'function') showScreen('winterSeason2ShopMenu'); };
-        }
-        shopBtn.style.display = '';
-        shopBtn.textContent = `❄️ МАГАЗИН СЕЗОНА 2 (${S2.ensureData().crystals} 💠)`;
-      } else if (shopBtn) {
-        shopBtn.style.display = 'none';
-      }
-    }
-
-    if (Date.now() >= S2.SEASON2_TS && !localStorage.getItem('neonDrift_s2AutoActivated')) {
-      localStorage.setItem('neonDrift_s2AutoActivated', '1');
-      setTheme2(true);
-      if (typeof showToast === 'function') showToast('🎆 С Новым Годом! Открыт Сезон 2 и ледяной магазин!');
-    }
-
-    const adm = document.getElementById('adminPanel');
-    const anchor = document.getElementById('admResetAllBtn');
-    if (adm && anchor && !document.getElementById('admSeason2PreviewBox')) {
-      const box = document.createElement('div');
-      box.id = 'admSeason2PreviewBox';
-      box.style.cssText = 'width:100%;max-width:330px;background:rgba(0,240,255,0.08);border:1.5px solid #00f0ff;border-radius:10px;padding:9px;margin:8px 0;';
-      box.innerHTML = `
-        <div style="font-size:12.5px;font-weight:bold;color:#5ce1e6;margin-bottom:6px;text-align:center;">❄️ ОБНОВА «ЗИМА: СЕЗОН 2» (1 ЯНВАРЯ)</div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <button class="btn btn-gold" id="admPreviewS2OnBtn" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">👁️ ПОСМОТРЕТЬ</button>
-          <button class="btn btn-danger" id="admPreviewS2OffBtn" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">❌ ВЫКЛЮЧИТЬ</button>
-        </div>
-        <button class="btn btn-dark" id="admGiveS2CrystalsBtn" style="width:100%;padding:6px;font-size:11.5px;margin:0;">💠 +500 КРИСТАЛЛОВ СЕБЕ</button>`;
-      anchor.parentNode.insertBefore(box, anchor);
-
-      document.getElementById('admPreviewS2OnBtn').onclick = () => { S2.state.preview = true; syncAll(); setTheme2(false); alert('👁️ Предпросмотр Сезона 2 включён!'); };
-      document.getElementById('admPreviewS2OffBtn').onclick = () => {
-        S2.state.preview = false; document.body.classList.remove('theme-winter2');
-        const prevTh = (typeof save === 'object' && save && save.theme && save.theme !== 'winter2') ? save.theme : 'winter';
-        document.body.classList.add('theme-' + prevTh);
-        if (bar) bar.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === prevTh));
-        syncAll(); alert('❌ Предпросмотр Сезона 2 выключен!');
-      };
-      document.getElementById('admGiveS2CrystalsBtn').onclick = () => {
-        const d = S2.ensureData(); d.crystals += 500;
-        if (typeof persist === 'function') persist();
-        renderS2Shop(); alert(`💠 Начислено +500 Кристаллов (Всего: ${d.crystals} 💠)!`);
-      };
-    }
-  }
-
-  let lastDistTick = 0;
-  function farmLoop() {
-    requestAnimationFrame(farmLoop);
-    if (!S2.isActive() || (typeof gameState !== 'undefined' && gameState !== 'playing')) { lastDistTick = 0; return; }
-    const curD = (typeof dist !== 'undefined') ? dist : 0;
-    if (curD - lastDistTick >= 150) {
-      lastDistTick = curD; S2.ensureData().crystals += 2;
-      if (typeof persist === 'function') persist();
-    }
-  }
-
-  syncAll();
-  setInterval(syncAll, 700);
-  requestAnimationFrame(snowLoop);
-  requestAnimationFrame(farmLoop);
-})();
-</script>
-<!-- === ФИКС ПРЕДПРОСМОТРА СЕЗОНА 2 В АДМИНКЕ === -->
-<script>
-(function() {
-  window.__S2_PREVIEW_ON = false;
-  const TARGET_TS = new Date(2027, 0, 1, 0, 0, 0).getTime();
-
-  // Перехватываем клики по кнопке «👁️ ПОСМОТРЕТЬ» и «❌ ВЫКЛЮЧИТЬ» в админке
-  document.addEventListener('click', (e) => {
-    const onBtn = e.target.closest('#admPreviewS2OnBtn');
-    const offBtn = e.target.closest('#admPreviewS2OffBtn');
-    const chip = e.target.closest('.theme-chip[data-theme="winter2"]');
-
-    if (onBtn) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      window.__S2_PREVIEW_ON = true;
-      if (window.WinterSeason2App) window.WinterSeason2App.state.preview = true;
-
-      document.body.className = document.body.className.replace(/\btheme-\S+/g, '').trim();
-      document.body.classList.add('theme-winter2');
-
-      const bar = document.querySelector('.theme-bar');
-      if (bar) {
-        bar.querySelectorAll('.theme-chip').forEach(c => c.classList.remove('active'));
-        if (chip) chip.classList.add('active');
-      }
-      const w2 = document.querySelector('.theme-chip[data-theme="winter2"]');
-      if (w2) {
-        w2.classList.add('active');
-        w2.textContent = '❄️ Зима: Сезон 2 (ТЕСТ)';
-      }
-      alert('👁️ Предпросмотр Сезона 2 ВКЛЮЧЁН! Закрой админку, чтобы посмотреть меню и магазин.');
-    }
-
-    if (offBtn) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      window.__S2_PREVIEW_ON = false;
-      if (window.WinterSeason2App) window.WinterSeason2App.state.preview = false;
-
-      document.body.classList.remove('theme-winter2');
-      const prevTh = (typeof save === 'object' && save && save.theme && save.theme !== 'winter2') ? save.theme : 'winter';
-      document.body.classList.add('theme-' + prevTh);
-
-      const bar = document.querySelector('.theme-bar');
-      if (bar) bar.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === prevTh));
-      const w2 = document.querySelector('.theme-chip[data-theme="winter2"]');
-      if (w2) w2.textContent = '🔒❄️ Зима: Сезон 2';
-      alert('❌ Предпросмотр Сезона 2 ВЫКЛЮЧЕН! Тема снова закрыта до 1 января 00:00.');
-    }
-
-    // Если игрок нажимает саму кнопку «❄️ Зима: Сезон 2» при включённом тесте — пропускаем без замка!
-    if (chip && (window.__S2_PREVIEW_ON || Date.now() >= TARGET_TS)) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      document.body.className = document.body.className.replace(/\btheme-\S+/g, '').trim();
-      document.body.classList.add('theme-winter2');
-      const bar = document.querySelector('.theme-bar');
-      if (bar) bar.querySelectorAll('.theme-chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-    }
-  }, true);
-})();
-</script>
-<!-- === ГАРАНТИРОВАННОЕ ВОССТАНОВЛЕНИЕ КНОПОК И ПРЕДПРОСМОТРА СЕЗОНА 2 === -->
-<script>
-(function() {
-  const TARGET_TS = new Date(2027, 0, 1, 0, 0, 0).getTime();
-  window.__S2_PREVIEW_ON = !!window.__S2_PREVIEW_ON;
-
-  function fmtLeft(ms) {
-    if (ms <= 0) return '0 сек.';
-    const s = Math.floor(ms / 1000);
-    return `${Math.floor(s / 86400)} дн. ${Math.floor((s % 86400) / 3600)} ч. ${Math.floor((s % 3600) / 60)} мин. ${s % 60} сек.`;
-  }
-
-  function ensureAllSeason2Buttons() {
-    const isOpen = window.__S2_PREVIEW_ON || Date.now() >= TARGET_TS;
-
-    // 1. Кнопка «❄️ Зима: Сезон 2» в полоске тем главного меню
-    const bar = document.querySelector('.theme-bar');
-    if (bar) {
-      let chip = bar.querySelector('[data-theme="winter2"]');
-      if (!chip) {
-        chip = document.createElement('button');
-        chip.className = 'theme-chip';
-        chip.dataset.theme = 'winter2';
-        const w1 = bar.querySelector('[data-theme="winter"]');
-        if (w1) w1.insertAdjacentElement('afterend', chip);
-        else bar.prepend(chip);
-      }
-      const wanted = isOpen ? (window.__S2_PREVIEW_ON ? '❄️ Зима: Сезон 2 (ТЕСТ)' : '❄️ Зима: Сезон 2 ✨') : '🔒❄️ Зима: Сезон 2';
-      if (chip.textContent !== wanted) chip.textContent = wanted;
-    }
-
-    // 2. Кнопка «❄️ МАГАЗИН СЕЗОНА 2» в главном меню (показывается, когда Сезон 2 открыт или в тесте)
-    const mainMenu = document.getElementById('mainMenu');
-    const playBtn = document.getElementById('playBtn');
-    if (mainMenu && playBtn) {
-      let shopBtn = document.getElementById('openSeason2ShopBtn');
-      if (isOpen) {
-        if (!shopBtn) {
-          shopBtn = document.createElement('button');
-          shopBtn.id = 'openSeason2ShopBtn';
-          shopBtn.className = 'btn btn-gold';
-          playBtn.insertAdjacentElement('afterend', shopBtn);
-        }
-        const cr = (typeof save === 'object' && save && save.winterS2) ? (save.winterS2.crystals || 0) : 0;
-        shopBtn.style.display = '';
-        shopBtn.textContent = `❄️ МАГАЗИН СЕЗОНА 2 (${cr} 💠)`;
-      } else if (shopBtn) {
-        shopBtn.style.display = 'none';
-      }
-    }
-
-    // 3. Панель управления Сезоном 2 в Админ-панели
-    const adm = document.getElementById('adminPanel');
-    const anchor = document.getElementById('admResetAllBtn');
-    if (adm && anchor && !document.getElementById('admSeason2PreviewBox')) {
-      const box = document.createElement('div');
-      box.id = 'admSeason2PreviewBox';
-      box.style.cssText = 'width:100%;max-width:330px;background:rgba(0,240,255,0.08);border:1.5px solid #00f0ff;border-radius:10px;padding:9px;margin:8px 0;';
-      box.innerHTML = `
-        <div style="font-size:12.5px;font-weight:bold;color:#5ce1e6;margin-bottom:6px;text-align:center;">❄️ ОБНОВА «ЗИМА: СЕЗОН 2» (1 ЯНВАРЯ)</div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <button class="btn btn-gold" id="admPreviewS2OnBtn" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">👁️ ПОСМОТРЕТЬ</button>
-          <button class="btn btn-danger" id="admPreviewS2OffBtn" style="flex:1;padding:7px 5px;font-size:11.5px;margin:0;">❌ ВЫКЛЮЧИТЬ</button>
-        </div>
-        <button class="btn btn-dark" id="admGiveS2CrystalsBtn" style="width:100%;padding:6px;font-size:11.5px;margin:0;">💠 +500 КРИСТАЛЛОВ СЕБЕ</button>
-      `;
-      anchor.parentNode.insertBefore(box, anchor);
-    }
-  }
-
-  // Единый перехватчик кликов для всех кнопок Сезона 2
-  document.addEventListener('click', (e) => {
-    const onBtn = e.target.closest('#admPreviewS2OnBtn');
-    const offBtn = e.target.closest('#admPreviewS2OffBtn');
-    const cryBtn = e.target.closest('#admGiveS2CrystalsBtn');
-    const chip = e.target.closest('.theme-chip[data-theme="winter2"]');
-    const shopBtn = e.target.closest('#openSeason2ShopBtn');
-
-    if (onBtn) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      window.__S2_PREVIEW_ON = true;
-      if (window.WinterSeason2App) window.WinterSeason2App.state.preview = true;
-      document.body.className = document.body.className.replace(/\btheme-\S+/g, '').trim();
-      document.body.classList.add('theme-winter2');
-      const bar = document.querySelector('.theme-bar');
-      if (bar) bar.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === 'winter2'));
-      ensureAllSeason2Buttons();
-      alert('👁️ Предпросмотр Сезона 2 ВКЛЮЧЁН! Закрой админку, чтобы посмотреть оформление и Магазин Сезона 2.');
-    }
-
-    if (offBtn) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      window.__S2_PREVIEW_ON = false;
-      if (window.WinterSeason2App) window.WinterSeason2App.state.preview = false;
-      document.body.classList.remove('theme-winter2');
-      const prevTh = (typeof save === 'object' && save && save.theme && save.theme !== 'winter2') ? save.theme : 'winter';
-      document.body.classList.add('theme-' + prevTh);
-      const bar = document.querySelector('.theme-bar');
-      if (bar) bar.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === prevTh));
-      ensureAllSeason2Buttons();
-      alert('❌ Предпросмотр Сезона 2 ВЫКЛЮЧЕН! Всё снова закрыто до 1 января 00:00.');
-    }
-
-    if (cryBtn) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      if (typeof save === 'object' && save) {
-        if (!save.winterS2) save.winterS2 = { crystals: 0, bought: [] };
-        save.winterS2.crystals = (save.winterS2.crystals || 0) + 500;
-        if (typeof persist === 'function') persist();
-        ensureAllSeason2Buttons();
-        alert(`💠 Начислено +500 Кристаллов (Всего: ${save.winterS2.crystals} 💠)!`);
-      }
-    }
-
-    if (chip) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      if (!window.__S2_PREVIEW_ON && Date.now() < TARGET_TS) {
-        alert(`🔒 «❄️ Зима: Сезон 2» пока закрыт!\n\n📅 Откроется 1 января в 00:00!\n⏳ Осталось: ${fmtLeft(TARGET_TS - Date.now())}`);
-        return;
-      }
-      document.body.className = document.body.className.replace(/\btheme-\S+/g, '').trim();
-      document.body.classList.add('theme-winter2');
-      const bar = document.querySelector('.theme-bar');
-      if (bar) bar.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === 'winter2'));
-    }
-
-    if (shopBtn) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      let scr = document.getElementById('winterSeason2ShopMenu');
-      const cont = document.getElementById('gameContainer');
-      if (!scr && cont) {
-        scr = document.createElement('div');
-        scr.id = 'winterSeason2ShopMenu';
-        scr.className = 'screen hidden';
-        scr.innerHTML = `<h2 style="color:#5ce1e6;">❄️ ЗИМА: СЕЗОН 2 — МАГАЗИН</h2><div id="s2ShopBody" style="width:100%;max-width:340px;margin-bottom:14px;"></div><button class="btn btn-dark" onclick="showScreen('mainMenu')">◀ В ГЛАВНОЕ МЕНЮ</button>`;
-        cont.appendChild(scr);
-      }
-      if (window.WinterSeason2App && typeof window.WinterSeason2App.ensureData === 'function') {
-        const d = window.WinterSeason2App.ensureData();
-        const body = document.getElementById('s2ShopBody');
-        if (body) {
-          body.innerHTML = `<div style="font-size:14px;font-weight:bold;color:#5ce1e6;margin-bottom:8px;">Ваши кристаллы: <span style="color:#fff;">${d.crystals} 💠</span></div>` +
-            window.WinterSeason2App.SHOP_ITEMS.map(it => {
-              const owned = it.once && d.bought.includes(it.id);
-              return `<div style="background:var(--card-bg);border:1px solid #00f0ff;border-radius:10px;padding:9px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;">
-                <div><div style="font-size:13px;font-weight:bold;color:#fff;">${it.icon} ${it.name}</div><div style="font-size:11px;color:#9be7ff;">${it.desc}</div></div>
-                <button onclick="window.WinterSeason2App.buyItem('${it.id}');document.getElementById('openSeason2ShopBtn').click();" ${owned ? 'disabled' : ''} style="padding:7px 10px;border:none;border-radius:8px;background:${owned ? '#2a354d' : 'linear-gradient(90deg,#00f0ff,#0077ff)'};color:${owned ? '#889' : '#000'};font-weight:bold;font-size:12px;">${owned ? 'КУПЛЕНО' : it.cost + ' 💠'}</button>
-              </div>`;
-            }).join('');
-        }
-      }
-      if (typeof showScreen === 'function') showScreen('winterSeason2ShopMenu');
-    }
-  }, true);
-
-  ensureAllSeason2Buttons();
-  setInterval(ensureAllSeason2Buttons, 600);
-})();
-</script>
-<!-- === ОБНОВА «❄️ ЗИМА: СЕЗОН 2»: СПОСОБЫ ЗАРАБОТКА — ЧАСТЬ 1 === -->
-<style>
-  .s2-tabs { display: flex; gap: 6px; width: 100%; max-width: 340px; margin-bottom: 10px; }
-  .s2-tab { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #00f0ff; background: rgba(12,34,72,0.8); color: #9be7ff; font-weight: bold; font-size: 13px; cursor: pointer; }
-  .s2-tab.active { background: linear-gradient(90deg, #00f0ff, #0077ff); color: #000; box-shadow: 0 0 12px rgba(0,240,255,0.5); }
-  .s2-earn-card { background: var(--card-bg); border: 1.5px solid rgba(110,225,255,0.55); border-radius: 12px; padding: 11px; margin-bottom: 9px; text-align: left; }
-  .s2-mine-btn { width: 100%; padding: 12px; margin-top: 8px; border: none; border-radius: 10px; background: linear-gradient(90deg, #00e5ff, #7ce8ff, #00b0ff); color: #001529; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 0 14px rgba(0,240,255,0.45); transition: transform 0.08s; }
-  .s2-mine-btn:active { transform: scale(0.96); }
-  .s2-mine-btn:disabled { background: #2a354d; color: #7d8bb0; box-shadow: none; cursor: not-allowed; }
-  .s2-prog-bg { width: 100%; height: 7px; background: rgba(0,0,0,0.55); border-radius: 5px; overflow: hidden; margin-top: 6px; }
-  .s2-prog-fill { height: 100%; background: linear-gradient(90deg, #00f0ff, #00ff88); transition: width 0.2s; }
-</style>
-
-<script>
-(function() {
-  const S2 = window.WinterSeason2App;
-  if (!S2) return;
-
-  let activeS2Tab = 'shop';
-  const MINE_MAX_ENERGY = 15;
-  const MINE_REGEN_MS = 120000;
-  const CHEST_CD_MS = 1800000;
-  const QUEST_CD_MS = 21600000;
-
-  function ensureEarnData() {
-    const d = S2.ensureData();
-    if (!d.earn || typeof d.earn !== 'object') {
-      d.earn = {
-        chestNextAt: 0,
-        energy: MINE_MAX_ENERGY,
-        lastEnergyAt: Date.now(),
-        mineHits: 0,
-        blocksMined: 0,
-        distProg: 0,
-        scoreProg: 0,
-        qResetAt: 0,
-        qClaimed: []
-      };
-    }
-    const e = d.earn;
-    if (!Array.isArray(e.qClaimed)) e.qClaimed = [];
-    const now = Date.now();
-    if (e.energy < MINE_MAX_ENERGY) {
-      const gained = Math.floor((now - (e.lastEnergyAt || now)) / MINE_REGEN_MS);
-      if (gained > 0) {
-        e.energy = Math.min(MINE_MAX_ENERGY, e.energy + gained);
-        e.lastEnergyAt = e.energy >= MINE_MAX_ENERGY ? now : (e.lastEnergyAt + gained * MINE_REGEN_MS);
-      }
-    } else {
-      e.lastEnergyAt = now;
-    }
-    if (now >= (e.qResetAt || 0)) {
-      e.qResetAt = now + QUEST_CD_MS;
-      e.distProg = 0;
-      e.scoreProg = 0;
-      e.blocksMined = 0;
-      e.qClaimed = [];
-    }
-    return { d, e };
-  }
-
-  function fmtShort(ms) {
-    if (ms <= 0) return 'Готово!';
-    const s = Math.ceil(ms / 1000);
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
-    return (h > 0 ? h + 'ч ' : '') + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
-  }
-
-  function getS2Quests(e) {
-    return [
-      { id: 'q_dist',  icon: '❄️', title: 'Ледяной Пробег',   desc: 'Проедь 2 500 м в Сезоне 2', cur: Math.floor(e.distProg || 0),  goal: 2500,  reward: 40 },
-      { id: 'q_score', icon: '💥', title: 'Сокрушитель Льда', desc: 'Набери 25 000 очков в заездах', cur: Math.floor(e.scoreProg || 0), goal: 25000, reward: 45 },
-      { id: 'q_mine',  icon: '⛏️', title: 'Старатель Севера',  desc: 'Добудь 5 глыб в Крио-Шахте',  cur: Math.floor(e.blocksMined || 0), goal: 5,   reward: 35 }
-    ];
-  }
-
-  window.renderWinterS2Screen = function() {
-    const scr = document.getElementById('winterSeason2ShopMenu');
-    if (!scr) return;
-    const { d, e } = ensureEarnData();
-
-    let tabs = document.getElementById('s2TabsRow');
-    if (!tabs) {
-      tabs = document.createElement('div');
-      tabs.id = 's2TabsRow';
-      tabs.className = 's2-tabs';
-      tabs.innerHTML = `
-        <button class="s2-tab active" data-s2tab="shop">🛒 МАГАЗИН</button>
-        <button class="s2-tab" data-s2tab="earn">💰 ЗАРАБОТОК 💠</button>
-      `;
-      const h2 = scr.querySelector('h2');
-      if (h2) h2.insertAdjacentElement('afterend', tabs);
-      tabs.querySelectorAll('.s2-tab').forEach(btn => {
-        btn.onclick = () => {
-          activeS2Tab = btn.dataset.s2tab;
-          tabs.querySelectorAll('.s2-tab').forEach(b => b.classList.toggle('active', b === btn));
-          window.renderWinterS2Screen();
-        };
-      });
-    }
-
-    const body = document.getElementById('s2ShopBody');
-    if (!body) return;
-
-    if (activeS2Tab === 'shop') {
-      body.innerHTML = `
-        <div style="font-size:14px;font-weight:bold;color:#5ce1e6;margin-bottom:8px;">Ваши кристаллы: <span style="color:#fff;">${d.crystals} 💠</span></div>
-        <div style="font-size:11.5px;color:#b8e6ff;margin-bottom:10px;">Перейди во вкладку «💰 Заработок 💠», чтобы добывать кристаллы!</div>
-        ${S2.SHOP_ITEMS.map(it => {
-          const owned = it.once && d.bought.includes(it.id);
-          return `<div style="background:var(--card-bg);border:1px solid #00f0ff;border-radius:10px;padding:9px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;">
-            <div><div style="font-size:13px;font-weight:bold;color:#fff;">${it.icon} ${it.name}</div><div style="font-size:11px;color:#9be7ff;">${it.desc}</div></div>
-            <button data-s2buy="${it.id}" ${owned ? 'disabled' : ''} style="padding:7px 10px;border:none;border-radius:8px;background:${owned ? '#2a354d' : 'linear-gradient(90deg,#00f0ff,#0077ff)'};color:${owned ? '#889' : '#000'};font-weight:bold;font-size:12px;cursor:pointer;">${owned ? 'КУПЛЕНО' : it.cost + ' 💠'}</button>
-          </div>`;
-        }).join('')}
-      `;
-      body.querySelectorAll('[data-s2buy]').forEach(b => {
-        b.onclick = () => { S2.buyItem(b.dataset.s2buy); window.renderWinterS2Screen(); };
-      });
-    } else {
-      const now = Date.now();
-      const chestReady = now >= (e.chestNextAt || 0);
-      const chestLeft = fmtShort((e.chestNextAt || 0) - now);
-      const quests = getS2Quests(e);
-      body.innerHTML = `
-        <div style="font-size:14px;font-weight:bold;color:#5ce1e6;margin-bottom:8px;">Баланс: <span style="color:#fff;">${d.crystals} 💠</span> • <span style="color:#ffd166;">${save.coins || 0} 🪙</span></div>
-
-        <div class="s2-earn-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div>
-              <div style="font-size:13.5px;font-weight:bold;color:#fff;">🎁 Ледяной Сундук (30 мин)</div>
-              <div style="font-size:11.5px;color:#9be7ff;">Награда: +15..35 💠 и +1 500 🪙</div>
-            </div>
-            <button id="s2ClaimChestBtn" ${chestReady ? '' : 'disabled'} style="padding:8px 11px;border:none;border-radius:8px;background:${chestReady ? 'linear-gradient(90deg,#f7971e,#ffd200)' : '#2a354d'};color:${chestReady ? '#111' : '#889'};font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap;">
-              ${chestReady ? 'ЗАБРАТЬ' : '⏳ ' + chestLeft}
-            </button>
-          </div>
-        </div>
-
-        <div class="s2-earn-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <div style="font-size:13.5px;font-weight:bold;color:#fff;">⛏️ Крио-Шахта</div>
-            <div style="font-size:12px;color:#7dffb0;font-weight:bold;">⚡ Энергия: ${e.energy} / ${MINE_MAX_ENERGY}</div>
-          </div>
-          <div style="font-size:11.5px;color:#9be7ff;margin-top:2px;">Разбей ледяную глыбу (5 ударов) и получи +4..10 💠 или +400 🪙!</div>
-          <div class="s2-prog-bg"><div class="s2-prog-fill" style="width:${(e.mineHits / 5) * 100}%;"></div></div>
-          <button id="s2MineHitBtn" class="s2-mine-btn" ${e.energy <= 0 ? 'disabled' : ''}>
-            ${e.energy > 0 ? `🔨 УДАРИТЬ ПО ЛЬДУ (${e.mineHits}/5)` : `⏳ НЕТ ЭНЕРГИИ (+1 через ${fmtShort(MINE_REGEN_MS - (now - e.lastEnergyAt))})`}
-          </button>
-        </div>
-
-        <div class="s2-earn-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <div style="font-size:13.5px;font-weight:bold;color:#fff;">📋 Зимние Контракты</div>
-            <div style="font-size:11px;color:#ffd166;">⏳ ${fmtShort((e.qResetAt || 0) - now)}</div>
-          </div>
-          ${quests.map(q => {
-            const done = q.cur >= q.goal;
-            const claimed = e.qClaimed.includes(q.id);
-            const pct = Math.min(100, Math.floor((q.cur / q.goal) * 100));
-            return `<div style="background:rgba(0,0,0,0.32);border:1px solid rgba(0,240,255,0.25);border-radius:8px;padding:7px;margin-top:6px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <div>
-                  <div style="font-size:12.5px;font-weight:bold;color:#fff;">${q.icon} ${q.title} (${Math.min(q.cur, q.goal)}/${q.goal})</div>
-                  <div style="font-size:11px;color:#9be7ff;">${q.desc}</div>
-                </div>
-                <button data-s2q="${q.id}" ${(!done || claimed) ? 'disabled' : ''} style="padding:6px 9px;border:none;border-radius:7px;background:${claimed ? '#1f3a2e' : (done ? '#00ff88' : '#2a354d')};color:${claimed ? '#7dffb0' : (done ? '#000' : '#889')};font-weight:bold;font-size:11.5px;cursor:pointer;white-space:nowrap;">
-                  ${claimed ? '✔' : (done ? '+' + q.reward + ' 💠' : q.reward + ' 💠')}
-                </button>
-              </div>
-              <div class="s2-prog-bg"><div class="s2-prog-fill" style="width:${pct}%;"></div></div>
-            </div>`;
-          }).join('')}
-        </div>
-      `;
-
-      const chestBtn = document.getElementById('s2ClaimChestBtn');
-      if (chestBtn) {
-        chestBtn.onclick = () => {
-          const st = ensureEarnData();
-          if (Date.now() < st.e.chestNextAt) return;
-          const addCr = Math.floor(Math.random() * 21) + 15;
-          st.d.crystals += addCr;
-          save.coins = (save.coins || 0) + 1500;
-          st.e.chestNextAt = Date.now() + CHEST_CD_MS;
-          if (typeof persist === 'function') persist();
-          if (typeof sfxCase === 'function') sfxCase();
-          if (typeof updateMenuUI === 'function') updateMenuUI();
-          if (typeof showToast === 'function') showToast(`🎁 Из Ледяного Сундука выпало +${addCr} 💠 и +1 500 🪙!`);
-          window.renderWinterS2Screen();
-        };
-      }
-
-      const mineBtn = document.getElementById('s2MineHitBtn');
-      if (mineBtn) {
-        mineBtn.onclick = () => {
-          const st = ensureEarnData();
-          if (st.e.energy <= 0) return;
-          st.e.energy--;
-          if (st.e.energy === MINE_MAX_ENERGY - 1) st.e.lastEnergyAt = Date.now();
-          st.e.mineHits++;
-          if (typeof playTone === 'function') playTone(320 + st.e.mineHits * 90, 'triangle', 0.08, 0.12);
-
-          if (st.e.mineHits >= 5) {
-            st.e.mineHits = 0;
-            st.e.blocksMined = (st.e.blocksMined || 0) + 1;
-            if (Math.random() < 0.72) {
-              const cr = Math.floor(Math.random() * 7) + 4;
-              st.d.crystals += cr;
-              if (typeof sfxRuby === 'function') sfxRuby();
-              if (typeof showToast === 'function') showToast(`💎 Глыба расколота! Добыто +${cr} 💠`);
-            } else {
-              save.coins = (save.coins || 0) + 400;
-              if (typeof sfxCoin === 'function') sfxCoin();
-              if (typeof showToast === 'function') showToast(`🪙 Глыба расколота! Найдено +400 монет`);
-            }
-          }
-          if (typeof persist === 'function') persist();
-          if (typeof updateMenuUI === 'function') updateMenuUI();
-          window.renderWinterS2Screen();
-        };
-      }
-
-      body.querySelectorAll('[data-s2q]').forEach(btn => {
-        btn.onclick = () => {
-          const st = ensureEarnData();
-          const q = getS2Quests(st.e).find(x => x.id === btn.dataset.s2q);
-          if (!q || q.cur < q.goal || st.e.qClaimed.includes(q.id)) return;
-          st.e.qClaimed.push(q.id);
-          st.d.crystals += q.reward;
-          if (typeof persist === 'function') persist();
-          if (typeof sfxBuy === 'function') sfxBuy();
-          if (typeof showToast === 'function') showToast(`✅ Контракт выполнен: +${q.reward} 💠!`);
-          window.renderWinterS2Screen();
-        };
-      });
-    }
-  };
-
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('#openSeason2ShopBtn')) {
-      setTimeout(() => {
-        if (typeof window.renderWinterS2Screen === 'function') window.renderWinterS2Screen();
-      }, 15);
-    }
-  });
-
-  let prevDist = 0, prevScore = 0, lastJackpotDist = 0;
-  setInterval(() => {
-    const scr = document.getElementById('winterSeason2ShopMenu');
-    if (scr && !scr.classList.contains('hidden') && activeS2Tab === 'earn') {
-      window.renderWinterS2Screen();
-    }
-    if (!S2.isActive() || typeof gameState === 'undefined' || gameState !== 'playing') {
-      prevDist = 0; prevScore = 0; lastJackpotDist = 0;
-      return;
-    }
-    const { d, e } = ensureEarnData();
-    const curD = (typeof dist !== 'undefined') ? dist : 0;
-    const curS = (typeof score !== 'undefined') ? score : 0;
-
-    if (curD > prevDist) e.distProg = (e.distProg || 0) + (curD - prevDist);
-    if (curS > prevScore) e.scoreProg = (e.scoreProg || 0) + (curS - prevScore);
-    prevDist = curD;
-    prevScore = curS;
-
-    if (curD - lastJackpotDist >= 500) {
-      lastJackpotDist = curD;
-      d.crystals += 8;
-      if (typeof showToast === 'function') showToast('❄️ Снежный бонус трассы: +8 💠!');
-      if (typeof persist === 'function') persist();
-    }
-  }, 1000);
-})();
-</script>
 
 </body><!-- === ФИКС ОТОБРАЖЕНИЯ ВКЛАДКИ «💰 ЗАРАБОТОК 💠» === -->
 <script>
@@ -32680,113 +32380,7 @@ window.WinterSeason2App = (function() {
   setInterval(injectS2Skins, 1000);
 })();
 </script>
-<!-- === ОБНОВА СЕЗОНА 2: ФИКС АДМИНКИ И ТАЙМЕР 00:00 / 04:00 — ЧАСТЬ 2 === -->
-<script>
-(function() {
-  // 1. Привязываем Зимние Контракты Сезона 2 к сетке 00:00, 04:00, 08:00, 12:00, 16:00, 20:00
-  setInterval(() => {
-    if (typeof save === 'object' && save && save.winterS2 && save.winterS2.earn && typeof window.getNext4hSlot === 'function') {
-      const slot = window.getNext4hSlot(Date.now());
-      const e = save.winterS2.earn;
-      if (!e.qResetAt || e.qResetAt > slot + 60000) {
-        e.qResetAt = slot;
-        if (typeof persist === 'function') persist();
-      }
-    }
-  }, 1200);
 
-  // 2. Расширяем панель Сезона 2 в Админ-панели (ввод своего числа кристаллов + выдача игроку)
-  function enhanceAdminS2() {
-    const box = document.getElementById('admSeason2PreviewBox');
-    if (box && !document.getElementById('admS2CustomRow')) {
-      const row = document.createElement('div');
-      row.id = 'admS2CustomRow';
-      row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
-      row.innerHTML = `
-        <input type="number" id="admS2CrystalsInp" value="500" style="width:95px;padding:6px;font-size:12px;margin:0;">
-        <button class="btn btn-gold" id="admS2GiveCustomBtn" style="flex:1;padding:6px;font-size:11.5px;margin:0;">💠 ВЫДАТЬ СЕБЕ</button>
-      `;
-      box.appendChild(row);
-    }
-
-    // Добавляем кнопку выдачи 500 кристаллов игроку по нику (в блок управления игроками)
-    const pAllBtn = document.getElementById('admPAllBtn');
-    if (pAllBtn && !document.getElementById('admPGiveS2Btn')) {
-      const pBtn = document.createElement('button');
-      pBtn.id = 'admPGiveS2Btn';
-      pBtn.className = 'btn btn-dark';
-      pBtn.style.cssText = 'border-color:#5ce1e6;color:#5ce1e6;margin-top:4px;';
-      pBtn.textContent = '💠 ВЫДАТЬ +500 КРИСТАЛЛОВ (СЕЗОН 2) ИГРОКУ';
-      pAllBtn.insertAdjacentElement('afterend', pBtn);
-    }
-  }
-  setInterval(enhanceAdminS2, 700);
-
-  // 3. Гарантированный фикс выдачи денег, рубинов, XP и кристаллов в Админ-панели
-  document.addEventListener('click', async (e) => {
-    // Фикс кнопок выдачи СЕБЕ в админ-панели (монеты, рубины, XP)
-    const selfBtn = e.target.closest('#adminPanel button');
-    if (selfBtn && typeof save === 'object' && save) {
-      const txt = selfBtn.textContent || '';
-      const prevRow = selfBtn.previousElementSibling;
-      const inp = (prevRow && prevRow.tagName === 'INPUT') ? prevRow : (selfBtn.parentElement ? selfBtn.parentElement.querySelector('input[type="number"]') : null);
-
-      if (inp && (txt.includes('ВЫДАТЬ 💰') || txt.includes('ВЫДАТЬ 💎') || txt.includes('ВЫДАТЬ XP') || (txt.includes('ВЫДАТЬ') && !selfBtn.id.startsWith('admP') && selfBtn.id !== 'admS2GiveCustomBtn'))) {
-        const val = parseInt(inp.value, 10) || 0;
-        if (val !== 0) {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-          if (txt.includes('💰') || inp.value === '10000') {
-            save.coins = Math.max(0, (save.coins || 0) + val);
-            if (typeof showToast === 'function') showToast(`💰 Баланс монет: ${save.coins} 🪙 (${val > 0 ? '+' + val : val})`);
-          } else if (txt.includes('XP') || txt.includes('⭐')) {
-            if (typeof addXp === 'function') addXp(val);
-            else save.xp = Math.max(0, (save.xp || 0) + val);
-            if (typeof showToast === 'function') showToast(`⭐ Опыт: ${Math.floor(save.xp || 0)} XP (${val > 0 ? '+' + val : val})`);
-          } else {
-            save.rubies = Math.max(0, (save.rubies || 0) + val);
-            if (typeof showToast === 'function') showToast(`💎 Баланс рубинов: ${save.rubies} 💎 (${val > 0 ? '+' + val : val})`);
-          }
-          if (typeof persist === 'function') persist();
-          if (typeof pushOnlineNow === 'function') pushOnlineNow();
-          if (typeof updateMenuUI === 'function') updateMenuUI();
-          return;
-        }
-      }
-    }
-
-    // Выдача кристаллов Сезона 2 СЕБЕ по введённому числу
-    if (e.target.closest('#admS2GiveCustomBtn')) {
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      if (typeof save === 'object' && save) {
-        if (!save.winterS2) save.winterS2 = { crystals: 0, bought: [] };
-        const inp = document.getElementById('admS2CrystalsInp');
-        const val = parseInt(inp ? inp.value : '500', 10) || 0;
-        save.winterS2.crystals = Math.max(0, (save.winterS2.crystals || 0) + val);
-        if (typeof persist === 'function') persist();
-        if (typeof pushOnlineNow === 'function') pushOnlineNow();
-        if (typeof window.renderWinterS2Screen === 'function') window.renderWinterS2Screen();
-        if (typeof showToast === 'function') showToast(`💠 Кристаллы Сезона 2: ${save.winterS2.crystals} 💠 (${val > 0 ? '+' + val : val})`);
-      }
-    }
-
-    // Выдача +500 кристаллов Сезона 2 ИГРОКУ ПО НИКУ
-    if (e.target.closest('#admPGiveS2Btn')) {
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      if (typeof admFindKey === 'function' && typeof admEditAcc === 'function') {
-        const key = await admFindKey();
-        if (!key) return;
-        admEditAcc(key, s => {
-          if (!s.winterS2) s.winterS2 = { crystals: 0, bought: [] };
-          s.winterS2.crystals = (s.winterS2.crystals || 0) + 500;
-        }, '💠 Выдано +500 Кристаллов Сезона 2');
-      }
-    }
-  }, true);
-})();
-</script>
 <!-- === ЖЕЛЕЗОБЕТОННЫЙ ФИКС ВЫДАЧИ ДЕНЕГ, РУБИНОВ И ОПЫТА В АДМИНКЕ === -->
 <script>
 (function() {
