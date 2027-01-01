@@ -31551,246 +31551,245 @@ window.RepSystemApp = (function() {
   }, 80);
 })();
 </script>
-<!-- === ЖЕЛЕЗНАЯ СИСТЕМА БАНОВ И РАЗБАНОВ (СОВМЕСТИМА С БОТОМ-МОДЕРАТОРОМ) === -->
+<!-- === ЖЕЛЕЗНАЯ СИСТЕМА БАНОВ И РАЗБАНОВ === -->
+<div id="banBlockMount"></div>
 <script>
 (function() {
-  const BAN_CACHE_KEY = 'neonDrift_localBans_v22';
-  let banCache = {};
-  try { banCache = JSON.parse(localStorage.getItem(BAN_CACHE_KEY) || '{}') || {}; } catch (e) {}
+  const BAN_KEY = 'GAME_BANS_V16';
 
-  function saveBanCache() {
-    try { localStorage.setItem(BAN_CACHE_KEY, JSON.stringify(banCache)); } catch (e) {}
+  function loadBans() {
+    try { return JSON.parse(localStorage.getItem(BAN_KEY) || '{}'); }
+    catch (e) { return {}; }
+  }
+  function saveBans(b) {
+    try { localStorage.setItem(BAN_KEY, JSON.stringify(b)); } catch (e) {}
+  }
+  function normNick(n) { return String(n || '').trim().toLowerCase(); }
+
+  function banPlayer(nick, minutes, reason) {
+    const k = normNick(nick);
+    if (!k) return alert('Введи ник игрока!');
+    const bans = loadBans();
+    const until = (Number(minutes) === 0) ? 0 : Date.now() + Number(minutes) * 60000;
+    bans[k] = {
+      nick: nick.trim(),
+      until,
+      reason: String(reason || '').trim() || 'Нарушение правил игры',
+      at: Date.now()
+    };
+    saveBans(bans);
+    renderBanList();
+    alert('🔨 Игрок ' + nick.trim() + ' ЗАБАНЕН!\n' +
+      (until === 0 ? 'Срок: Навсегда' : 'Срок: ' + minutes + ' мин.'));
   }
 
-  function getActiveAccountNick() {
-    if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim();
-    if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim();
-    return '';
+  function unbanPlayer(nick) {
+    const k = normNick(nick);
+    if (!k) return alert('Введи ник игрока!');
+    const bans = loadBans();
+    delete bans[k];
+    saveBans(bans);
+    renderBanList();
+    alert('🕊️ Игрок ' + nick.trim() + ' РАЗБАНЕН!');
   }
 
-  function normNick(s) { return String(s || '').trim().toLowerCase(); }
+  function getBan(nick) {
+    const k = normNick(nick);
+    const bans = loadBans();
+    const rec = bans[k];
+    if (!rec) return null;
+    if (rec.until !== 0 && rec.until < Date.now()) {
+      delete bans[k]; saveBans(bans); return null;
+    }
+    return rec;
+  }
+  function isBanned(nick) { return getBan(nick) !== null; }
 
-  // ===== ВЫДАЧА / СНЯТИЕ БАНА (В ФОРМАТЕ БОТА) =====
-  async function setAccountBan(rawNick, isBanned, reason, durationMs, durLabel) {
-    const nick = String(rawNick || '').trim();
-    if (!nick) return alert('Введи ник игрока!');
-    const key = normNick(nick);
-    const banReason = String(reason || '').trim() || 'Нарушение правил игры';
+  function renderBanList() {
+    const bans = loadBans();
+    const now = Date.now();
+    let html = '';
+    for (const k in bans) {
+      const b = bans[k];
+      if (b.until !== 0 && b.until < now) { delete bans[k]; continue; }
+      html += '<div>⛔ ' + b.nick + ' — ' +
+        (b.until === 0 ? 'НАВСЕГДА' : 'до ' + new Date(b.until).toLocaleString()) +
+        ' — ' + b.reason + '</div>';
+    }
+    saveBans(bans);
+    const el = document.getElementById('banList');
+    if (el) el.innerHTML = html || '<div style="color:#666">Бан-лист пуст</div>';
+  }
+
+  function mount() {
+    const host = document.getElementById('banBlockMount');
+    if (!host) return;
+    host.innerHTML = `
+      <div class="card" id="banBlock" style="max-width:340px; margin:8px auto; flex-direction:column; align-items:stretch; gap:6px;">
+        <h2 style="margin:4px 0 8px;">🔨 БАН И РАЗБАН АККАУНТА (ПО НИКУ)</h2>
+        <input id="banNick" placeholder="Ник игрока" style="width:100%;">
+        <div class="row" style="display:flex; gap:6px;">
+          <input id="banMin" type="number" min="0" value="1" placeholder="Минут (0 = навсегда)" style="flex:1;">
+          <input id="banReason" placeholder="Причина" style="flex:1;">
+        </div>
+        <div class="row" style="display:flex; gap:6px;">
+          <button class="btn btn-danger" id="admBanBtn" style="flex:1; margin:0;">⛔ ЗАБАНИТЬ</button>
+          <button class="btn btn-gold" id="admUnbanBtn" style="flex:1; margin:0;">🕊 РАЗБАНИТЬ</button>
+        </div>
+        <button class="btn btn-dark" id="admListBtn">📜 ПОКАЗАТЬ БАН-ЛИСТ</button>
+        <div id="banList" class="banlist" style="margin-top:6px; font-size:12px;"></div>
+      </div>
+    `;
+    document.getElementById('admBanBtn').onclick = () => {
+      banPlayer(
+        document.getElementById('banNick').value,
+        document.getElementById('banMin').value,
+        document.getElementById('banReason').value
+      );
+    };
+    document.getElementById('admUnbanBtn').onclick = () => {
+      unbanPlayer(document.getElementById('banNick').value);
+    };
+    document.getElementById('admListBtn').onclick = renderBanList;
+    renderBanList();
+  }
+
+  window.banPlayer = banPlayer;
+  window.unbanPlayer = unbanPlayer;
+  window.getBan = getBan;
+  window.isBanned = isBanned;
+  window.renderBanList = renderBanList;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mount);
+  } else {
+    mount();
+  }
+})();
+</script>
+<!-- === 🔨 БЛОК БАНОВ И РАЗБАНОВ В АДМИНКЕ === -->
+<script>
+(function() {
+  const BAN_KEY = 'neonDrift_localBans_v22';
+
+  function loadBans() {
+    try { return JSON.parse(localStorage.getItem(BAN_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+  function saveBans(b) {
+    try { localStorage.setItem(BAN_KEY, JSON.stringify(b)); } catch (e) {}
+  }
+  function normNick(n) { return String(n || '').trim().toLowerCase(); }
+
+  async function setBan(nick, isBanned, reason, minutes) {
+    const raw = String(nick || '').trim();
+    if (!raw) return alert('Введи ник игрока!');
+    const key = normNick(raw);
+    const bans = loadBans();
 
     if (isBanned) {
-      // durationMs: 0 = навсегда, >0 = временный
-      const until = durationMs && durationMs > 0 ? (Date.now() + durationMs) : 0;
-      const label = durLabel || (until === 0 ? 'Навсегда' : 'Временный');
-      banCache[key] = { banned: true, reason: banReason, until, label, at: Date.now() };
+      const until = (Number(minutes) === 0) ? 0 : Date.now() + Number(minutes) * 60000;
+      const label = until === 0 ? 'Навсегда' : (minutes + ' мин.');
+      bans[key] = {
+        banned: true,
+        nick: raw,
+        reason: String(reason || '').trim() || 'Нарушение правил игры',
+        until,
+        label,
+        at: Date.now()
+      };
+      saveBans(bans);
+      renderBanList();
+      alert('🔨 Игрок ' + raw + ' ЗАБАНЕН!\nСрок: ' + label);
     } else {
-      delete banCache[key];
-    }
-    saveBanCache();
-
-    // Локальные аккаунты
-    if (typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
-      const accs = loadAccounts() || {};
-      const fk = Object.keys(accs).find(k => k === key ||
-        (accs[k] && accs[k].snap && accs[k].snap.profile && normNick(accs[k].snap.profile.nick) === key) ||
-        normNick(accs[k]?.nick) === key);
-      if (fk && accs[fk]) {
-        accs[fk].banned = isBanned;
-        accs[fk].banReason = isBanned ? banReason : '';
-        accs[fk].banUntil = isBanned ? (banCache[key]?.until || 0) : 0;
-        accs[fk].banLabel = isBanned ? (banCache[key]?.label || 'Навсегда') : '';
-        if (accs[fk].snap) {
-          accs[fk].snap.isBanned = isBanned;
-          accs[fk].snap.banReason = isBanned ? banReason : '';
-          accs[fk].snap.banUntil = isBanned ? (banCache[key]?.until || 0) : 0;
-          accs[fk].snap.banLabel = isBanned ? (banCache[key]?.label || 'Навсегда') : '';
-        }
-        storeAccounts(accs);
-      }
+      delete bans[key];
+      saveBans(bans);
+      renderBanList();
+      alert('🕊️ Игрок ' + raw + ' РАЗБАНЕН!');
     }
 
-    // Онлайн-база: /bans/<ник> + /accounts/<ник>
+    // Синхронизация с онлайн-базой /bans/<ник>
     if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
       try {
-        if (isBanned) {
-          const banObj = banCache[key];
-          await onlinePut('/bans/' + encodeURIComponent(key), banObj);
-        } else {
-          await onlinePut('/bans/' + encodeURIComponent(key), null);
-        }
-        if (typeof onlineGet === 'function') {
-          const rem = await onlineGet('/accounts/' + encodeURIComponent(key));
-          if (rem && rem.snap) {
-            rem.banned = isBanned;
-            rem.banUntil = isBanned ? (banCache[key]?.until || 0) : 0;
-            rem.banLabel = isBanned ? (banCache[key]?.label || 'Навсегда') : '';
-            rem.snap.isBanned = isBanned;
-            rem.snap.banReason = isBanned ? banReason : '';
-            rem.snap.banUntil = isBanned ? (banCache[key]?.until || 0) : 0;
-            rem.snap.banLabel = isBanned ? (banCache[key]?.label || 'Навсегда') : '';
-            await onlinePut('/accounts/' + encodeURIComponent(key), rem);
-          }
-        }
+        if (isBanned) await onlinePut('/bans/' + encodeURIComponent(key), bans[key]);
+        else await onlinePut('/bans/' + encodeURIComponent(key), null);
       } catch (e) {}
     }
-
-    alert(isBanned
-      ? `🔨 Игрок ${nick} ЗАБАНЕН!\nПричина: ${banReason}\nСрок: ${banCache[key].label}`
-      : `🕊️ Игрок ${nick} РАЗБАНЕН!`);
-    checkCurrentUserBan();
   }
 
-  // ===== ПРОВЕРКА БАНА ТЕКУЩЕГО ИГРОКА =====
-  async function checkCurrentUserBan() {
-    const curNick = getActiveAccountNick();
-    const overlay = document.getElementById('banBlockOverlay');
-    if (!curNick) {
-      if (overlay) overlay.style.display = 'none';
-      return;
+  function renderBanList() {
+    const bans = loadBans();
+    const now = Date.now();
+    let html = '';
+    for (const k in bans) {
+      const b = bans[k];
+      if (b.until && b.until !== 0 && b.until < now) { delete bans[k]; continue; }
+      html += '<div>⛔ ' + (b.nick || k) + ' — ' +
+        (b.until === 0 ? 'НАВСЕГДА' : 'до ' + new Date(b.until).toLocaleString()) +
+        ' — ' + (b.reason || '') + '</div>';
     }
-
-    const key = normNick(curNick);
-    let banInfo = banCache[key] || null;
-
-    // Проверяем save.isBanned
-    if (!banInfo && typeof save === 'object' && save && save.isBanned) {
-      banInfo = { banned: true, reason: save.banReason || 'Заблокирован администратором', until: save.banUntil || 0, label: save.banLabel || 'Навсегда' };
-    }
-
-    // Локальные аккаунты
-    if (!banInfo && typeof loadAccounts === 'function') {
-      const accs = loadAccounts() || {};
-      if (accs[key] && accs[key].banned) {
-        banInfo = { banned: true, reason: accs[key].banReason || 'Заблокирован', until: accs[key].banUntil || 0, label: accs[key].banLabel || 'Навсегда' };
-      }
-    }
-
-    // Онлайн-база /bans/<ник>
-    if (typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function') {
-      try {
-        const remBan = await onlineGet('/bans/' + encodeURIComponent(key));
-        if (remBan && remBan.banned) {
-          banInfo = remBan;
-          banCache[key] = remBan;
-          saveBanCache();
-        } else if (remBan === null && banCache[key]) {
-          delete banCache[key];
-          saveBanCache();
-          banInfo = null;
-        }
-      } catch (e) {}
-    }
-
-    // Проверяем срок
-    if (banInfo && banInfo.banned && banInfo.until && banInfo.until > 0 && Date.now() >= banInfo.until) {
-      // Бан истёк — снимаем
-      delete banCache[key];
-      saveBanCache();
-      if (typeof save === 'object' && save) {
-        save.isBanned = false;
-        save.banReason = '';
-        save.banUntil = 0;
-        if (typeof saveGame === 'function') saveGame();
-      }
-      if (typeof onlineReady === 'function' && onlineReady() && typeof onlinePut === 'function') {
-        try { await onlinePut('/bans/' + encodeURIComponent(key), null); } catch (e) {}
-      }
-      banInfo = null;
-    }
-
-    if (banInfo && banInfo.banned) {
-      showBanOverlay(curNick, banInfo.reason, banInfo.label);
-    } else if (overlay) {
-      overlay.style.display = 'none';
-    }
+    saveBans(bans);
+    const el = document.getElementById('banList');
+    if (el) el.innerHTML = html || '<div style="color:#666">Бан-лист пуст</div>';
   }
 
-  function showBanOverlay(nick, reason, label) {
-    const cont = document.getElementById('gameContainer') || document.body;
-    let ov = document.getElementById('banBlockOverlay');
-    if (!ov) {
-      ov = document.createElement('div');
-      ov.id = 'banBlockOverlay';
-      ov.style.cssText = 'position:fixed;inset:0;max-width:480px;margin:0 auto;background:rgba(18,2,8,0.98);z-index:99990;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;';
-      cont.appendChild(ov);
-    }
-    ov.style.display = 'flex';
-    ov.innerHTML = `
-      <div style="font-size:46px;margin-bottom:10px;">⚠️</div>
-      <h2 style="color:#ff2a55;font-size:22px;margin-bottom:8px;">АККАУНТ ЗАБЛОКИРОВАН</h2>
-      <div style="font-size:14px;color:#fff;margin-bottom:6px;">Ник: <b>${String(nick).replace(/</g,'&lt;')}</b></div>
-      <div style="font-size:13px;color:#ff99aa;background:rgba(255,42,85,0.15);border:1px solid #ff2a55;border-radius:10px;padding:10px;margin-bottom:18px;max-width:320px;">
-        Причина: ${String(reason || 'Нарушение правил').replace(/</g,'&lt;')}<br>
-        Срок: ${String(label || 'Навсегда').replace(/</g,'&lt;')}
-      </div>
-      <button id="banSwitchAccBtn" class="btn btn-gold" style="max-width:260px;">🔄 ВЫЙТИ / СМЕНИТЬ АККАУНТ</button>
-    `;
-
-    document.getElementById('banSwitchAccBtn').onclick = () => {
-      if (typeof setAccNick === 'function') setAccNick('');
-      if (typeof save === 'object' && save && save.profile) save.profile.nick = '';
-      ov.style.display = 'none';
-      if (typeof showScreen === 'function') showScreen('profileMenu');
-    };
-  }
-
-  // ===== АДМИН-ПАНЕЛЬ: ВЫДАЧА БАНА =====
-  function injectAdminBanControls() {
+  function buildBanBox() {
     const adm = document.getElementById('adminPanel');
-    const anchor = document.getElementById('admResetAllBtn');
-    if (!adm || !anchor || document.getElementById('admRealBanBox')) return;
+    if (!adm || document.getElementById('admBanRealBox')) return;
 
     const box = document.createElement('div');
-    box.id = 'admRealBanBox';
-    box.style.cssText = 'width:100%;max-width:330px;background:rgba(255,0,50,0.1);border:1.5px solid #ff2a55;border-radius:10px;padding:9px;margin:8px 0;';
+    box.id = 'admBanRealBox';
+    box.style.cssText = 'width:100%;max-width:330px;background:rgba(255,0,50,0.1);border:1.5px solid #ff2a55;border-radius:12px;padding:10px;margin:8px 0;';
     box.innerHTML = `
-      <div style="font-size:12.5px;font-weight:bold;color:#ff5577;margin-bottom:6px;text-align:center;">🔨 БАН И РАЗБАН АККАУНТА (ПО НИКУ)</div>
-      <input type="text" id="admBanNickInp" lang="ru" inputmode="text" placeholder="Ник нарушителя..." autocomplete="off" style="width:100%;padding:7px;border-radius:8px;border:1px solid #ff2a55;background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
-      <input type="text" id="admBanReasonInp" lang="ru" inputmode="text" placeholder="Причина бана (необязательно)..." autocomplete="off" style="width:100%;padding:7px;border-radius:8px;border:1px solid rgba(255,42,85,0.5);background:#09091a;color:#fff;font-size:12px;margin-bottom:6px;text-align:center;">
-      <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <input type="number" id="admBanDurVal" value="24" min="1" style="flex:1;padding:7px;border-radius:8px;border:1px solid #ff2a55;background:#09091a;color:#fff;font-size:12.5px;text-align:center;">
-        <select id="admBanDurUnit" style="flex:1;padding:7px;border-radius:8px;border:1px solid #ff2a55;background:#09091a;color:#fff;font-size:12.5px;text-align:center;">
-          <option value="min">Минут</option>
-          <option value="hour" selected>Часов</option>
-          <option value="day">Дней</option>
-          <option value="perm">Навсегда</option>
-        </select>
+      <div style="font-size:13px;font-weight:900;color:#ff5577;margin-bottom:6px;text-align:center;">🔨 БАН И РАЗБАН АККАУНТА (ПО НИКУ)</div>
+      <input type="text" id="admBanNickInp" placeholder="Ник игрока..." style="width:100%;padding:7px;border-radius:8px;border:1px solid #ff2a55;background:#09091a;color:#fff;font-size:12.5px;margin-bottom:5px;text-align:center;">
+      <input type="text" id="admBanReasonInp" placeholder="Причина (необязательно)..." style="width:100%;padding:7px;border-radius:8px;border:1px solid rgba(255,42,85,0.5);background:#09091a;color:#fff;font-size:12px;margin-bottom:5px;text-align:center;">
+      <div style="display:flex;gap:5px;margin-bottom:6px;">
+        <input type="number" id="admBanMinInp" value="60" min="0" style="flex:1;padding:7px;border-radius:8px;border:1px solid #ff2a55;background:#09091a;color:#fff;font-size:12.5px;text-align:center;" title="Минут, 0 = навсегда">
+        <span style="font-size:11px;color:#ff8a94;align-self:center;">мин (0 = навсегда)</span>
       </div>
       <div style="display:flex;gap:6px;">
-        <button class="btn btn-danger" id="admDoBanBtn" style="flex:1;padding:8px 5px;font-size:12px;margin:0;">🔨 ЗАБАНИТЬ</button>
-        <button class="btn btn-gold" id="admDoUnbanBtn" style="flex:1;padding:8px 5px;font-size:12px;margin:0;">🕊️ РАЗБАНИТЬ</button>
+        <button class="btn btn-danger" id="admDoBanBtn" style="flex:1;padding:8px 5px;font-size:12px;margin:0;">⛔ ЗАБАНИТЬ</button>
+        <button class="btn btn-gold" id="admDoUnbanBtn" style="flex:1;padding:8px 5px;font-size:12px;margin:0;">🕊 РАЗБАНИТЬ</button>
       </div>
+      <button class="btn btn-dark" id="admShowBanListBtn" style="margin-top:6px;padding:7px 5px;font-size:11.5px;">📜 ПОКАЗАТЬ БАН-ЛИСТ</button>
+      <div id="banList" style="margin-top:6px;font-size:11.5px;max-height:140px;overflow:auto;"></div>
     `;
-    anchor.parentNode.insertBefore(box, anchor);
+
+    // Вставляем перед кнопкой "ЗАКРЫТЬ" или в конец админки
+    const closeBtn = Array.from(adm.querySelectorAll('button')).find(b => /ЗАКРЫТЬ/i.test(b.textContent || ''));
+    if (closeBtn && closeBtn.parentNode) closeBtn.parentNode.insertBefore(box, closeBtn);
+    else adm.appendChild(box);
 
     document.getElementById('admDoBanBtn').onclick = () => {
-      const n = document.getElementById('admBanNickInp').value;
-      const r = document.getElementById('admBanReasonInp').value;
-      const v = Math.max(1, parseInt(document.getElementById('admBanDurVal').value) || 1);
-      const u = document.getElementById('admBanDurUnit').value;
-      let durMs = 0, label = 'Навсегда';
-      if (u === 'min') { durMs = v * 60000; label = v + ' мин.'; }
-      else if (u === 'hour') { durMs = v * 3600000; label = v + ' ч.'; }
-      else if (u === 'day') { durMs = v * 86400000; label = v + ' дн.'; }
-      else { durMs = 0; label = 'Навсегда'; }
-      setAccountBan(n, true, r, durMs, label);
+      setBan(
+        document.getElementById('admBanNickInp').value,
+        true,
+        document.getElementById('admBanReasonInp').value,
+        document.getElementById('admBanMinInp').value
+      );
     };
     document.getElementById('admDoUnbanBtn').onclick = () => {
-      const n = document.getElementById('admBanNickInp').value;
-      setAccountBan(n, false, '', 0, '');
+      setBan(document.getElementById('admBanNickInp').value, false);
     };
+    document.getElementById('admShowBanListBtn').onclick = renderBanList;
+
+    renderBanList();
   }
 
-  setInterval(() => {
-    injectAdminBanControls();
-    checkCurrentUserBan();
-  }, 600);
+  window.banPlayer = (nick, minutes, reason) => setBan(nick, true, reason, minutes);
+  window.unbanPlayer = (nick) => setBan(nick, false);
+  window.getBan = (nick) => {
+    const b = loadBans()[normNick(nick)];
+    if (!b) return null;
+    if (b.until && b.until !== 0 && b.until < Date.now()) return null;
+    return b;
+  };
+  window.isBanned = (nick) => window.getBan(nick) !== null;
+  window.renderBanList = renderBanList;
 
-  // Экспорт для бота/других модулей
-  window.ndSetAccountBan = setAccountBan;
-  window.ndCheckCurrentUserBan = checkCurrentUserBan;
-  window.ndGetBanCache = () => banCache;
-
-  console.log('%c[БАНЫ] Система банов обновлена: совместима с ботом-модератором', 'color:#ff5577;font-weight:bold;');
+  // Вставляем блок в админку, как только она появится
+  setInterval(buildBanBox, 600);
 })();
 </script>
 <!-- === СКРЫТИЕ СТАРОГО НЕРАБОЧЕГО БЛОКА БЛОКИРОВКИ В АДМИНКЕ === -->
