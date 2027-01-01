@@ -12116,7 +12116,7 @@ try {
   }
 })();
 </script>
-<!-- ❄️ ЛЕДЯНОЕ ЯДРО — ФИНАЛ (БЕЗ ТЕКСТА «3% ОТ БАЛАНСА») -->
+<!-- ❄️ ЛЕДЯНОЕ ЯДРО — ФИНАЛ (БЕЗ ТИТУЛОВ) -->
 <style id="iceFinalStyle2">
   .theme-chip[data-theme="winter2"] {
     border: 1.5px solid #8be9ff !important;
@@ -12253,16 +12253,7 @@ try {
     { id: 'ic_chest', icon: '🧊', name: 'Сундук Крио-Монет',     desc: 'Обмен на монеты',               cost: 55,  once: false },
     { id: 'ic_core',  icon: '⚛️', name: 'Крио-Ядро',             desc: '+2 500 XP и монеты',            cost: 90,  once: false },
     { id: 'ic_evo',   icon: '🧬', name: 'Крио-Катализатор',      desc: '+1 ранг эволюции машины',       cost: 220, once: false },
-    { id: 'ic_box',   icon: '🎁', name: 'Большой Крио-Бокс',     desc: 'Рубины, монеты и +5 000 XP',    cost: 350, once: false },
-    { id: 'ic_title_ice', icon: '❄️', name: 'Титул «Полярный Владыка»', desc: 'Уникальный титул с градиентом', cost: 180, once: true },
-    { id: 'ic_title_inf', icon: '🔥', name: 'Титул «Инферно-Король»',    desc: 'Уникальный титул с градиентом', cost: 180, once: true },
-    { id: 'ic_title_mat', icon: '🟢', name: 'Титул «Код Матрицы»',       desc: 'Уникальный титул с градиентом', cost: 180, once: true }
-  ];
-
-  const TITLES = [
-    { id: 'title_icecore', name: '❄️ Полярный Владыка', cls: 'title-icecore' },
-    { id: 'title_inferno', name: '🔥 Инферно-Король',  cls: 'title-inferno' },
-    { id: 'title_matrix',  name: '🟢 Код Матрицы',     cls: 'title-matrix' }
+    { id: 'ic_box',   icon: '🎁', name: 'Большой Крио-Бокс',     desc: 'Рубины, монеты и +5 000 XP',    cost: 350, once: false }
   ];
 
   const OTHER_THEMES = ['theme-volcano','theme-matrix','theme-gold','theme-synth','theme-mechanica','theme-neon','theme-winter'];
@@ -12274,10 +12265,6 @@ try {
     if (!Array.isArray(save.iceCore.bought)) save.iceCore.bought = [];
     save.iceCore.crystals = Math.max(0, Math.floor(Number(save.iceCore.crystals) || 0));
     return save.iceCore;
-  }
-  function ensureTitles() {
-    if (typeof save !== 'object' || !save) return;
-    if (!Array.isArray(save.ownedTitles)) save.ownedTitles = [];
   }
 
   function buyItem(id) {
@@ -12318,12 +12305,6 @@ try {
       if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + rewR;
       if (typeof addXp === 'function') addXp(5000); else save.xp = (save.xp || 0) + 5000;
       alert(`🎉 Куплено: ${it.name}! +${rewC.toLocaleString('ru-RU')} 🪙, +${rewR} 💎 и +5 000 XP`);
-    } else if (it.id === 'ic_title_ice' || it.id === 'ic_title_inf' || it.id === 'ic_title_mat') {
-      ensureTitles();
-      const tid = it.id === 'ic_title_ice' ? 'title_icecore' : (it.id === 'ic_title_inf' ? 'title_inferno' : 'title_matrix');
-      if (!save.ownedTitles.includes(tid)) save.ownedTitles.push(tid);
-      save.activeTitle = tid;
-      alert(`🎉 Куплено: ${it.name}!`);
     }
     if (typeof persist === 'function') persist();
     if (typeof syncAccount === 'function') syncAccount();
@@ -12414,7 +12395,6 @@ try {
   window.renderIceShop = function() {
     const scr = $('iceShopMenu'); if (!scr) return;
     const { d, e } = ensureEarn();
-    ensureTitles();
 
     let tabs = $('icTabsRow');
     if (!tabs) {
@@ -12750,65 +12730,6 @@ try {
     };
   }
 
-  function renderTitlesInProfile() {
-    const profile = $('profileMenu'); if (!profile) return;
-    let box = $('shopTitlesBox');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'shopTitlesBox';
-      box.style.cssText = 'width:100%;max-width:340px;background:var(--card-bg);border:1px solid var(--border-col);border-radius:14px;padding:12px;margin-bottom:12px;text-align:center;';
-      box.innerHTML = `<div style="font-size:13px;font-weight:900;color:#8be9ff;letter-spacing:1px;margin-bottom:8px;">🏷 ТИТУЛЫ КРИО-МАРКЕТА</div><div id="shopTitlesList" style="display:flex;flex-direction:column;gap:6px;"></div>`;
-      const profileCard = profile.querySelector('.profile-card') || profile.firstElementChild;
-      if (profileCard && profileCard.parentNode) profileCard.parentNode.insertBefore(box, profileCard.nextSibling);
-      else profile.appendChild(box);
-    }
-
-    const list = $('shopTitlesList'); if (!list) return;
-    list.innerHTML = '';
-    ensureTitles();
-    TITLES.forEach(t => {
-      const owned = save.ownedTitles.includes(t.id);
-      const active = save.activeTitle === t.id;
-      const btn = document.createElement('button');
-      btn.className = 'title-badge ' + t.cls;
-      btn.textContent = t.name + (owned ? (active ? ' ✔' : '') : ' 🔒');
-      btn.style.width = '100%';
-      btn.style.cursor = owned ? 'pointer' : 'not-allowed';
-      btn.style.opacity = owned ? '1' : '0.5';
-      btn.onclick = () => {
-        if (!owned) { if (typeof showToast === 'function') showToast('🔒 Купи титул в Крио-маркете'); return; }
-        save.activeTitle = t.id;
-        if (typeof persist === 'function') persist();
-        if (typeof showToast === 'function') showToast('🏷 Титул выбран: ' + t.name);
-        renderTitlesInProfile();
-        showActiveTitle();
-      };
-      list.appendChild(btn);
-    });
-    showActiveTitle();
-  }
-
-  function showActiveTitle() {
-    if (typeof save !== 'object' || !save) return;
-    let el = $('profileTitleShow');
-    if (!el) {
-      const profileCard = document.querySelector('#profileMenu .profile-card');
-      if (!profileCard) return;
-      el = document.createElement('div');
-      el.id = 'profileTitleShow';
-      el.style.cssText = 'margin:8px auto 0;text-align:center;';
-      profileCard.appendChild(el);
-    }
-    const t = TITLES.find(x => x.id === save.activeTitle);
-    el.innerHTML = t ? `<span class="title-badge ${t.cls}">${t.name}</span>` : '<span style="font-size:12px;color:#7d8bb0;">Титул не выбран</span>';
-  }
-
-  const _origShow = window.showScreen;
-  window.showScreen = function(id) {
-    _origShow(id);
-    if (id === 'profileMenu') setTimeout(() => { renderTitlesInProfile(); showActiveTitle(); }, 150);
-  };
-
   function buildAdmin() {
     const panel = $('adminPanel'); if (!panel || $('admExtrasBox')) return;
     const anchor = $('admResetAllBtn') || panel.querySelector('button.btn-dark'); if (!anchor || !anchor.parentNode) return;
@@ -12844,7 +12765,6 @@ try {
     if (curD - lastJp >= 500) { lastJp = curD; d.crystals += 10; if (typeof showToast === 'function') showToast('🧊 Ледяной бонус: +10 🧊!'); if (typeof persist === 'function') persist(); }
   }, 1000);
 
-  ensureTitles();
   mountChip();
   ensureUI();
   setInterval(mountChip, 800);
@@ -12857,7 +12777,7 @@ try {
 
   if (typeof window.save === 'object' && save && save.theme === THEME) setTheme(true);
 
-  console.log('%c[ЛЕДЯНОЕ ЯДРО] ФИНАЛ: без текста «3% от баланса»', 'color:#8be9ff;font-weight:bold;');
+  console.log('%c[ЛЕДЯНОЕ ЯДРО] ФИНАЛ: титулы полностью убраны', 'color:#8be9ff;font-weight:bold;');
 })();
 </script>
 <!-- === ОТДЕЛЬНОЕ ПОЛЕ НИКА ВНУТРИ БЛОКА БЛОКИРОВКИ И МУТА === -->
@@ -38262,7 +38182,7 @@ html, body {
 
 
 
-<!-- === 👑 СИСТЕМА СТАТУСОВ И РОЛЕЙ С ГРАДИЕНТАМИ === -->
+<!-- === ?? СИСТЕМА СТАТУСОВ И РОЛЕЙ С ГРАДИЕНТАМИ === -->
 <style>
   @keyframes ndGradFlow {
     0% { background-position: 0% 50%; }
