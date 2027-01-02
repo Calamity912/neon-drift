@@ -6408,7 +6408,7 @@ try {
       '<select id="bkCur" style="width:100%;padding:8px;margin:5px 0;border-radius:8px;background:#0a0e24;color:#fff;border:1px solid #00f0ff;">' +
       '<option value="coins">🪙 Монеты</option><option value="rubies">💎 Рубины</option></select>' +
       '<input id="bkAmt" type="number" class="profile-input" min="1" placeholder="Сумма перевода">' +
-      '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:4px 0;">Комиссия: 5%<div style="margin-top:3px;padding:4px 8px;border-radius:8px;border:1px solid #ff4d4d;background:linear-gradient(90deg,rgba(255,40,40,0.25),rgba(255,140,0,0.2));color:#ff7b7b;font-size:10px;line-height:1.2;">⚠️ <b>Осторожно!</b> Не переводите больше <b>450к</b> за раз (анти чит может дать бан за дюп)!</div></div>' +
+      '<div id="bkInfo" style="font-size:11px;color:#ffd166;margin:4px 0;">Комиссия: 5%</div>' +
       '<button class="btn btn-gold" id="bkSend">🚀 ПЕРЕВЕСТИ</button>' +
       '<div id="bkLogs" style="width:100%;margin-top:8px;font-size:11px;text-align:left;"></div></div>' +
 
@@ -6747,6 +6747,48 @@ try {
 })();
 } catch (e) { console.error('NeonBank error:', e); }
 </script>
+
+<!-- ===== ЧИСТИЛЬЩИК ДОРОГИ: ПРЯЧЕМ КРЕДИТНЫЕ ФОРМЫ ПОВЕРХ ИГРЫ ===== -->
+<script>
+(function() {
+  function gameRunning() {
+    return Array.from(document.querySelectorAll('button, div')).some(el =>
+      el.offsetHeight > 0 && el.offsetHeight < 200 && /^nitro$/i.test((el.textContent || '').trim()));
+  }
+  function bankVisible() {
+    const m = document.getElementById('neonBankMenu');
+    return m && !m.classList.contains('hidden') && m.offsetHeight > 0;
+  }
+  function isCreditChunk(el) {
+    const t = (el.textContent || '');
+    return t.length < 400 && (/сумма кредита/i.test(t) || (/взять/i.test(t) && /актив/i.test(t)) || /активные\s*\/\s*2/i.test(t));
+  }
+  setInterval(() => {
+    if (!gameRunning() || bankVisible()) return;
+    // Прячем всё, что похоже на кредитную форму, висящую поверх игры (вне меню банка)
+    const seeds = Array.from(document.querySelectorAll('div, form, input')).filter(el => {
+      if (el.closest('#neonBankMenu')) return false;
+      if (el.tagName === 'INPUT') return (el.placeholder || '').indexOf('Сумма кредита') === 0;
+      return isCreditChunk(el);
+    });
+    const hidden = new Set();
+    for (const el of seeds) {
+      // Поднимаемся к самому внешнему блоку, который всё ещё «кредитный»
+      let target = el;
+      while (target.parentElement && target.parentElement !== document.body && !hidden.has(target.parentElement)) {
+        const p = target.parentElement;
+        if (isCreditChunk(p)) target = p;
+        else break;
+      }
+      if (!hidden.has(target)) {
+        target.style.setProperty('display', 'none', 'important');
+        hidden.add(target);
+      }
+    }
+  }, 500);
+})();
+</script>
+
 <!-- ===== ЧАСТЬ 1: КИБЕР-БАНКИР (СТИЛИ И АНИМАЦИЯ SVG) ===== -->
 <style>
   @keyframes ndBankBotFloat {
@@ -6874,8 +6916,7 @@ window.renderBankBotSvg = function(mood) {
     'Кредиты доступны от 100 000 🪙 — лимит до ×3 от баланса!',
     'Не забудь вернуть кредит вовремя, иначе уйдёшь в долг!',
     'Пока висит кредит или долг, переводы игрокам заморожены!',
-    'Положи монеты в «Сейф» на 24 часа и забери +12% без риска!',
-    'Не переводи больше 450 000 🪙 за раз, чтобы не сработал античит!'
+    'Положи монеты в «Сейф» на 24 часа и забери +12% без риска!'
   ];
   const annoyPhrases = [
     'Эй, я тебе не терминал оплаты! Не тыкай в меня!',
@@ -7035,7 +7076,7 @@ window.renderBankBotSvg = function(mood) {
         }
 
         const isCritical = postRewardClicks >= 35;
-        box.className = isCritical ? 'shake panic' : 'shake angry';
+        box.className = 'shake ' + (isCritical ? 'panic' : 'angry');
         avatar.innerHTML = window.renderBankBotSvg(isCritical ? 'panic' : 'angry');
         nameEl.textContent = isCritical ? '🚨 Кибер-Банкир (Вызывает охрану!)' : '⚠️ Кибер-Банкир (Злится)';
         textEl.textContent = afterRewardPhrases[postRewardClicks % afterRewardPhrases.length];
@@ -7120,6 +7161,7 @@ window.renderBankBotSvg = function(mood) {
   setInterval(injectAdminBotResetBtn, 1000);
 })();
 </script>
+
 <!-- ===== ЧАСТЬ 1 ЛОМБАРДА: РОБОТ-ОЦЕНЩИК (СТИЛИ И SVG) ===== -->
 <style>
   @keyframes ndPawnBotFloat {
@@ -12116,7 +12158,7 @@ try {
   }
 })();
 </script>
-<!-- ❄️ ЛЕДЯНОЕ ЯДРО — ФИНАЛ (БЕЗ ТИТУЛОВ) -->
+<!-- ❄️ ЛЕДЯНОЕ ЯДРО — ФИНАЛ (МУЗЫКА БЕЗ СТАКАНАНИЯ + КРУТОЙ ФОН + ЖИВОЙ ЛЕС) -->
 <style id="iceFinalStyle2">
   .theme-chip[data-theme="winter2"] {
     border: 1.5px solid #8be9ff !important;
@@ -12139,13 +12181,27 @@ try {
     --bg-panel: linear-gradient(180deg, rgba(6, 28, 66, 0.96) 0%, rgba(3, 12, 34, 0.98) 55%, rgba(7, 32, 76, 1) 100%);
     --accent-1: #8be9ff; --accent-2: #4aa8ff;
     --card-bg: rgba(10, 30, 66, 0.8); --border-col: rgba(120, 235, 255, 0.65);
+    /* ЖЁСТКИЙ ФОН ТЕМЫ: ночью звёзды по всей ширине, полярное сияние, лёгкая ледяная сетка.
+       Непрозрачный — чужие фоны не пролезут, шелей не будет. */
+    background:
+      radial-gradient(rgba(255,255,255,0.55) 1px, transparent 1.6px) 0 0 / 110px 84px,
+      radial-gradient(rgba(190,240,255,0.4) 1px, transparent 1.6px) 55px 40px / 140px 110px,
+      radial-gradient(ellipse 90% 34% at 50% -6%, rgba(0,235,255,0.30), transparent 70%),
+      radial-gradient(ellipse 55% 30% at 12% 18%, rgba(64,150,255,0.20), transparent 70%),
+      radial-gradient(ellipse 55% 30% at 88% 24%, rgba(120,255,225,0.15), transparent 70%),
+      repeating-linear-gradient(0deg, rgba(120,235,255,0.045) 0 1px, transparent 1px 44px),
+      repeating-linear-gradient(90deg, rgba(120,235,255,0.045) 0 1px, transparent 1px 44px),
+      linear-gradient(180deg, #05204e 0%, #03143a 38%, #041a44 62%, #052252 82%, #020a20 100%) !important;
+    background-attachment: fixed !important;
   }
   body.theme-winter2 .screen {
-    background:
-      radial-gradient(ellipse at 50% 0%, rgba(0, 235, 255, 0.28) 0%, rgba(0, 130, 255, 0.18) 42%, transparent 72%),
-      linear-gradient(180deg, #041a40 0%, #02081a 52%, #06204c 100%) !important;
+    background: transparent !important;
     padding-bottom: 68px !important;
   }
+  body.theme-winter2 #gameContainer { background: transparent !important; }
+  /* Гасим фоны-канвасы чужих тем, пока идёт меню ледяной темы (на гонке ничего не трогаем) */
+  body.theme-winter2:not(.playing-mode) #gameContainer > canvas:not(#iceCoreBgCanvas):not(#iceSnowCanvas) { display: none !important; }
+
   body.theme-winter2 .stats-bar, body.theme-winter2 .rank-card,
   body.theme-winter2 .card, body.theme-winter2 .profile-card {
     border: 1.5px solid rgba(140, 235, 255, 0.6) !important;
@@ -12154,14 +12210,14 @@ try {
   body.theme-winter2 .btn { border-top: 2.5px solid #e6f9ff !important; box-shadow: 0 4px 14px rgba(0, 200, 255, 0.32), inset 0 2px 6px rgba(255, 255, 255, 0.35) !important; }
   body.theme-winter2 h1 { color: #ffffff; text-shadow: 0 0 12px #8be9ff, 0 0 26px #0088ff, 0 2px 5px #010616; }
 
-  #iceCoreBgCanvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none; }
+  #iceCoreBgCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; display: none; }
   body.theme-winter2 #iceCoreBgCanvas { display: block; }
   body.theme-winter2 .screen > *, body.theme-winter2 #gameContainer > *:not(canvas):not(#iceCoreBgCanvas):not(#iceSnowCanvas):not(#iceDrifts) { position: relative; z-index: 2; }
 
-  #iceDrifts { display: none; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; height: 46px; pointer-events: none; z-index: 15; }
+  #iceDrifts { display: none; position: fixed; bottom: -2px; left: 0; width: 100vw; max-width: none; height: 84px; pointer-events: none; z-index: 15; }
   body.theme-winter2:not(.playing-mode) #iceDrifts { display: block; }
 
-  #iceSnowCanvas { display: none; position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; height: 100vh; pointer-events: none; z-index: 14; }
+  #iceSnowCanvas { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 14; }
   body.theme-winter2 #iceSnowCanvas { display: block; }
   body.playing-mode #iceSnowCanvas, body.playing-mode #iceCoreBgCanvas { display: none !important; }
 
@@ -12227,9 +12283,10 @@ try {
   const OPEN_TS = new Date(2027, 0, 1, 0, 0, 0).getTime();
   const END_TS = new Date(2027, 1, 1, 0, 0, 0).getTime();
   const state = { preview: false };
-  const MAX_LVL = 120;
-  const PCT = 3;
-  const MIN_COINS = 500;
+  const PCT = 10;
+  const MIN_COINS = 1500;
+  const MIN_RUBIES = 50;
+  const MIN_CUBES = 100;
 
   function coinsReward() {
     if (typeof save !== 'object' || !save) return MIN_COINS;
@@ -12237,15 +12294,15 @@ try {
     return Math.max(MIN_COINS, Math.floor(bal * PCT / 100));
   }
   function rubiesReward() {
-    if (typeof save !== 'object' || !save) return 5;
+    if (typeof save !== 'object' || !save) return MIN_RUBIES;
     const bal = Math.max(0, Math.floor(save.rubies || 0));
-    return Math.max(5, Math.floor(bal * PCT / 100));
+    return Math.max(MIN_RUBIES, Math.floor(bal * PCT / 100));
   }
   function cubesReward() {
-    if (typeof save !== 'object' || !save) return 20;
+    if (typeof save !== 'object' || !save) return MIN_CUBES;
     const ice = save.iceCore || {};
     const bal = Math.max(0, Math.floor(ice.crystals || 0));
-    return Math.max(20, Math.floor(bal * PCT / 100));
+    return Math.max(MIN_CUBES, Math.floor(bal * PCT / 100));
   }
 
   const ITEMS = [
@@ -12338,26 +12395,164 @@ try {
     chip.onclick = (e) => {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!isActive()) { alert('🔒 «❄️ ЛЕДЯНОЕ ЯДРО» откроется 1 января в 00:00!'); return; }
-      OTHER_THEMES.forEach(c => document.body.classList.remove(c));
-      document.body.classList.remove('theme-' + THEME);
       setTheme(true);
     };
   }
 
+  function clearOtherThemes() {
+    Array.from(document.body.classList).forEach(cls => {
+      if (cls.indexOf('theme-') === 0 && cls !== 'theme-' + THEME) document.body.classList.remove(cls);
+    });
+  }
+
   function setTheme(on) {
+    clearOtherThemes();
     document.body.classList.remove('theme-' + THEME);
     if (on) {
       document.body.classList.add('theme-' + THEME);
       if (typeof save === 'object' && save) { save.theme = THEME; if (typeof persist === 'function') persist(); }
       startBg();
-    } else stopBg();
+      startIceMusic();
+    } else {
+      stopBg();
+      stopIceMusic();
+    }
     document.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === THEME && on));
   }
 
   document.addEventListener('click', (e) => {
     const chip = e.target.closest('.theme-chip'); if (!chip) return;
-    if (chip.dataset.theme !== THEME) { document.body.classList.remove('theme-' + THEME); stopBg(); }
+    if (chip.dataset.theme !== THEME) { clearOtherThemes(); document.body.classList.remove('theme-' + THEME); stopBg(); stopIceMusic(); }
   }, true);
+
+  // ===== ❄️ УНИКАЛЬНАЯ МУЗЫКА «ЛЕДЯНОГО ЯДРА» =====
+  // Стаканания нет: перехватываем ВСЁ аудио игры.
+  // 1) Любой audio/video (в DOM или созданный через new Audio) глушится при play().
+  // 2) Все AudioContext игры (кроме нашего) ставятся на suspend, пока ледяная тема активна.
+  const ICE_MUSIC = { NativeAC: null, ctx: null, master: null, drone: [], melTimer: null, duckTimer: null, duckMap: new Map(), gameCtxs: new Set(), active: false, lastIdx: 4 };
+  const ICE_SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 784];
+
+  (function hookAudioOnce() {
+    if (window.__iceAudioHooked) return;
+    window.__iceAudioHooked = true;
+    ICE_MUSIC.NativeAC = window.AudioContext || window.webkitAudioContext || null;
+    const wrap = (AC) => function() {
+      const ctx = new AC();
+      try {
+        if (ctx !== ICE_MUSIC.ctx) { ICE_MUSIC.gameCtxs.add(ctx); if (ICE_MUSIC.active) ctx.suspend(); }
+      } catch (e) {}
+      return ctx;
+    };
+    if (window.AudioContext) window.AudioContext = wrap(ICE_MUSIC.NativeAC);
+    if (window.webkitAudioContext && window.webkitAudioContext !== window.AudioContext) window.webkitAudioContext = wrap(ICE_MUSIC.NativeAC);
+    const mp = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+    if (mp && !mp.__iceHooked) {
+      mp.__iceHooked = true;
+      const origPlay = mp.play;
+      mp.play = function() {
+        if (ICE_MUSIC.active) {
+          if (!ICE_MUSIC.duckMap.has(this)) ICE_MUSIC.duckMap.set(this, this.volume || 1);
+          try { this.volume = 0; } catch (e) {}
+        }
+        return origPlay.apply(this, arguments);
+      };
+    }
+  })();
+
+  function suspendGameAudio() {
+    ICE_MUSIC.gameCtxs.forEach(c => { try { if (c.state === 'running') c.suspend(); } catch (e) {} });
+    document.querySelectorAll('audio, video').forEach(a => {
+      const vol = a.volume;
+      if (vol > 0) { if (!ICE_MUSIC.duckMap.has(a)) ICE_MUSIC.duckMap.set(a, vol); try { a.volume = 0; } catch (e) {} }
+    });
+  }
+
+  function resumeGameAudio() {
+    ICE_MUSIC.gameCtxs.forEach(c => { try { if (c.state === 'suspended') c.resume(); } catch (e) {} });
+    ICE_MUSIC.duckMap.forEach((vol, a) => { try { a.volume = vol; } catch (e) {} });
+    ICE_MUSIC.duckMap = new Map();
+  }
+
+  function ensureAudioCtx() {
+    const AC = ICE_MUSIC.NativeAC;
+    if (!AC) return null;
+    if (!ICE_MUSIC.ctx) {
+      ICE_MUSIC.ctx = new AC();
+      ICE_MUSIC.master = ICE_MUSIC.ctx.createGain();
+      ICE_MUSIC.master.gain.value = 0;
+      ICE_MUSIC.master.connect(ICE_MUSIC.ctx.destination);
+    }
+    if (ICE_MUSIC.ctx.state === 'suspended') ICE_MUSIC.ctx.resume();
+    return ICE_MUSIC.ctx;
+  }
+
+  function iceBell(freq, when, vol) {
+    const ctx = ICE_MUSIC.ctx;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(vol, when + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 2.8);
+    [[1, 1], [2.01, 0.35], [2.98, 0.16], [4.02, 0.06]].forEach(([mult, amp]) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = freq * mult;
+      const og = ctx.createGain(); og.gain.value = amp;
+      o.connect(og); og.connect(g);
+      o.start(when); o.stop(when + 3);
+    });
+    g.connect(ICE_MUSIC.master);
+  }
+
+  function startIceMusic() {
+    if (!ensureAudioCtx() || ICE_MUSIC.active) return;
+    ICE_MUSIC.active = true;
+    suspendGameAudio();
+    const ctx = ICE_MUSIC.ctx;
+    ICE_MUSIC.master.gain.cancelScheduledValues(ctx.currentTime);
+    ICE_MUSIC.master.gain.setValueAtTime(0, ctx.currentTime);
+    ICE_MUSIC.master.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 2);
+
+    ICE_MUSIC.drone = [];
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 320; lp.connect(ICE_MUSIC.master);
+    [[55, -1.6], [55, 1.6], [82.41, 0], [110, 0.9]].forEach(([f, det]) => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+      const g = ctx.createGain(); g.gain.value = 0.03;
+      o.connect(g); g.connect(lp); o.start();
+      ICE_MUSIC.drone.push(o);
+    });
+
+    ICE_MUSIC.duckTimer = setInterval(() => { if (ICE_MUSIC.active) suspendGameAudio(); }, 400);
+
+    ICE_MUSIC.melTimer = setInterval(() => {
+      if (!ICE_MUSIC.active) return;
+      const c = ICE_MUSIC.ctx; if (!c) return;
+      if (Math.random() < 0.55) {
+        ICE_MUSIC.lastIdx = Math.max(0, Math.min(ICE_SCALE.length - 1,
+          ICE_MUSIC.lastIdx + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2))));
+        iceBell(ICE_SCALE[ICE_MUSIC.lastIdx], c.currentTime + 0.05, 0.14);
+        if (Math.random() < 0.3) iceBell(ICE_SCALE[Math.max(0, ICE_MUSIC.lastIdx - 2)], c.currentTime + 0.42, 0.08);
+      }
+    }, 700);
+  }
+
+  function stopIceMusic() {
+    if (!ICE_MUSIC.ctx || !ICE_MUSIC.active) { resumeGameAudio(); return; }
+    ICE_MUSIC.active = false;
+    if (ICE_MUSIC.melTimer) { clearInterval(ICE_MUSIC.melTimer); ICE_MUSIC.melTimer = null; }
+    if (ICE_MUSIC.duckTimer) { clearInterval(ICE_MUSIC.duckTimer); ICE_MUSIC.duckTimer = null; }
+    resumeGameAudio();
+    const ctx = ICE_MUSIC.ctx, now = ctx.currentTime;
+    ICE_MUSIC.master.gain.cancelScheduledValues(now);
+    ICE_MUSIC.master.gain.setValueAtTime(ICE_MUSIC.master.gain.value, now);
+    ICE_MUSIC.master.gain.linearRampToValueAtTime(0, now + 1.2);
+    const drones = ICE_MUSIC.drone; ICE_MUSIC.drone = [];
+    setTimeout(() => drones.forEach(o => { try { o.stop(); } catch (e) {} }), 1400);
+  }
+
+  document.addEventListener('pointerdown', () => {
+    if (document.body.classList.contains('theme-' + THEME) && !ICE_MUSIC.active) startIceMusic();
+  });
 
   let activeTab = 'shop';
   const MINE_MAX = 15, MINE_REGEN = 120000, CHEST_CD = 1800000, QUEST_CD = 21600000;
@@ -12422,18 +12617,18 @@ try {
       body.querySelectorAll('[data-icbuy]').forEach(b => b.onclick = () => { buyItem(b.dataset.icbuy); window.renderIceShop(); });
     } else {
       const now = Date.now(), chestReady = now >= (e.chestNextAt || 0), chestLeft = fmt((e.chestNextAt || 0) - now), qs = quests(e);
-      const chestCoins = coinsReward(), chestCubes = cubesReward();
+      const chestCoins = coinsReward(), chestCubes = cubesReward(), chestRubies = rubiesReward();
       body.innerHTML = `
-        <div style="font-size:14px;font-weight:bold;color:#8be9ff;margin-bottom:8px;">Баланс: <span style="color:#fff;">${d.crystals} 🧊</span> • <span style="color:#ffd166;">${save.coins || 0} 🪙</span></div>
+        <div style="font-size:14px;font-weight:bold;color:#8be9ff;margin-bottom:8px;">Баланс: <span style="color:#fff;">${d.crystals} 🧊</span> • <span style="color:#ffd166;">${save.coins || 0} 🪙</span> • <span style="color:#ff8ac4;">${save.rubies || 0} 💎</span></div>
         <div class="ic-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <div><div style="font-size:13.5px;font-weight:bold;color:#fff;">🧊 Крио-Реактор (30 мин)</div><div style="font-size:11.5px;color:#9be7ff;">+${chestCubes} 🧊 и +${chestCoins.toLocaleString('ru-RU')} 🪙</div></div>
+          <div><div style="font-size:13.5px;font-weight:bold;color:#fff;">🧊 Крио-Реактор (30 мин)</div><div style="font-size:11.5px;color:#9be7ff;">+${chestCubes} 🧊, +${chestCoins.toLocaleString('ru-RU')} 🪙, +${chestRubies} 💎, +1500 XP</div></div>
           <button id="icChestBtn" ${chestReady ? '' : 'disabled'} style="padding:8px 11px;border:none;border-radius:8px;background:${chestReady ? 'linear-gradient(90deg,#8be9ff,#2a8cff)' : '#22324d'};color:${chestReady ? '#001528' : '#7488a8'};font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap;">${chestReady ? 'ЗАБРАТЬ' : '⏳ ' + chestLeft}</button>
         </div></div>
         <div class="ic-card"><div style="display:flex;justify-content:space-between;align-items:center;">
           <div style="font-size:13.5px;font-weight:bold;color:#fff;">⛏️ Ледяной Разлом</div>
           <div style="font-size:12px;color:#7dffb0;font-weight:bold;">⚡ Энергия: ${e.energy} / ${MINE_MAX}</div>
         </div>
-        <div style="font-size:11.5px;color:#9be7ff;margin-top:2px;">Расколи глыбу (5 ударов) — получи +${cubesReward()} 🧊 или +${coinsReward().toLocaleString('ru-RU')} 🪙.</div>
+        <div style="font-size:11.5px;color:#9be7ff;margin-top:2px;">Расколи глыбу (5 ударов) — получи +${cubesReward()} 🧊, +${coinsReward().toLocaleString('ru-RU')} 🪙, +${rubiesReward()} 💎 и +500 XP.</div>
         <div class="ic-prog-bg"><div class="ic-prog-fill" style="width:${(e.mineHits || 0) / 5 * 100}%;"></div></div>
         <button id="icMineBtn" class="ic-mine-btn" ${e.energy <= 0 ? 'disabled' : ''}>${e.energy > 0 ? `🔨 УДАРИТЬ (${e.mineHits || 0}/5)` : `⏳ НЕТ ЭНЕРГИИ (+1 через ${fmt(MINE_REGEN - (now - e.lastEnergyAt))})`}</button></div>
         <div class="ic-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -12442,24 +12637,28 @@ try {
         </div>
         ${qs.map(q => {
           const done = q.cur >= q.goal, claimed = e.qClaimed.includes(q.id), pct = Math.min(100, Math.floor(q.cur / q.goal * 100));
-          const rew = Math.max(20, Math.floor((d.crystals || 0) * PCT / 100));
+          const rewC = cubesReward(), rewM = coinsReward(), rewR = rubiesReward();
+          const rewTxt = claimed ? '✔' : `+${rewC}🧊 +${rewM >= 1000 ? (rewM / 1000).toFixed(1).replace('.0', '') + 'к' : rewM}🪙 +${rewR}💎`;
           return `<div style="background:rgba(0,0,0,0.32);border:1px solid rgba(120,235,255,0.3);border-radius:8px;padding:7px;margin-top:6px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
               <div><div style="font-size:12.5px;font-weight:bold;color:#fff;">${q.icon} ${q.title} (${Math.min(q.cur, q.goal)}/${q.goal})</div><div style="font-size:11px;color:#9be7ff;">${q.desc}</div></div>
-              <button data-icq="${q.id}" ${(!done || claimed) ? 'disabled' : ''} style="padding:6px 9px;border:none;border-radius:7px;background:${claimed ? '#1f3a2e' : (done ? '#00ff88' : '#22324d')};color:${claimed ? '#7dffb0' : (done ? '#000' : '#7488a8')};font-weight:bold;font-size:11.5px;cursor:pointer;white-space:nowrap;">${claimed ? '✔' : (done ? '+' + rew + ' 🧊' : rew + ' 🧊')}</button>
+              <button data-icq="${q.id}" ${(!done || claimed) ? 'disabled' : ''} style="padding:6px 9px;border:none;border-radius:7px;background:${claimed ? '#1f3a2e' : (done ? '#00ff88' : '#22324d')};color:${claimed ? '#7dffb0' : (done ? '#000' : '#7488a8')};font-weight:bold;font-size:11.5px;cursor:pointer;white-space:nowrap;">${rewTxt}</button>
             </div><div class="ic-prog-bg"><div class="ic-prog-fill" style="width:${pct}%;"></div></div></div>`;
         }).join('')}</div>`;
 
       const cb = $('icChestBtn');
       if (cb) cb.onclick = () => {
         const st = ensureEarn(); if (Date.now() < st.e.chestNextAt) return;
-        const addC = cubesReward(), addCoins = coinsReward();
+        const addC = cubesReward(), addCoins = coinsReward(), addR = rubiesReward();
         st.d.crystals += addC; save.coins = (save.coins || 0) + addCoins;
+        save.rubies = (save.rubies || 0) + addR;
+        if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + addR;
+        if (typeof addXp === 'function') addXp(1500); else save.xp = (save.xp || 0) + 1500;
         st.e.chestNextAt = Date.now() + CHEST_CD;
         if (typeof persist === 'function') persist();
         if (typeof sfxCase === 'function') sfxCase();
         if (typeof updateMenuUI === 'function') updateMenuUI();
-        if (typeof showToast === 'function') showToast(`🧊 Крио-Реактор: +${addC} 🧊 и +${addCoins.toLocaleString('ru-RU')} 🪙`);
+        if (typeof showToast === 'function') showToast(`🧊 Крио-Реактор: +${addC} 🧊, +${addCoins.toLocaleString('ru-RU')} 🪙, +${addR} 💎, +1500 XP!`);
         window.renderIceShop();
       };
       const mb = $('icMineBtn');
@@ -12470,15 +12669,14 @@ try {
         if (typeof playTone === 'function') playTone(320 + st.e.mineHits * 90, 'triangle', 0.08, 0.12);
         if (st.e.mineHits >= 5) {
           st.e.mineHits = 0; st.e.blocksMined = (st.e.blocksMined || 0) + 1;
-          if (Math.random() < 0.7) {
-            const cr = cubesReward(); st.d.crystals += cr;
-            if (typeof sfxRuby === 'function') sfxRuby();
-            if (typeof showToast === 'function') showToast(`🧊 Глыба расколота! +${cr} 🧊`);
-          } else {
-            const rw = coinsReward(); save.coins = (save.coins || 0) + rw;
-            if (typeof sfxCoin === 'function') sfxCoin();
-            if (typeof showToast === 'function') showToast(`🪙 Глыба расколота! +${rw.toLocaleString('ru-RU')} 🪙`);
-          }
+          const cr = cubesReward(), rw = coinsReward(), rr = rubiesReward();
+          st.d.crystals += cr;
+          save.coins = (save.coins || 0) + rw;
+          save.rubies = (save.rubies || 0) + rr;
+          if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + rr;
+          if (typeof addXp === 'function') addXp(500); else save.xp = (save.xp || 0) + 500;
+          if (typeof sfxFinish === 'function') sfxFinish();
+          if (typeof showToast === 'function') showToast(`⛏️ Глыба расколота: +${cr} 🧊, +${rw.toLocaleString('ru-RU')} 🪙, +${rr} 💎, +500 XP!`);
         }
         if (typeof persist === 'function') persist();
         if (typeof updateMenuUI === 'function') updateMenuUI();
@@ -12488,11 +12686,16 @@ try {
         const st = ensureEarn(); const q = quests(st.e).find(x => x.id === btn.dataset.icq);
         if (!q || q.cur < q.goal || st.e.qClaimed.includes(q.id)) return;
         st.e.qClaimed.push(q.id);
-        const rew = Math.max(20, Math.floor((st.d.crystals || 0) * PCT / 100));
-        st.d.crystals += rew;
+        const rewC = cubesReward(), rewM = coinsReward(), rewR = rubiesReward();
+        st.d.crystals += rewC;
+        save.coins = (save.coins || 0) + rewM;
+        save.rubies = (save.rubies || 0) + rewR;
+        if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + rewR;
+        if (typeof addXp === 'function') addXp(1000); else save.xp = (save.xp || 0) + 1000;
         if (typeof persist === 'function') persist();
         if (typeof sfxBuy === 'function') sfxBuy();
-        if (typeof showToast === 'function') showToast(`✅ Контракт выполнен: +${rew} 🧊!`);
+        if (typeof updateMenuUI === 'function') updateMenuUI();
+        if (typeof showToast === 'function') showToast(`✅ Контракт: +${rewC} 🧊, +${rewM.toLocaleString('ru-RU')} 🪙, +${rewR} 💎, +1000 XP!`);
         window.renderIceShop();
       });
     }
@@ -12502,13 +12705,13 @@ try {
     const cont = $('gameContainer'); if (!cont) return;
     if (!$('iceDrifts')) {
       const dr = document.createElement('div'); dr.id = 'iceDrifts';
-      dr.innerHTML = `<svg viewBox="0 0 480 46" preserveAspectRatio="none" style="width:100%;height:100%;display:block;filter:drop-shadow(0 -3px 8px rgba(120,235,255,0.55));"><path d="M0,26 Q65,6 140,22 T290,18 T420,10 Q455,14 480,22 L480,46 L0,46 Z" fill="rgba(120,235,255,0.55)"/><path d="M0,32 Q90,12 180,28 T350,20 T480,28 L480,46 L0,46 Z" fill="#eaf8ff"/></svg>`;
+      dr.innerHTML = `<svg viewBox="0 0 480 84" preserveAspectRatio="none" style="width:100%;height:100%;display:block;filter:drop-shadow(0 -3px 8px rgba(120,235,255,0.55));"><path d="M0,44 Q60,14 130,36 T280,28 T420,16 Q455,24 480,38 L480,84 L0,84 Z" fill="rgba(120,235,255,0.55)"/><path d="M0,58 Q90,24 190,48 T370,34 T480,50 L480,84 L0,84 Z" fill="#eaf8ff"/></svg>`;
       cont.appendChild(dr);
     }
     if (!$('iceSnowCanvas')) {
       const sc = document.createElement('canvas'); sc.id = 'iceSnowCanvas'; cont.appendChild(sc);
       flakes = [];
-      for (let i = 0; i < 70; i++) flakes.push({ x: Math.random() * 480, y: Math.random() * 900, r: 1.4 + Math.random() * 3.0, vy: 1.2 + Math.random() * 2.2, ph: Math.random() * 6.28 });
+      for (let i = 0; i < 110; i++) flakes.push({ x: Math.random() * window.innerWidth, y: Math.random() * 900, r: 1.4 + Math.random() * 3.0, vy: 1.2 + Math.random() * 2.2, ph: Math.random() * 6.28 });
     }
     if (!$('iceShopMenu')) {
       const scr = document.createElement('div'); scr.id = 'iceShopMenu'; scr.className = 'screen hidden';
@@ -12534,17 +12737,17 @@ try {
   const bgCtx = bg ? bg.getContext('2d') : null;
   let W = 0, H = 0, stars = [], snowBack = [], flakesBig = [], flakes = [];
 
-  function resizeBg() { if (!bg) return; W = bg.width = window.innerWidth * S; H = bg.height = window.innerHeight * S; bg.style.width = window.innerWidth + 'px'; bg.style.height = window.innerHeight + 'px'; initBg(); }
+  function resizeBg() { if (!bg) return; W = bg.width = Math.max(1, window.innerWidth) * S; H = bg.height = Math.max(1, window.innerHeight) * S; bg.style.width = window.innerWidth + 'px'; bg.style.height = window.innerHeight + 'px'; initBg(); }
   window.addEventListener('resize', resizeBg);
   resizeBg();
 
   function initBg() {
     stars = [];
-    for (let i = 0; i < 60; i++) stars.push({ x: Math.random() * W, y: Math.random() * H * 0.6, r: Math.random() * 1.2 * S + 0.3 * S, tw: Math.random() * Math.PI * 2 });
+    for (let i = 0; i < 100; i++) stars.push({ x: Math.random() * W, y: Math.random() * H * 0.6, r: Math.random() * 1.2 * S + 0.3 * S, tw: Math.random() * Math.PI * 2 });
     snowBack = [];
-    for (let i = 0; i < 90; i++) snowBack.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.8 * S + 0.6 * S, vx: (Math.random() - 0.5) * 0.5, vy: 0.8 + Math.random() * 1.6, tw: Math.random() * Math.PI * 2, sp: 0.02 + Math.random() * 0.03 });
+    for (let i = 0; i < 140; i++) snowBack.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.8 * S + 0.6 * S, vx: (Math.random() - 0.5) * 0.5, vy: 0.8 + Math.random() * 1.6, tw: Math.random() * Math.PI * 2, sp: 0.02 + Math.random() * 0.03 });
     flakesBig = [];
-    for (let i = 0; i < 5; i++) flakesBig.push({ x: Math.random() * W, y: Math.random() * H, size: 18 + Math.random() * 24, rot: Math.random() * Math.PI, speed: 0.3 + Math.random() * 0.5 });
+    for (let i = 0; i < 8; i++) flakesBig.push({ x: Math.random() * W, y: Math.random() * H, size: 18 + Math.random() * 24, rot: Math.random() * Math.PI, speed: 0.3 + Math.random() * 0.5 });
   }
 
   let lastDraw = 0;
@@ -12553,8 +12756,9 @@ try {
     if (ts - lastDraw < 33) { raf = requestAnimationFrame(drawBg); return; }
     lastDraw = ts;
     bgCtx.clearRect(0, 0, W, H);
+    // Полупрозрачный слой поверх CSS-фона: луна, сияние, лес, снег
     const g = bgCtx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#020a18'); g.addColorStop(0.5, '#04162e'); g.addColorStop(1, '#020814');
+    g.addColorStop(0, 'rgba(2,10,24,0.35)'); g.addColorStop(0.6, 'rgba(4,22,46,0.30)'); g.addColorStop(1, 'rgba(2,8,20,0.45)');
     bgCtx.fillStyle = g; bgCtx.fillRect(0, 0, W, H);
 
     const mx = W * 0.8, my = H * 0.15, mr = 40 * S;
@@ -12563,18 +12767,60 @@ try {
     bgCtx.fillStyle = mg; bgCtx.beginPath(); bgCtx.arc(mx, my, mr * 2.5, 0, Math.PI * 2); bgCtx.fill();
     bgCtx.fillStyle = '#dff6ff'; bgCtx.beginPath(); bgCtx.arc(mx, my, mr, 0, Math.PI * 2); bgCtx.fill();
 
-    for (const s of stars) { s.tw += 0.03; bgCtx.globalAlpha = 0.3 + 0.6 * Math.abs(Math.sin(s.tw)); bgCtx.fillStyle = '#fff'; bgCtx.beginPath(); bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); bgCtx.fill(); }
-    bgCtx.globalAlpha = 1;
+    // Северное сияние — мягкие волны по всей ширине
+    for (let a = 0; a < 3; a++) {
+      bgCtx.beginPath();
+      for (let x = 0; x <= W; x += 24 * S) {
+        const y = H * (0.18 + a * 0.09) + Math.sin(x * 0.006 + ts * 0.0004 + a * 2) * 40 * S;
+        x === 0 ? bgCtx.moveTo(x, y) : bgCtx.lineTo(x, y);
+      }
+      bgCtx.strokeStyle = a === 0 ? 'rgba(0,255,200,0.10)' : (a === 1 ? 'rgba(90,180,255,0.09)' : 'rgba(190,120,255,0.07)');
+      bgCtx.lineWidth = 60 * S; bgCtx.stroke();
+    }
 
-    bgCtx.fillStyle = 'rgba(200,240,255,0.18)';
+    // Снежная линия горизонта во всю ширину
+    bgCtx.fillStyle = 'rgba(200,240,255,0.22)';
     bgCtx.beginPath(); bgCtx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 20 * S) { const y = H * 0.82 + Math.sin(x * 0.01) * 14 * S + Math.cos(x * 0.02) * 8 * S; bgCtx.lineTo(x, y); }
+    for (let x = 0; x <= W; x += 20 * S) { const y = H * 0.82 + Math.sin(x * 0.008) * 16 * S + Math.cos(x * 0.017) * 9 * S; bgCtx.lineTo(x, y); }
     bgCtx.lineTo(W, H); bgCtx.closePath(); bgCtx.fill();
 
-    for (let i = 0; i < 4; i++) {
-      const tx = (0.15 + i * 0.25) * W + Math.sin(i * 2) * 30 * S, ty = H * 0.78, th = 70 * S + i * 10 * S;
-      bgCtx.fillStyle = '#041e14'; bgCtx.beginPath(); bgCtx.moveTo(tx, ty - th); bgCtx.lineTo(tx + 20 * S, ty); bgCtx.lineTo(tx - 20 * S, ty); bgCtx.closePath(); bgCtx.fill();
-      bgCtx.fillStyle = 'rgba(220,245,255,0.5)'; bgCtx.beginPath(); bgCtx.moveTo(tx, ty - th); bgCtx.lineTo(tx + 8 * S, ty - th + 18 * S); bgCtx.lineTo(tx - 8 * S, ty - th + 18 * S); bgCtx.closePath(); bgCtx.fill();
+    // ---------- ЛЕС: два слоя, тени, стволы, снежные шапки ----------
+    const baseY = H * 0.80;
+    function pine(x, h, w, dark, light, cap) {
+      const by = baseY + 10 * S;
+      // тень под корнями
+      bgCtx.fillStyle = 'rgba(1,8,20,0.45)';
+      bgCtx.beginPath(); bgCtx.ellipse(x, by + 2 * S, w * 0.95, 6 * S, 0, 0, Math.PI * 2); bgCtx.fill();
+      // ствол
+      bgCtx.fillStyle = '#0b1c14';
+      bgCtx.fillRect(x - 2 * S, by - 5 * S, 4 * S, 9 * S);
+      // крона: три яруса, у каждого светлая грань и снежная шапка
+      const rows = [[0.00, 1.00], [0.28, 0.80], [0.52, 0.60]];
+      for (let r = 0; r < rows.length; r++) {
+        const yTop = by - h + rows[r][0] * h;
+        const yBot = (r < rows.length - 1) ? by - h + (rows[r + 1][0] + 0.16) * h : by;
+        const hw = w * rows[r][1], hh = yBot - yTop;
+        bgCtx.fillStyle = dark;
+        bgCtx.beginPath(); bgCtx.moveTo(x, yTop); bgCtx.lineTo(x + hw / 2, yBot); bgCtx.lineTo(x - hw / 2, yBot); bgCtx.closePath(); bgCtx.fill();
+        // светлая грань — имитация лунного света с той же стороны, что и луна
+        bgCtx.fillStyle = light;
+        bgCtx.beginPath(); bgCtx.moveTo(x, yTop); bgCtx.lineTo(x + hw / 2, yBot); bgCtx.lineTo(x, yBot); bgCtx.closePath(); bgCtx.fill();
+        bgCtx.fillStyle = cap;
+        bgCtx.beginPath(); bgCtx.moveTo(x, yTop - 2 * S);
+        bgCtx.lineTo(x + hw * 0.24, yTop + hh * 0.40);
+        bgCtx.lineTo(x - hw * 0.24, yTop + hh * 0.40);
+        bgCtx.closePath(); bgCtx.fill();
+      }
+    }
+    // Дальний лес — мелкий, синеватый, туманный (создаёт глубину)
+    for (let i = 0; i < 16; i++) {
+      const x = ((i + Math.sin(i * 3.7) * 0.4) / 16 + 0.01) * W;
+      pine(x, (26 + (i % 4) * 9) * S, 26 * S, '#0a2434', '#113952', 'rgba(190,230,255,0.45)');
+    }
+    // Ближний лес — крупный, сочный, со снегом
+    for (let i = 0; i < 10; i++) {
+      const x = ((i + Math.sin(i * 2.4) * 0.5) / 10 + 0.03) * W;
+      pine(x, (58 + (i % 3) * 18) * S, 58 * S, '#062a1e', '#0e4430', '#eaf8ff');
     }
 
     for (const s of snowBack) {
@@ -12608,18 +12854,19 @@ try {
     if (ts - lastSnow < 33) return;
     lastSnow = ts;
     const sc = $('iceSnowCanvas'); if (!sc) return;
-    const w = sc.parentElement ? sc.parentElement.clientWidth : 480, h = window.innerHeight || 800;
+    const w = window.innerWidth, h = window.innerHeight || 800;
     if (sc.width !== w || sc.height !== h) { sc.width = w; sc.height = h; }
     const ctx = sc.getContext('2d');
     ctx.clearRect(0, 0, w, h); ctx.fillStyle = 'rgba(235, 250, 255, 0.85)';
     for (let i = 0; i < flakes.length; i++) {
       const f = flakes[i]; f.ph += 0.03; f.y += f.vy; f.x += Math.sin(f.ph) * 0.6;
       if (f.y > h + 6) { f.y = -8; f.x = Math.random() * w; }
+      if (f.x < -10) f.x = w; if (f.x > w + 10) f.x = 0;
       ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
     }
   }
 
-  const calm = ['Привет! Я КРИО-БОТ. Что ищешь?', 'Льдинки 🧊 — валюта сезона!', 'Обменяй 🧊 на рубины или монеты!', 'Загляни в «Заработок», там добыча льда!', 'Мороз крепчает, а цены — нет!', 'Ледяные сокровища ждут тебя!', 'Собери больше льдинок 🧊 и обменяй на награды!', 'Титулы Крио-маркета — моя гордость!'];
+  const calm = ['Привет! Я КРИО-БОТ. Что ищешь?', 'Льдинки 🧊 — валюта сезона!', 'Обменяй 🧊 на рубины или монеты!', 'Загляни в «Заработок», там добыча льда!', 'Мороз крепчает, а цены — нет!', 'Ледяные сокровища ждут тебя!', 'Собери больше льдинок 🧊 и обменяй на награды!'];
   const annoy = ['Эй, хватит тыкать в моё ядро!', 'Ай! Я не кнопка «Заморозить»!', 'Прекрати, у меня сбивается прошивка!', 'Не тыкай, я тебе не ледяная игрушка!', 'Осторожно, сенсоры покрываются льдом!', 'Ты меня сейчас в лёд превратишь!', 'Хватит, я не для тыканья!'];
   const panic = ['ХВАТИТ! Я сейчас заледенею!', 'НЕ НАЖИМАЙ! Система перегревается!', 'Ещё раз — и мой сейф с льдинками треснет!', 'Остановись, пожалуйста! Это холодно!', 'ТРЕВОГА! Перегрузка корпуса 99%!', 'ЛЁД СЕЙЧАС РАСТАЕТ! Не тыкай!', 'СЕЙФ! МОЙ СЕЙФ С КУБАМИ!'];
   const after = ['Я же уже отдал льдинки! Отстань!', 'Хватит тыкать, а то выгоню!', 'Сейф пуст! Ещё немного — и дверь закроется!', 'Последнее предупреждение! Перестань тыкать!', 'ОХРАНА! Покупатель ломает прилавок!', 'Всё, льдинок больше нет! Уходи!'];
@@ -12710,17 +12957,21 @@ try {
         localStorage.setItem(REW_KEY, '1'); postClicks = 0;
         box.className = 'shake'; av.innerHTML = botSvg('calm');
         nm.textContent = '🎁 СЕКРЕТНЫЙ ПОДАРОК!';
-        const rew = cubesReward();
-        tx.innerHTML = `<b style="color:#00ff88;">Держи +${rew} 🧊 льдинок, только не тыкай больше!</b>`;
+        const rew = cubesReward(), rewM = coinsReward(), rewR = rubiesReward();
+        tx.innerHTML = `<b style="color:#00ff88;">Держи +${rew} 🧊, +${rewM.toLocaleString('ru-RU')} 🪙 и +${rewR} 💎, только не тыкай больше!</b>`;
         if (typeof save !== 'undefined' && save) {
           if (!save.iceCore) save.iceCore = { crystals: 0, bought: [], earn: {} };
           save.iceCore.crystals = (save.iceCore.crystals || 0) + rew;
+          save.coins = (save.coins || 0) + rewM;
+          save.rubies = (save.rubies || 0) + rewR;
+          if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + rewR;
+          if (typeof addXp === 'function') addXp(1000); else save.xp = (save.xp || 0) + 1000;
           if (typeof persist === 'function') persist();
           if (typeof updateMenuUI === 'function') updateMenuUI();
           if (typeof window.renderIceShop === 'function') window.renderIceShop();
         }
         if (typeof sfxFinish === 'function') sfxFinish();
-        if (typeof showToast === 'function') showToast(`❄️ КРИО-БОТ подарил 🧊 +${rew} льдинок!`);
+        if (typeof showToast === 'function') showToast(`❄️ КРИО-БОТ подарил: +${rew} 🧊, +${rewM.toLocaleString('ru-RU')} 🪙, +${rewR} 💎, +1000 XP!`);
         return;
       }
 
@@ -12762,7 +13013,17 @@ try {
     if (curD > prevDist) e.distProg = (e.distProg || 0) + (curD - prevDist);
     if (curS > prevScore) e.scoreProg = (e.scoreProg || 0) + (curS - prevScore);
     prevDist = curD; prevScore = curS;
-    if (curD - lastJp >= 500) { lastJp = curD; d.crystals += 10; if (typeof showToast === 'function') showToast('🧊 Ледяной бонус: +10 🧊!'); if (typeof persist === 'function') persist(); }
+    if (curD - lastJp >= 500) {
+      lastJp = curD;
+      const jC = cubesReward(), jM = coinsReward(), jR = rubiesReward();
+      d.crystals += jC;
+      save.coins = (save.coins || 0) + jM;
+      save.rubies = (save.rubies || 0) + jR;
+      if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + jR;
+      if (typeof addXp === 'function') addXp(300); else save.xp = (save.xp || 0) + 300;
+      if (typeof persist === 'function') persist();
+      if (typeof showToast === 'function') showToast(`🧊 Ледяной бонус: +${jC} 🧊, +${jM.toLocaleString('ru-RU')} 🪙, +${jR} 💎, +300 XP!`);
+    }
   }, 1000);
 
   mountChip();
@@ -12777,9 +13038,10 @@ try {
 
   if (typeof window.save === 'object' && save && save.theme === THEME) setTheme(true);
 
-  console.log('%c[ЛЕДЯНОЕ ЯДРО] ФИНАЛ: титулы полностью убраны', 'color:#8be9ff;font-weight:bold;');
+  console.log('%c[ЛЕДЯНОЕ ЯДРО] ФИНАЛ: музыка без стаканания, фон во всю ширину, живой лес', 'color:#8be9ff;font-weight:bold;');
 })();
 </script>
+
 <!-- === ОТДЕЛЬНОЕ ПОЛЕ НИКА ВНУТРИ БЛОКА БЛОКИРОВКИ И МУТА === -->
 <script>
 (function() {
@@ -25378,7 +25640,7 @@ window.GhostDuelModule = (function() {
   requestAnimationFrame(ghostLoop);
 })();
 </script>
-<!-- === БЛОК НОВЫХ КРЕДИТОВ НЕОНОВОГО БАНКА === -->
+<!-- === БЛОК НОВЫХ КРЕДИТОВ НЕОНОВОГО БАНКА (ИСПРАВЛЕН: виден только в банке) === -->
 <style>
   .neon-credit-box {
     background: rgba(15, 23, 42, 0.9);
@@ -25462,25 +25724,6 @@ window.GhostDuelModule = (function() {
   }
 </style>
 
-<div id="neon-bank-credits" class="neon-credit-box">
-  <div class="neon-credit-header">
-    <span class="neon-credit-title">💳 НЕОНОВЫЙ КРЕДИТ</span>
-    <span style="font-size: 12px; color: #00f3ff;">Срок: 58 сек</span>
-  </div>
-  
-  <div class="neon-credit-stats">
-    <span>Лимит (3x): <b id="credit-max-limit" style="color: #00f3ff;">0</b> 💰</span>
-    <span>Активно: <b id="credit-active-count" style="color: #ff0080;">0</b> / 2</span>
-  </div>
-  
-  <div class="neon-credit-input-row">
-    <input type="number" id="credit-amount-input" class="neon-credit-input" placeholder="Сумма кредита..." min="1">
-    <button type="button" class="neon-credit-btn" onclick="takeNeonCredit()">Взять</button>
-  </div>
-
-  <div id="active-credits-list"></div>
-</div>
-
 <script>
 (function() {
   let activeCredits = JSON.parse(localStorage.getItem('neonActiveCredits')) || [];
@@ -25489,6 +25732,7 @@ window.GhostDuelModule = (function() {
   function getCoins() {
     if (typeof coins !== 'undefined') return coins;
     if (typeof state !== 'undefined' && typeof state.coins !== 'undefined') return state.coins;
+    if (typeof save !== 'undefined' && save) return save.coins || 0;
     return 0;
   }
 
@@ -25500,10 +25744,31 @@ window.GhostDuelModule = (function() {
       coins += delta;
     } else if (typeof state !== 'undefined' && typeof state.coins !== 'undefined') {
       state.coins += delta;
+    } else if (typeof save !== 'undefined' && save) {
+      save.coins = Math.max(0, Math.floor((save.coins || 0) + delta));
     }
     if (typeof saveGame === 'function') saveGame();
     if (typeof updateUI === 'function') updateUI();
+    if (typeof updateMenuUI === 'function') updateMenuUI();
+    if (typeof persist === 'function') persist();
   }
+
+  // ===== ВИДИМОСТЬ: блок живёт только на экране банка, с дороги убран =====
+  function ensureBoxInBank() {
+    const box = document.getElementById('neon-bank-credits');
+    if (!box) return;
+    const bank = document.getElementById('neonBankMenu');
+    if (bank && box.parentNode !== bank) {
+      // Переносим блок внутрь меню банка — он больше не висит поверх игры
+      const anchor = document.getElementById('bkTabCredit');
+      if (anchor) bank.insertBefore(box, anchor);
+      else bank.insertBefore(box, bank.firstChild);
+    }
+    // Показываем только когда меню банка открыто
+    const bankHidden = !bank || bank.classList.contains('hidden');
+    box.style.display = bankHidden ? 'none' : '';
+  }
+  setInterval(ensureBoxInBank, 300);
 
   window.updateBankUI = function() {
     const maxEl = document.getElementById('credit-max-limit');
@@ -25598,8 +25863,8 @@ window.GhostDuelModule = (function() {
     window.updateBankUI();
   }, 1000);
 
-  // Первичная отрисовка при загрузке
-  setTimeout(window.updateBankUI, 100);
+  // Первичная отрисовка и перенос в банк
+  setTimeout(() => { ensureBoxInBank(); window.updateBankUI(); }, 100);
 })();
 </script>
 
@@ -32415,6 +32680,402 @@ window.RepSystemApp = (function() {
       listBtn.click();
     }
   }, true);
+})();
+</script>
+<!-- === ОГРАБЛЕНИЕ (ИСПРАВЛЕНО: 20 сек кулдаун взлома, 10 мин на возврат попытки) === -->
+<script>
+(function(){
+'use strict';
+
+const COOLDOWN_MS       = 20000;
+const DEF_MAX_ATTEMPTS  = 3;
+const DEF_RESTORE_SEC   = 600;   // одна попытка возвращается каждые 10 минут
+const DEF_RESTORE_PCT   = 100;   // восстановление гарантированное
+const DEF_OPEN_MIN      = 60;
+const DEF_POLICE_PCT    = 5;
+const DEF_POLICE_MIN    = 200;
+const AUTO_RESPAWN_MIN  = 120;
+const SAVE_KEY          = 'neonDriftV8Full';
+
+const TIERS = {
+  common:    { name:'🟢 ОБЫЧНАЯ',     coinsPct:1, gemMin:0,  gemMax:0,   floor:100,  weight:50 },
+  rare:      { name:'🔵 РЕДКАЯ',      coinsPct:2, gemMin:2,  gemMax:6,   floor:250,  weight:30 },
+  epic:      { name:'🟣 ЭПИЧЕСКАЯ',   coinsPct:3, gemMin:10, gemMax:25,  floor:500,  weight:12 },
+  legendary: { name:'🟠 ЛЕГЕНДАРНАЯ', coinsPct:5, gemMin:30, gemMax:75,  floor:1000, weight:6  },
+  mythic:    { name:'🔴 МИФИЧЕСКАЯ',  coinsPct:7, gemMin:80, gemMax:200, floor:2000, weight:2  }
+};
+const TARGETS = [
+  { type:'truck', label:'🚚 Инкассаторская фура' },
+  { type:'shop',  label:'🏬 Тюнинг-магазин' },
+  { type:'bank',  label:'🏦 Отделение банка' },
+  { type:'train', label:'🚂 Грузовой состав' }
+];
+
+function getActiveAccountNick() {
+  if (typeof getAccNick === 'function' && getAccNick()) return getAccNick().trim();
+  if (typeof save === 'object' && save && save.profile && save.profile.nick) return save.profile.nick.trim();
+  const ls = localStorage.getItem('nd_nick');
+  return ls ? ls.trim() : '';
+}
+
+const onlineOn = () => typeof onlineReady === 'function' && onlineReady() && typeof onlineGet === 'function' && typeof onlinePut === 'function';
+
+async function heistGet(key) {
+  if (onlineOn()) {
+    try {
+      const v = await onlineGet('/heists/' + key);
+      if (v !== null && v !== undefined) return v;
+    } catch (e) {}
+  }
+  try { return JSON.parse(localStorage.getItem('nd_heist_' + key) || 'null'); } catch (e) { return null; }
+}
+
+async function heistPut(key, val) {
+  if (onlineOn()) {
+    try { await onlinePut('/heists/' + key, val); return; } catch (e) {}
+  }
+  try { localStorage.setItem('nd_heist_' + key, JSON.stringify(val)); } catch (e) {}
+}
+
+async function getCfg() {
+  const c = (await heistGet('settings')) || {};
+  return {
+    maxAttempts:    parseInt(c.maxAttempts)    || DEF_MAX_ATTEMPTS,
+    restoreSeconds: parseInt(c.restoreSeconds) || DEF_RESTORE_SEC,
+    restorePct:     (c.restorePct === undefined || c.restorePct === null) ? DEF_RESTORE_PCT : parseInt(c.restorePct),
+    openMinutes:    parseInt(c.openMinutes)    || DEF_OPEN_MIN,
+    policePct:      parseInt(c.policePct)      || DEF_POLICE_PCT,
+    policeMin:      parseInt(c.policeMin)      || DEF_POLICE_MIN,
+    respawnMinutes: parseInt(c.respawnMinutes) || AUTO_RESPAWN_MIN
+  };
+}
+
+// Жёсткое сохранение баланса — ровно как в админке игры
+function applyMoneyChange() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (err) {}
+  if (typeof persist === 'function') try { persist(); } catch (e) {}
+  if (typeof getAccNick === 'function' && typeof loadAccounts === 'function' && typeof storeAccounts === 'function') {
+    const nick = getAccNick();
+    if (nick) {
+      const accs = loadAccounts();
+      const key = nick.toLowerCase();
+      if (accs && accs[key]) {
+        accs[key].snap = JSON.parse(JSON.stringify(save));
+        accs[key].updatedAt = Date.now();
+        storeAccounts(accs);
+      }
+    }
+  }
+  if (typeof pushOnlineNow === 'function') try { pushOnlineNow(); } catch (e) {}
+  if (typeof updateMenuUI === 'function') try { updateMenuUI(); } catch (e) {}
+  if (typeof renderProfile === 'function') try { renderProfile(); } catch (e) {}
+}
+
+function getCoins() {
+  return (typeof save === 'object' && save) ? (save.coins || 0) : 0;
+}
+
+function changeCoins(delta) {
+  if (typeof save !== 'object' || !save) return;
+  save.coins = Math.max(0, (save.coins || 0) + delta);
+  applyMoneyChange();
+  if (typeof showToast === 'function') showToast((delta > 0 ? '💰 +' : '💰 ') + delta + ' монет (' + save.coins + ')');
+}
+
+const pickWeighted = () => {
+  const entries = Object.entries(TIERS), total = entries.reduce((s,[,t]) => s + t.weight, 0);
+  let r = Math.random() * total;
+  for (const [key, t] of entries) { r -= t.weight; if (r <= 0) return key; }
+  return 'common';
+};
+const randomTarget = () => TARGETS[Math.floor(Math.random() * TARGETS.length)];
+
+// Попытки с авто-восстановлением: каждые restoreSeconds гарантированно возвращается одна попытка
+function tryRestore(cur, nick, restoreMs, restorePct) {
+  const last = (cur.attempts && cur.attempts[nick]) || 0;
+  if (!last) return false;
+  cur.rollTs = cur.rollTs || {};
+  let roll = cur.rollTs[nick] || last;
+  let changed = false;
+  while (roll + restoreMs <= Date.now()) {
+    roll += restoreMs;
+    if (Math.random() * 100 < restorePct) {
+      const c = (cur.attemptCounts && cur.attemptCounts[nick]) || 0;
+      if (c > 0) {
+        cur.attemptCounts[nick] = c - 1;
+        changed = true;
+      }
+    }
+  }
+  if (roll !== cur.rollTs[nick]) { cur.rollTs[nick] = roll; changed = true; }
+  return changed;
+}
+
+async function spawnHeist(silent) {
+  const tierKey = pickWeighted();
+  const tier = TIERS[tierKey];
+  const target = randomTarget();
+  await heistPut('current', {
+    type: target.type, label: target.label,
+    tier: tierKey, tierName: tier.name,
+    hp: 5, maxHp: 5,
+    status: 'open', spawnedAt: Date.now(),
+    winner: null, endedAt: null, attempts: {}, attemptCounts: {}, rollTs: {}, attemptsBonus: {}
+  });
+  if (!silent) showToast('🚨 Новая цель: ' + target.label + ' ' + tier.name);
+  return target.label + ' ' + tier.name;
+}
+
+async function announceAll(text) {
+  await heistPut('announce', { text: text, at: Date.now() });
+}
+
+async function grantAttempts(targetNick, amount) {
+  const cur = await heistGet('current');
+  if (!cur || cur.status !== 'open') return alert('Нет активной цели — сначала заспавнь её кнопкой «ЗАСПАВНИТЬ».');
+  cur.attemptsBonus = cur.attemptsBonus || {};
+  cur.attemptsBonus[targetNick] = (cur.attemptsBonus[targetNick] || 0) + amount;
+  await heistPut('current', cur);
+  alert('✅ Выдано ' + amount + ' доп. попыток игроку ' + targetNick + ' на текущую цель.');
+}
+
+async function crackAttempt() {
+  const nick = getActiveAccountNick();
+  if (!nick) return alert('Сначала войди в игру!');
+  const cfg = await getCfg();
+  const cur = await heistGet('current');
+  if (!cur || cur.status !== 'open' || (cur.hp || 0) <= 0) return;
+  let restored = tryRestore(cur, nick, cfg.restoreSeconds * 1000, cfg.restorePct);
+  const now = Date.now();
+  const last = (cur.attempts && cur.attempts[nick]) || 0;
+  if (now - last < COOLDOWN_MS) {
+    if (restored) await heistPut('current', cur);
+    showToast('⏱ Подожди ' + Math.ceil((COOLDOWN_MS - (now - last)) / 1000) + ' сек');
+    return;
+  }
+  const bonus = (cur.attemptsBonus && cur.attemptsBonus[nick]) || 0;
+  const cnt = (cur.attemptCounts && cur.attemptCounts[nick]) || 0;
+  if (cnt >= cfg.maxAttempts + bonus) {
+    if (restored) await heistPut('current', cur);
+    showToast('❌ Попытки кончились');
+    return;
+  }
+  // Считаем исход заранее, чтобы штраф списался В МОМЕНТ нажатия
+  const willWin = (cur.hp - 1) <= 0;
+  const caught = !willWin && (Math.random() < 0.30);
+  let fine = 0;
+  if (caught) {
+    fine = Math.max(cfg.policeMin, Math.floor(getCoins() * cfg.policePct / 100));
+    changeCoins(-fine); // списание сразу
+  }
+  cur.attempts = cur.attempts || {};
+  cur.attempts[nick] = now;                cur.attemptCounts[nick] = cnt + 1;
+  cur.hp--; cur.lastCracker = nick;
+  if (willWin) { cur.status = 'looted'; cur.winner = nick; cur.endedAt = now; }
+  await heistPut('current', cur);
+  if (willWin) {
+    await lootReward(nick, cur.tier, cur.label);
+  } else if (caught) {
+    alert('🚨 ПОЛИЦИЯ!\n\nТебя заметили при вскрытии.\nШтраф: ' + fine + ' 💰');
+  } else {
+    showToast('🔓 Толчок засчитан! Осталось замков: ' + cur.hp);
+  }
+  render();
+}
+
+async function lootReward(nick, tierKey, label) {
+  const t = TIERS[tierKey] || TIERS.common;
+  const bal = getCoins();
+  const coins = Math.max(t.floor, Math.floor(bal * t.coinsPct / 100));
+  const gems  = t.gemMax > 0 ? t.gemMin + Math.floor(Math.random() * (t.gemMax - t.gemMin + 1)) : 0;
+  changeCoins(coins);
+  if (gems > 0 && typeof save === 'object' && save) {
+    save.rubies = Math.max(0, (save.rubies || 0) + gems);
+    if (save.stats) save.stats.rubiesEarned = (save.stats.rubiesEarned || 0) + gems;
+    applyMoneyChange();
+    if (typeof showToast === 'function') showToast('💎 +' + gems + ' рубинов (' + save.rubies + ')');
+  }
+  alert('🎉 ПОЗДРАВЛЯЕМ!\n\n' + label + ' вскрыл ' + nick + ' (' + t.name + ')\n' +
+        'Награда: ' + coins + ' 💰' + (gems ? ' + ' + gems + ' 💎' : ''));
+}
+
+// Автоматика: смена невскрытой цели + респавн после вскрытия
+setInterval(async () => {
+  try {
+    const cfg = await getCfg();
+    const cur = await heistGet('current');
+    if (cur && cur.status === 'open') {
+      if (cfg.openMinutes > 0 && Date.now() - (cur.spawnedAt || 0) >= cfg.openMinutes * 60000) {
+        const name = await spawnHeist(true);
+        await announceAll('Цель не вскрыли вовремя — появилась новая: ' + name + '!');
+        showToast('🔄 Цель сменилась: ' + name);
+      }
+      return;
+    }
+    const endedAt = (cur && cur.endedAt) || 0;
+    if (Date.now() - endedAt >= cfg.respawnMinutes * 60000) {
+      const name = await spawnHeist(false);
+      await announceAll('Новая цель ограбления: ' + name + '! Успей вскрыть первым!');
+    }
+  } catch (e) {}
+}, 30000);
+
+async function checkAnnounce() {
+  try {
+    const a = await heistGet('announce');
+    if (a && a.at) {
+      const seen = parseInt(localStorage.getItem('nd_heist_seen') || '0');
+      if (a.at > seen) {
+        localStorage.setItem('nd_heist_seen', String(a.at));
+        showToast('📢 ' + a.text);
+      }
+    }
+  } catch (e) {}
+}
+setInterval(checkAnnounce, 5000);
+
+function buildCard() {
+  const card = document.createElement('div');
+  card.id = 'heistCard';
+  card.style.cssText = 'border:2px solid #ff2a55;border-radius:14px;padding:14px;margin:12px;background:rgba(20,0,10,.6);font-family:inherit;color:#fff;';
+  card.innerHTML = `
+    <div style="font-weight:700;font-size:14px;color:#ff5c7a;margin-bottom:8px;">Ограбление</div>
+    <div id="heistInfo" style="font-size:13px;line-height:1.5;margin-bottom:10px;">Загрузка...</div>
+    <button id="heistCrackBtn" style="width:100%;padding:12px;border:0;border-radius:10px;background:linear-gradient(90deg,#ff2a55,#ff7a2a);color:#fff;font-weight:700;font-size:15px;">🔓 ВСКРЫТЬ</button>`;
+  card.querySelector('#heistCrackBtn').addEventListener('click', crackAttempt);
+  return card;
+}
+
+async function render() {
+  const card = document.getElementById('heistCard'); if (!card) return;
+  const info = card.querySelector('#heistInfo'), btn = card.querySelector('#heistCrackBtn');
+  const nick = getActiveAccountNick();
+  const cfg = await getCfg();
+  const cur = await heistGet('current');
+  if (!cur) {
+    info.textContent = 'Ждём новую цель — скоро появится сама...';
+    btn.disabled = true; btn.textContent = '⏳ ОЖИДАНИЕ ЦЕЛИ'; return;
+  }
+  if (cur.status === 'looted') {
+    const left = Math.max(0, cfg.respawnMinutes * 60000 - (Date.now() - (cur.endedAt || 0)));
+    info.innerHTML = cur.label + ' ' + (TIERS[cur.tier] || TIERS.common).name + '<br>🎉 Вскрыл: <b>' + (cur.winner || '—') + '</b><br>Новая цель через: ' + Math.ceil(left/60000) + ' мин';
+    btn.disabled = true; btn.textContent = '🏁 ЦЕЛЬ ВСКРЫТА'; return;
+  }
+  if (tryRestore(cur, nick, cfg.restoreSeconds * 1000, cfg.restorePct)) await heistPut('current', cur);
+  const bonus = (cur.attemptsBonus && cur.attemptsBonus[nick]) || 0;
+  const cnt = (cur.attemptCounts && cur.attemptCounts[nick]) || 0;
+  const last = (cur.attempts && cur.attempts[nick]) || 0;
+  const waitLeft = Math.max(0, COOLDOWN_MS - (Date.now() - last));
+  const rollLeft = Math.max(0, ((cur.rollTs && cur.rollTs[nick]) || last) + cfg.restoreSeconds * 1000 - Date.now());
+  info.innerHTML = cur.label + ' ' + cur.tierName + '<br>Замков осталось: <b>' + cur.hp + '/' + cur.maxHp + '</b><br>Твоих попыток: ' + cnt + '/' + (cfg.maxAttempts + bonus) + (bonus ? ' (+' + bonus + ' бонус)' : '');
+  if (cnt >= cfg.maxAttempts + bonus) {
+    btn.disabled = true;
+    const s = Math.ceil(rollLeft / 1000);
+    btn.textContent = '🎲 ПОПЫТКА ЧЕРЕЗ ' + Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+  }
+  else if (waitLeft > 0) { btn.disabled = true; btn.textContent = '⏱ ' + Math.ceil(waitLeft/1000) + ' СЕК'; }
+  else { btn.disabled = false; btn.textContent = '🔓 ВСКРЫТЬ'; }
+}
+setInterval(render, 1000);
+
+function showToast(text) {
+  const t = document.createElement('div');
+  t.textContent = text;
+  t.style.cssText = 'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#1a1a2e;color:#fff;padding:10px 16px;border-radius:10px;border:1px solid #ff2a55;font-size:13px;z-index:99999;max-width:90%;text-align:center;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+function injectHeistAdmin(parent) {
+  const box = document.createElement('div');
+  box.id = 'heistAdminBox';
+  box.style.cssText = 'border:2px solid #ffb02a;border-radius:14px;padding:14px;margin:12px;background:rgba(30,20,0,.6);color:#fff;font-family:inherit;';
+  box.innerHTML = `
+    <div style="font-weight:700;font-size:14px;color:#ffb02a;margin-bottom:10px;">🔥 Ограбление</div>
+    <div style="font-size:12px;color:#ffcf7a;margin-bottom:6px;">Цель и редкость всегда случайные:</div>
+    <button id="hSpawn" style="width:100%;padding:10px;margin-bottom:6px;border:0;border-radius:8px;background:#ffb02a;font-weight:700;">🎯 ЗАСПАВНИТЬ СЛУЧАЙНУЮ ЦЕЛЬ СЕЙЧАС</button>
+    <button id="hClose" style="width:100%;padding:10px;margin-bottom:8px;border:0;border-radius:8px;background:#666;color:#fff;">🗑 ЗАКРЫТЬ ЦЕЛЬ</button>
+    <div style="font-weight:700;font-size:13px;color:#ffcf7a;margin:8px 0 4px;">🎁 Выдача попыток:</div>
+    <input id="hGrantNick" style="width:100%;padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid #ffb02a;background:#111;color:#fff;" placeholder="Ник (пусто — себе)">
+    <input id="hGrantAmt" type="number" value="1" min="1" max="20" style="width:100%;padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid #ffb02a;background:#111;color:#fff;" placeholder="Сколько попыток">
+    <button id="hGrant" style="width:100%;padding:10px;margin-bottom:8px;border:0;border-radius:8px;background:#2ecc71;color:#fff;font-weight:700;">🎁 ВЫДАТЬ ПОПЫТКИ</button>
+    <div style="font-size:12px;color:#ffcf7a;margin-bottom:4px;">Авто-респавн новой цели после вскрытия (в минутах):</div>
+    <input id="hRespawn" type="number" value="${AUTO_RESPAWN_MIN}" min="1" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #ffb02a;background:#111;color:#fff;">
+    <div style="font-size:12px;color:#ffcf7a;margin-bottom:4px;">Смена цели, если её не вскрыли (в минутах, 0 — никогда):</div>
+    <input id="hOpen" type="number" value="${DEF_OPEN_MIN}" min="0" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #ffb02a;background:#111;color:#fff;">
+    <div style="font-size:12px;color:#ffcf7a;margin-bottom:4px;">Восстановление попытки (в секундах, 600 = 10 минут):</div>
+    <input id="hRestore" type="number" value="${DEF_RESTORE_SEC}" min="1" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #ffb02a;background:#111;color:#fff;">
+    <div style="font-size:12px;color:#ffcf7a;margin-bottom:4px;">Шанс восстановления попытки (%):</div>
+    <input id="hRestorePct" type="number" value="${DEF_RESTORE_PCT}" min="1" max="100" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #ffb02a;background:#111;color:#fff;">
+    <div style="font-size:12px;color:#ffcf7a;margin-bottom:4px;">Штраф полиции (% от баланса, минимум 200):</div>
+    <input id="hPolicePct" type="number" value="${DEF_POLICE_PCT}" min="1" max="100" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #ffb02a;background:#111;color:#fff;">
+    <div style="font-size:12px;color:#ffcf7a;margin-bottom:4px;">Максимум попыток на цель:</div>
+    <input id="hAttempts" type="number" value="${DEF_MAX_ATTEMPTS}" min="1" max="10" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #ffb02a;background:#111;color:#fff;">
+    <button id="hSaveCfg" style="width:100%;padding:10px;border:0;border-radius:8px;background:#2a7cff;color:#fff;font-weight:700;">💾 СОХРАНИТЬ НАСТРОЙКИ</button>`;
+  box.querySelector('#hSpawn').addEventListener('click', async () => {
+    const name = await spawnHeist(true);
+    alert('🎯 Цель заспавнена: ' + name);
+  });
+  box.querySelector('#hClose').addEventListener('click', async () => {
+    await heistPut('current', null);
+    alert('🗑 Цель удалена');
+  });
+  box.querySelector('#hGrant').addEventListener('click', async () => {
+    const nickRaw = (box.querySelector('#hGrantNick').value || '').trim();
+    const amt = parseInt(box.querySelector('#hGrantAmt').value) || 1;
+    const nick = nickRaw || getActiveAccountNick();
+    if (!nick) return alert('Укажи ник или войди в аккаунт, чтобы выдать себе');
+    await grantAttempts(nick, amt);
+  });
+  box.querySelector('#hSaveCfg').addEventListener('click', async () => {
+    const m = parseInt(box.querySelector('#hRespawn').value) || AUTO_RESPAWN_MIN;
+    const o = parseInt(box.querySelector('#hOpen').value);
+    const r = parseInt(box.querySelector('#hRestore').value) || DEF_RESTORE_SEC;
+    const rp = parseInt(box.querySelector('#hRestorePct').value);
+    const p = parseInt(box.querySelector('#hPolicePct').value) || DEF_POLICE_PCT;
+    const a = parseInt(box.querySelector('#hAttempts').value) || DEF_MAX_ATTEMPTS;
+    await heistPut('settings', { respawnMinutes: m, openMinutes: (isNaN(o) ? DEF_OPEN_MIN : o), restoreSeconds: r, restorePct: (isNaN(rp) ? DEF_RESTORE_PCT : rp), policePct: p, maxAttempts: a });
+    alert('💾 Сохранено:\nРеспавн после вскрытия: раз в ' + m + ' мин\nСмена невскрытой цели: ' + (o > 0 ? 'через ' + o + ' мин' : 'никогда') + '\nВосстановление: каждые ' + r + ' сек, шанс ' + (isNaN(rp) ? DEF_RESTORE_PCT : rp) + '%\nШтраф полиции: ' + p + '% от баланса\nПопыток на цель: ' + a);
+  });
+  parent.appendChild(box);
+}
+
+function mount() {
+  if (document.getElementById('heistCard')) return;
+  const btns = Array.from(document.querySelectorAll('button, div, a'));
+  const anchor = btns.find(el => el.offsetHeight > 0 && el.offsetHeight < 120 && /^связь с разработчиком/i.test(el.textContent.trim()))
+               || btns.find(el => el.offsetHeight > 0 && el.offsetHeight < 120 && /связь с разработчиком/i.test(el.textContent));
+  if (anchor && anchor.parentNode) {
+    anchor.parentNode.insertBefore(buildCard(), anchor);
+  } else {
+    document.body.appendChild(buildCard());
+  }
+  const adm = document.getElementById('adminPanel') || document.getElementById('adminBlock');
+  if (adm) {
+    injectHeistAdmin(adm);
+    // Блок посередине: перед первым элементом выдачи денег (± ВЫДАТЬ), иначе — в середину панели
+    const kids = Array.from(adm.children);
+    const giveEl = kids.find(el => /±\s*выдать/i.test(el.textContent || ''));
+    if (giveEl) {
+      adm.insertBefore(document.getElementById('heistAdminBox'), giveEl);
+    } else {
+      const mid = Math.floor(kids.length / 2);
+      adm.insertBefore(document.getElementById('heistAdminBox'), kids[mid] || null);
+    }
+  }
+  render();
+}
+
+let mountTries = 0;
+const mountLoop = setInterval(() => {
+  if (document.getElementById('heistCard')) { clearInterval(mountLoop); return; }
+  if (++mountTries > 60) { clearInterval(mountLoop); return; }
+  mount();
+}, 1000);
+
+window.injectHeistAdmin = injectHeistAdmin;
+window.spawnHeist = spawnHeist;
+
 })();
 </script>
 
