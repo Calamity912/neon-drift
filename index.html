@@ -16401,20 +16401,32 @@ window.NeonMechLeaderboard = (function() {
   return { open: open, render: render, getMyStats: getMyStats };
 })();
 </script>
-<!-- ЧАСТЬ 10В: ПЛАШКА СКРАП + МП В ПРОФИЛЕ, КНОПКА ТОП-10 И АВТО-УЧЁТ ВАЛЮТ -->
+<!-- ЧАСТЬ 10В: ПЛАШКА СКРАП + МП И ТОП-10 (ИСПРАВЛЕНО: после 1 февраля всё убирается) -->
 <script>
 (function() {
+  // Полная уборка сезонного UI, когда сезон закончился
+  function removeSeasonUI() {
+    const pill = document.getElementById('profMechMpPill');
+    if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
+    const lbBtn = document.getElementById('openMechLbBtn');
+    if (lbBtn && lbBtn.parentNode) lbBtn.parentNode.removeChild(lbBtn);
+    const lbModal = document.getElementById('mechLeaderModal');
+    if (lbModal && !lbModal.classList.contains('hidden')) lbModal.classList.add('hidden');
+    const mainBtn = document.getElementById('openMechSeasonBtn');
+    if (mainBtn) mainBtn.style.display = 'none';
+  }
+
   function syncProfileAndMenuPills() {
     const lb = window.NeonMechLeaderboard;
     const api = window.NeonMechSeason;
-    if (!lb || !api || !api.isEventActive()) return;
+    if (!lb || !api || !api.isEventActive()) { removeSeasonUI(); return; }
 
     const me = lb.getMyStats();
     const pillText =
       '<span>🔩 Скрап: <b>' + me.scrap.toLocaleString('ru-RU') + '</b></span>' +
       '<span>⚙️ МП: <b>' + me.mpLvl + ' / ' + me.maxMp + ' ур.</b></span>';
 
-    // 1. Добавляем кнопку "🏆 Топ-10 Цеха" прямо в шапку Сезона Механики
+    // 1. Кнопка "🏆 Топ-10 Цеха" в шапке Сезона Механики
     const tabShop = document.getElementById('tabMechShopBtn');
     if (tabShop && tabShop.parentNode && !document.getElementById('openMechLbBtn')) {
       const lbBtn = document.createElement('button');
@@ -16426,7 +16438,7 @@ window.NeonMechLeaderboard = (function() {
       tabShop.parentNode.appendChild(lbBtn);
     }
 
-    // 2. Вставляем плашку "Скрап + МП" в экран Профиля
+    // 2. Плашка "Скрап + МП" в Проофиле
     const profScr = Array.from(document.querySelectorAll('.screen')).find(function(s) {
       return (s.innerText || '').toLowerCase().indexOf('профиль') !== -1 && s.id !== 'mechSeasonModal';
     });
@@ -16449,7 +16461,7 @@ window.NeonMechLeaderboard = (function() {
       profPill.innerHTML = pillText + '<span style="font-size:10px;color:#00ff88;">🏆 ТОП ▸</span>';
     }
 
-    // 3. Обновляем подпись на кнопке в Главном меню, чтобы сразу было видно и Скрап, и МП
+    // 3. Подпись на кнопке в Главном меню
     const mainBtn = document.getElementById('openMechSeasonBtn');
     if (mainBtn) {
       const left = api.formatCountdown();
@@ -16477,6 +16489,7 @@ window.NeonMechLeaderboard = (function() {
   }
 })();
 </script>
+
 <!-- ЧАСТЬ 11: АДМИН-УПРАВЛЕНИЕ МЕХ-ПАССОМ И СКРАПОМ (+500 / -500 СЕБЕ И ИГРОКУ) -->
 <script>
 (function() {
